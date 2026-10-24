@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 128" role="img" aria-labelledby="title">
+  <title id="title">DevMentor AI</title>
+  <defs>
+    <linearGradient id="g" x1="16" y1="12" x2="116" y2="116"><stop stop-color="#f8fafc"/><stop offset=".28" stop-color="#a78bfa"/><stop offset=".68" stop-color="#22d3ee"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <radialGradient id="c"><stop stop-color="#fff"/><stop offset=".22" stop-color="#67e8f9"/><stop offset=".58" stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g transform="translate(4 4)">
+    <rect x="4" y="4" width="112" height="112" rx="30" fill="#060814" stroke="#312e81" stroke-opacity=".62"/>
+    <path d="M27 21h30c28 0 45 15 45 39s-17 39-45 39H27V21Z" fill="none" stroke="url(#g)" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M39 84V39l21 24 21-24v45" fill="none" stroke="url(#g)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="60" cy="62" r="17" fill="url(#c)" opacity=".48"/><circle cx="60" cy="62" r="4" fill="#a5f3fc"/>
+  </g>
+  <text x="146" y="61" fill="#f8fafc" font-size="34" font-family="Inter,Plus Jakarta Sans,Arial,sans-serif" font-weight="800" letter-spacing="-1.2">DevMentor AI</text>
+  <text x="148" y="86" fill="#64748b" font-size="12" font-family="JetBrains Mono,monospace" letter-spacing="3">AI DEVELOPER OS</text>
+</svg>

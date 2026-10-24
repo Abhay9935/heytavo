@@ -1,0 +1,75 @@
+import { getApps, initializeApp, applicationDefault } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import type { IncomingMessage } from 'http';
+
+const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '';
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (projectId && getApps().length === 0) {
+  // ID token verification only needs the Firebase project identity. On Cloud Run/Firebase,
+  // applicationDefault() uses the service account attached to the runtime.
+  initializeApp({
+    credential: applicationDefault(),
+    projectId,
+  });
+}
+
+export interface VerifiedRequestUser {
+  uid: string;
+  email?: string;
+}
+
+export async function verifyFirebaseRequest(req: IncomingMessage): Promise<VerifiedRequestUser | null> {
+  if (!projectId) {
+    const error = new Error('Server Firebase project configuration is missing.');
+    (error as any).statusCode = 503;
+    throw error;
+  }
+
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    const error = new Error('Authentication required.');
+    (error as any).statusCode = 401;
+    throw error;
+  }
+
+  try {
+    // Signature/expiry verification works locally without privileged Google credentials.
+    // Revocation checks additionally call Firebase Auth's backend and therefore require
+    // runtime service-account credentials; enable that stricter check in production only.
+    const decoded = await getAuth().verifyIdToken(match[1], isProduction);
+    return { uid: decoded.uid, email: decoded.email };
+  } catch (cause) {
+    console.error('[Firebase Auth] ID token verification failed:', cause);
+    const error = new Error('Invalid or expired authentication token. Please sign in again.');
+    (error as any).statusCode = 401;
+    throw error;
+  }
+}
+
+const windows = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 12;
+
+export function enforceRateLimit(req: IncomingMessage): void {
+  const forwarded = req.headers['x-forwarded-for'];
+  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0])?.trim()
+    || req.socket.remoteAddress
+    || 'unknown';
+  const now = Date.now();
+  const current = windows.get(ip);
+
+  if (!current || current.resetAt <= now) {
+    windows.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return;
+  }
+
+  if (current.count >= RATE_LIMIT_MAX) {
+    const error = new Error('Too many blueprint requests. Please retry in a minute.');
+    (error as any).statusCode = 429;
+    throw error;
+  }
+
+  current.count += 1;
+}

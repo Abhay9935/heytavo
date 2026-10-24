@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "DevBlueprint AI",
+        "supportEmail": "abhaykumar77549@gmail.com"
+      }
+    }
+  }
+}

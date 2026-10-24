@@ -1,0 +1,6 @@
+{
+  "name": "DevMentor AI",
+  "description": "Interactive developer mentor and blueprint generator that guides beginner builders from app idea to production architecture, roadmaps, schemas, and AI prompts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

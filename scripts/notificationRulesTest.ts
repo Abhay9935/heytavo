@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { deleteDoc, doc, getDoc, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+
+const host=(process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080').split(':');
+const testEnv=await initializeTestEnvironment({projectId:'devmentor-notification-rules-test',firestore:{host:host[0],port:Number(host[1]||8080),rules:readFileSync('firestore.rules','utf8')}});
+try{
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    const db=context.firestore();
+    await setDoc(doc(db,'notifications','notice-a'),{userId:'user-a',title:'A',message:'Own notice',category:'project',priority:'normal',channel:'in_app',inAppVisible:true,read:false,emailSent:false,emailStatus:'not_required',emailAttempts:0,createdAt:Timestamp.now(),expiresAt:null});
+    await setDoc(doc(db,'notifications','notice-b'),{userId:'user-b',title:'B',message:'Other notice',category:'security',priority:'high',channel:'in_app',inAppVisible:true,read:false,emailSent:false,emailStatus:'pending',emailAttempts:0,createdAt:Timestamp.now(),expiresAt:null});
+    await setDoc(doc(db,'productUpdates','release-1'),{title:'Release',summary:'Summary',description:'Description',category:'feature',published:true,publishedAt:Timestamp.now()});
+  });
+  const a=testEnv.authenticatedContext('user-a').firestore();
+  const b=testEnv.authenticatedContext('user-b').firestore();
+  await assertSucceeds(getDoc(doc(a,'notifications','notice-a')));
+  await assertFails(getDoc(doc(a,'notifications','notice-b')));
+  await assertSucceeds(getDoc(doc(b,'notifications','notice-b')));
+  await assertFails(setDoc(doc(a,'notifications','forged'),{userId:'user-a',title:'Fake',message:'Fake',inAppVisible:true,read:false,priority:'critical'}));
+  await assertFails(updateDoc(doc(a,'notifications','notice-a'),{priority:'critical'}));
+  await assertFails(updateDoc(doc(a,'notifications','notice-a'),{read:false,readAt:Timestamp.now()}));
+  await assertSucceeds(updateDoc(doc(a,'notifications','notice-a'),{read:true,readAt:Timestamp.now()}));
+  await assertSucceeds(deleteDoc(doc(a,'notifications','notice-a')));
+  await assertFails(deleteDoc(doc(b,'notifications','notice-a')));
+  await assertSucceeds(getDoc(doc(a,'productUpdates','release-1')));
+  await assertFails(setDoc(doc(a,'productUpdates','release-2'),{published:true,title:'Fake'}));
+  assert.ok(true);
+  console.log('Firestore notification ownership/rule tests passed.');
+} finally { await testEnv.cleanup(); }
