@@ -1,3 +1,4 @@
+import { isRealProject } from '../../data/emptyProject';
 import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, RotateCcw, TerminalSquare } from 'lucide-react';
@@ -9,17 +10,30 @@ import { getProjectWorkspaceState, saveProjectWorkspaceState } from '../../fireb
 
 export const ErrorCenterScreen:React.FC<{project:Project;onNavigate:(screen:ScreenId)=>void}>=({project,onNavigate})=>{
   const {user}=useAuth(); const [manual,setManual]=useState(''); const [tick,setTick]=useState(0);
-  const resolvedKey=`devmentor_resolved_errors:${user?.uid||'anon'}:${project.id}`;
-  const [resolved,setResolved]=useState<string[]>(()=>{try{const x=JSON.parse(storage.getItem(resolvedKey)||'[]');return Array.isArray(x)?x:[]}catch{return []}});
+  const hasProject=isRealProject(project);
+  const scopedProjectId=hasProject?project.id:undefined;
+  const resolvedKey=`devmentor_resolved_errors:${user?.uid||'anon'}:${scopedProjectId||'global'}`;
+  const readResolved=():string[]=>{try{const value:unknown=JSON.parse(storage.getItem(resolvedKey)||'[]');return Array.isArray(value)?value.filter((id):id is string=>typeof id==='string'):[];}catch{return [];}};
+  const [resolved,setResolved]=useState<string[]>(readResolved);
   const [stateError,setStateError]=useState('');
-  useEffect(()=>{let active=true;if(!user?.uid){setResolved([]);return;}getProjectWorkspaceState(user.uid,project.id).then((state)=>{if(!active)return;setResolved(state.resolvedErrorIds);try{storage.setItem(resolvedKey,JSON.stringify(state.resolvedErrorIds));}catch{}}).catch((e)=>{if(active)setStateError(e?.message||'Could not load resolved error state.');});return()=>{active=false;};},[user?.uid,project.id,resolvedKey]);
+  useEffect(()=>{
+    let active=true;setStateError('');setResolved(readResolved());
+    // Account-wide Error Center works without a project. Never read or write a
+    // projectWorkspaceState document for the no-project sentinel.
+    if(!user?.uid||!scopedProjectId)return;
+    getProjectWorkspaceState(user.uid,scopedProjectId).then((state)=>{
+      if(!active)return;setResolved(state.resolvedErrorIds);
+      storage.setItem(resolvedKey,JSON.stringify(state.resolvedErrorIds));
+    }).catch((error)=>{if(active)setStateError(error?.message||'Could not load resolved error state.');});
+    return()=>{active=false;};
+  },[user?.uid,scopedProjectId,resolvedKey]);
   const errors=useMemo(()=>{
-    const activityErrors=readActivities(user?.uid,project.id,100).filter(x=>x.type==='error'&&x.severity==='critical').map(x=>({id:x.id,title:x.title,detail:x.detail||'',createdAt:x.createdAt,screen:x.screen||'ai_lab' as ScreenId}));
-    try{const raw=JSON.parse(storage.getItem('devmentor_last_screen_error')||'null');if(raw?.message&&raw.userId===user?.uid&&raw.projectId===project.id)activityErrors.unshift({id:`workspace:${raw.capturedAt||raw.message}`,title:'Workspace runtime error',detail:String(raw.message),createdAt:raw.capturedAt||new Date().toISOString(),screen:'ai_lab' as ScreenId});}catch{}
+    const activityErrors=readActivities(user?.uid,scopedProjectId,100).filter(x=>x.type==='error'&&x.severity==='critical').map(x=>({id:x.id,title:x.title,detail:x.detail||'',createdAt:x.createdAt,screen:x.screen||'ai_lab' as ScreenId}));
+    try{const raw=JSON.parse(storage.getItem('devmentor_last_screen_error')||'null');if(raw?.message&&raw.userId===user?.uid&&raw.projectId===scopedProjectId)activityErrors.unshift({id:`workspace:${raw.capturedAt||raw.message}`,title:'Workspace runtime error',detail:String(raw.message),createdAt:raw.capturedAt||new Date().toISOString(),screen:'ai_lab' as ScreenId});}catch{}
     return activityErrors.filter(x=>!resolved.includes(x.id));
-  },[user?.uid,project.id,resolved,tick]);
-  const addManual=()=>{if(!manual.trim()||!user?.uid)return;recordActivity(user.uid,{type:'error',title:'Manually recorded error',detail:manual.trim(),projectId:project.id,screen:'error_center',severity:'critical'});setManual('');setTick(x=>x+1)};
-  const markResolved=(id:string)=>{const item=errors.find((entry)=>entry.id===id);const next=[...new Set([...resolved,id])];setResolved(next);try{storage.setItem(resolvedKey,JSON.stringify(next));}catch{}if(user?.uid){saveProjectWorkspaceState(user.uid,project.id,{resolvedErrorIds:next}).catch((e)=>setStateError(e?.message||'Could not save resolved error state.'));recordActivity(user.uid,{type:'error',title:'Recorded error resolved',detail:item?.detail||item?.title||id,projectId:project.id,screen:'error_center',severity:'success'});}};
+  },[user?.uid,scopedProjectId,resolved,tick]);
+  const addManual=()=>{if(!manual.trim()||!user?.uid)return;recordActivity(user.uid,{type:'error',title:'Manually recorded error',detail:manual.trim(),projectId:scopedProjectId,screen:'error_center',severity:'critical'});setManual('');setTick(x=>x+1)};
+  const markResolved=(id:string)=>{const item=errors.find((entry)=>entry.id===id);const next=[...new Set([...resolved,id])];setResolved(next);try{storage.setItem(resolvedKey,JSON.stringify(next));}catch{}if(user?.uid){if(scopedProjectId)saveProjectWorkspaceState(user.uid,scopedProjectId,{resolvedErrorIds:next}).catch((e)=>setStateError(e?.message||'Could not save resolved error state.'));recordActivity(user.uid,{type:'error',title:'Recorded error resolved',detail:item?.detail||item?.title||id,projectId:scopedProjectId,screen:'error_center',severity:'success'});}};
   const askMentor=(detail:string)=>{storage.setItem(`devmentor_copilot_prefill:${user?.uid||'anonymous'}`,`Help me debug this exact error. Explain meaning, likely cause, where to inspect, smallest safe fix, and verification steps:\n\n${detail}`);onNavigate('ai_copilot')};
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">
     {stateError&&<div className="rounded-xl border border-rose-400/15 bg-rose-500/5 p-3 text-[10px] text-rose-200">{stateError}</div>}

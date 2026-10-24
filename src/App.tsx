@@ -246,7 +246,7 @@ function AppContent() {
       } catch (err) {
         console.warn('Failed to load user projects from Firestore:', err);
         if (!isMounted) return;
-        setProjectLoadError('Cloud projects could not be loaded. Any cached projects are available on this device. Retry to reconnect.');
+        setProjectLoadError(`${err instanceof Error ? err.message : 'Cloud projects could not be loaded.'} Any cached projects remain available on this device.`);
         if (cachedProjects.length > 0) {
           setAllProjects(cachedProjects);
           const savedActiveId = storage.getItem(activeProjectStorageKey);
@@ -296,10 +296,10 @@ function AppContent() {
 
   useEffect(() => {
     if (!user?.uid) return;
-    const onError = (event: ErrorEvent) => recordErrorActivity(user.uid, event.message || 'Uncaught browser error', currentScreen, activeProject.id);
+    const onError = (event: ErrorEvent) => recordErrorActivity(user.uid, event.message || 'Uncaught browser error', currentScreen, hasActiveProject ? activeProject.id : undefined);
     const onRejection = (event: PromiseRejectionEvent) => {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason || 'Unhandled promise rejection');
-      recordErrorActivity(user.uid, reason, currentScreen, activeProject.id);
+      recordErrorActivity(user.uid, reason, currentScreen, hasActiveProject ? activeProject.id : undefined);
     };
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
@@ -562,6 +562,7 @@ function AppContent() {
           {/* Sub-planner Viewport */}
           <main data-workspace-scroll data-screen={currentScreen} className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 overflow-y-auto">
             {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button></div>}
+            {hasActiveProject && activeProject.blueprintStatus === 'missing' && screenRegistry[currentScreen].requiresProject && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
             <PageNavigationBar currentScreen={currentScreen} canGoBack={canGoBack} onBack={goBack} onNavigate={navigateTo} />
             <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
               <Suspense fallback={<ScreenLoader />}>{renderActiveScreen()}</Suspense>

@@ -79,4 +79,4 @@ export const EMPTY_PROJECT: Project = {
   blueprint: createEmptyBlueprint(),
 };
 
-export const isRealProject = (project?: Project | null) => Boolean(project && project.id !== EMPTY_PROJECT_ID);
+export const isRealProject = (project?: Project | null) => Boolean(project && typeof project.id === 'string' && project.id.trim() && project.id !== EMPTY_PROJECT_ID);

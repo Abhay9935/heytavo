@@ -40,7 +40,7 @@ The browser tests use an isolated Vite server with test authentication, project 
 | Phone notifications | A fixed panel inside the header's backdrop-filter containing block made Close unclickable. The mobile panel now uses a portal. The 360px close/export interaction passes. |
 | Export, color copy and photos | Clipboard writes could reject while showing success; shared fallback handling now reports actual copy results. Broken remote avatars show initials. Export actions wrap on small screens. |
 | Settings data clearing | Broad key matching could clear unrelated/account data and missed current draft prefixes. Clearing now targets the signed-in account's supported cache keys. |
-| Optional Firebase state documents | Rules requiring `resource.data.ownerId` denied reads before QA/history/repository documents existed. Local rules now permit owner-scoped missing-document gets while retaining ownership checks for existing data. Emulator regression tests were added; execution is blocked as described below. |
+| Optional Firebase state documents | Rules requiring `resource.data.ownerId` denied reads before QA/history/repository documents existed. Local rules now permit owner-scoped missing-document gets while retaining ownership checks for existing data. Emulator regression tests now pass; the project-loader follow-up below covers the reported permission errors. |
 
 A central screen registry supplies component loaders, titles, parent destinations, access policy and project requirements. The prop-specific renderer remains in App and is checked against that registry. All dynamic import paths and named exports were checked. Lazy loading remains enabled.
 
@@ -60,7 +60,7 @@ The sidebar headings **AI-Assisted Workflow** and **Production Readiness** are i
 | Production HTTP/browser checks | PASS: actual Express startup, landing render, sandbox script under CSP, protected API configuration response, missing asset 404, unknown API JSON 404 and wrong-method JSON 405 |
 | npm audit | PASS: zero advisories across production and development dependencies |
 | git diff --check | PASS |
-| Firestore emulator ownership/rules suite | BLOCKED before tests started: the network proxy denied the official emulator JAR at storage.googleapis.com (HTTP CONNECT 403). No emulator result is claimed. |
+| Firestore emulator ownership/rules suite | PASS in the follow-up: project loading, missing blueprints, owner-only optional state, cross-account denial and notification rules. The official Google Cloud SDK emulator archive was downloaded from dl.google.com and SHA-256 verified. |
 
 The successful browser run recorded zero unexpected page exceptions or console errors. An intentionally rejected save is tested separately and expected to log its failure while displaying a useful UI error. The unconfigured Firebase warning is expected until real configuration is supplied.
 
@@ -125,10 +125,10 @@ The browser suite defaults to `/usr/bin/chromium`. Set `CHROMIUM_EXECUTABLE` to 
 
 Generated local evidence is saved in ignored `.debug/application-audit.json` (screen headings, project-data modes, viewport coverage, timestamp and error list) and `.debug/mobile-notification.png`. The screen sweep is automated browser verification with code tracing; it is not a claim that every possible provider response, data set or timing was manually tested.
 
-After enabling the emulator download host, run the existing rule tests against a demo emulator, never production:
+Run the rule and project-loading tests against a demo emulator, never production:
 
 ```bash
-npx firebase-tools emulators:exec --only firestore --project demo-devmentor-audit 'npx tsx scripts/notificationRulesTest.ts'
+npx firebase-tools emulators:exec --only firestore --project demo-devmentor-audit 'npm run test:firestore'
 ```
 
 ## External configuration still needed
@@ -136,8 +136,33 @@ npx firebase-tools emulators:exec --only firestore --project demo-devmentor-audi
 - Supply the actual Firebase Web App `VITE_FIREBASE_*` values for `devblueprint-ai-abk-1022`, the matching server project ID, and the app's authorized sign-in hostname. Real Google Sign-In/session persistence and Firestore reads/writes remain unverified.
 - Supply server-only `MENTOR_AI_API_KEY` or `GEMINI_API_KEY` for live model requests. No privileged key was added to browser code or logs.
 - Production revocation checks and Firestore Admin notification operations need supported Google runtime credentials. No credentials or authentication were fabricated or disabled.
-- Allow `storage.googleapis.com` in environment networking to download the official emulator and execute the rule suite. The rule changes are local and have not been deployed. Validate them before deploying the rules to the Firebase project.
+- The rule and project-loading suites now pass using the official Google Cloud SDK emulator from `dl.google.com`. The follow-up query fix is also tested with older owner-only rules. Live rules have not been deployed or inspected: the provided Google credential file has no usable credential fields. If a real owner query is denied, an authorized Firebase administrator must check the deployed policy.
 - The existing isolated hidden-test judge and optional email-delivery service are not configured. Their existing honest unavailable states remain; sample JavaScript execution and the normal application were preserved.
+
+## Follow-up: reported cloud-project and Error Center failures
+
+The earlier fixture-only browser checks did not exercise real Firestore authorization. This follow-up reproduces the reported failure path against an actual local Firestore emulator and the repository rules.
+
+The old loader successfully queried owned projects, then performed `getDoc(blueprints/bp_<id>)` for every project. A nonexistent blueprint fails the owner-only rule before `exists()` can be checked. That rejection aborted the complete list, leaving all dependent screens without an active project.
+
+`loadOwnedProjects` now queries owned blueprint records and joins them to the owned project metadata. A missing blueprint keeps its project listed with an explicit `missing` status and empty sections. Available blueprints remain unchanged. A genuine denial of the projects or blueprints query still fails visibly and identifies which collection was denied; no rule is weakened and no unowned document is read.
+
+Optional QA/deployment state, conversations and repository scans now use owner-and-project queries. Empty query results represent new-project state safely, including under the older owner-only rules. Error Center uses local account-wide resolution state when no project is selected; it does not address a fake project document using the no-project sentinel.
+
+New verification:
+
+- Reproduced permission denial on a missing blueprint after a successful project-list query.
+- Loaded both the complete project and metadata for the project missing its blueprint.
+- Preserved saved blueprint content, canonical roadmap completion and legacy mirrored progress.
+- Verified denied access to another account's projects, blueprints and optional state.
+- Verified optional reads against older owner-only rules, including missing documents.
+- Verified an account with no projects does not query blueprint data unnecessarily.
+- Added a browser assertion that global Error Center makes no project-state call.
+- Isolated Firebase configuration in the browser test server, so configured live credentials cannot send fixture users to the live database.
+
+Use `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run test:firestore` once the local emulator is running. Expected permission-denied logs in negative authorization tests do not indicate a failed test.
+
+Follow-up implementation and tests: `src/firebase/projectLoader.ts`, `src/firebase/projectDocuments.ts`, `src/firebase/firestoreService.ts`, the three optional-state services, `src/components/screens/ErrorCenterScreen.tsx`, `src/App.tsx`, `src/data/emptyProject.ts`, `src/types/blueprint.ts`, `scripts/projectLoadingTest.ts`, `scripts/browserAudit.ts` and `package.json`.
 
 ## Files modified
 
@@ -201,3 +226,7 @@ The following list includes all implementation, configuration and test changes. 
 - [src/utils/normalizeProject.ts](../src/utils/normalizeProject.ts)
 - [src/utils/projectIntelligence.ts](../src/utils/projectIntelligence.ts)
 - [src/utils/repositoryStorage.ts](../src/utils/repositoryStorage.ts)
+- [src/firebase/projectLoader.ts](../src/firebase/projectLoader.ts)
+- [src/firebase/projectDocuments.ts](../src/firebase/projectDocuments.ts)
+- [scripts/projectLoadingTest.ts](../scripts/projectLoadingTest.ts)
+- [src/types/blueprint.ts](../src/types/blueprint.ts)

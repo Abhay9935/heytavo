@@ -18,8 +18,7 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { Project } from '../types/blueprint';
-import { normalizeProject } from '../utils/normalizeProject';
-import { createEmptyBlueprint } from '../data/emptyProject';
+import { loadOwnedProjects } from './projectLoader';
 
 /**
  * Firestore rejects `undefined` anywhere inside a document. Mentor AI-generated
@@ -206,92 +205,7 @@ export async function createProjectWithBlueprint(
 export async function getUserProjects(userId: string): Promise<Project[]> {
   if (!isFirebaseConfigured || !db) return [];
 
-  try {
-    const projectsCol = collection(db, 'projects');
-    // Avoid a composite-index dependency here. Query ownership only, then sort
-    // the small per-user project list in memory. A missing Firestore index must
-    // never make the whole workspace look like the user has zero projects.
-    const q = query(projectsCol, where('ownerId', '==', userId));
-    const snap = await getDocs(q);
-
-    if (snap.empty) {
-      return [];
-    }
-
-    const projects: Project[] = [];
-
-    for (const docSnap of snap.docs) {
-      const data = docSnap.data() as FirestoreProjectDoc;
-
-      // Fetch matching blueprint from blueprints collection
-      const blueprintRef = doc(db, 'blueprints', `bp_${docSnap.id}`);
-      const bpSnap = await getDoc(blueprintRef);
-      const bpData = bpSnap.exists() ? (bpSnap.data() as any) : null;
-
-      // Fetch roadmap progress for this project
-      const progressMap = await getProjectRoadmapProgress(userId, docSnap.id);
-
-      // Reconstruct roadmap with saved task completion states
-      const rawRoadmap = Array.isArray(bpData?.roadmap) ? bpData.roadmap.filter((phase: unknown) => phase && typeof phase === 'object') : [];
-      const updatedRoadmap = rawRoadmap.map((phase: any) => ({
-        ...phase,
-        tasks: (Array.isArray(phase.tasks) ? phase.tasks.filter((task: unknown) => task && typeof task === 'object') : []).map((task: any) => ({
-          ...task,
-          completed: typeof task.completed === 'boolean' ? task.completed : Boolean(progressMap[task.id]),
-        })),
-      }));
-
-      // Reconstruct only information that was actually persisted for this project.
-      // Missing legacy sections stay honestly empty; they are never replaced with a
-      // hardcoded React/Firebase demo blueprint during reads.
-      const emptyBlueprint = createEmptyBlueprint(data.idea);
-      const loadedProject: Project = {
-        id: docSnap.id,
-        ownerId: data.ownerId,
-        title: data.title,
-        appIdea: data.idea,
-        appType: data.appType,
-        skillLevel: data.skillLevel,
-        needsLogin: data.needsLogin,
-        needsAI: data.needsAI,
-        needsPayments: data.needsPayments,
-        needsRealtime: data.needsRealtime,
-        status: data.status || 'active',
-        archived: Boolean(data.archived),
-        archivedAt: data.archivedAt?.toDate ? data.archivedAt.toDate().toISOString() : (data.archivedAt || null),
-        experienceLevel: (data.skillLevel as any) || 'junior_coder',
-        targetPlatform: (data.appType as any) || 'web_app',
-        techStackPreference: (data.techStackPreference as any) || 'react_vite_tailwind',
-        createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '',
-        updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate().toISOString() : undefined,
-        blueprint: {
-          ...emptyBlueprint,
-          overview: bpData?.overview ?? emptyBlueprint.overview,
-          pages: Array.isArray(bpData?.pages) ? bpData.pages : [],
-          frontend: bpData?.frontend ?? emptyBlueprint.frontend,
-          backend: bpData?.backend ?? emptyBlueprint.backend,
-          database: bpData?.database ?? emptyBlueprint.database,
-          authentication: bpData?.authentication,
-          uiux: bpData?.uiux ?? emptyBlueprint.uiux,
-          aiTools: Array.isArray(bpData?.tools) ? bpData.tools : [],
-          promptGenerator: Array.isArray(bpData?.promptGenerator) ? bpData.promptGenerator : [],
-          buildGuidance: bpData?.buildGuidance || undefined,
-          roadmap: updatedRoadmap,
-          security: Array.isArray(bpData?.security) ? bpData.security : [],
-          testing: Array.isArray(bpData?.testing) ? bpData.testing : [],
-          deployment: bpData?.deployment ?? emptyBlueprint.deployment,
-          geminiData: bpData?.geminiData ?? null,
-        },
-      };
-      const normalized = normalizeProject(loadedProject, userId);
-      if (normalized) projects.push(normalized);
-    }
-
-    return projects.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  } catch (err) {
-    console.warn('Error fetching user projects from Firestore:', err);
-    throw err;
-  }
+  return loadOwnedProjects(db, userId, getProjectRoadmapProgress);
 }
 
 /**

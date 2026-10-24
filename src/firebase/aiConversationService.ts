@@ -1,4 +1,5 @@
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { readOwnedProjectDocument } from './projectDocuments';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { sanitizeForFirestore } from './serialization';
 import { db, isFirebaseConfigured } from './config';
 
@@ -20,8 +21,8 @@ const cleanMessages = (value: unknown): PersistedAiMessage[] => {
 
 export async function getAiConversation(userId:string, projectId:string):Promise<PersistedAiMessage[]> {
   if (!isFirebaseConfigured || !db) return [];
-  const snap=await getDoc(doc(db,'aiConversations',`${userId}_${projectId}`));
-  return snap.exists()?cleanMessages((snap.data() as any).messages):[];
+  const data=await readOwnedProjectDocument(db,'aiConversations',userId,projectId);
+  return data?cleanMessages(data.messages):[];
 }
 
 export async function saveAiConversation(userId:string, projectId:string, messages:PersistedAiMessage[]):Promise<void> {

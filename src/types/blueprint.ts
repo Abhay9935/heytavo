@@ -318,6 +318,8 @@ export interface Project {
   archived?: boolean;
   archivedAt?: string | null;
   blueprint: Blueprint;
+  /** Derived from an ownership query; not evidence of a completed blueprint. */
+  blueprintStatus?: 'loaded' | 'missing';
 }
 
 export type ScreenId =

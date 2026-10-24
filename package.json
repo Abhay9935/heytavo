@@ -18,7 +18,8 @@
     "test:notifications": "tsx scripts/notificationSmoke.ts",
     "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app",
     "test:app": "tsx scripts/applicationSmoke.ts",
-    "test:browser": "tsx scripts/browserAudit.ts"
+    "test:browser": "tsx scripts/browserAudit.ts",
+    "test:firestore": "tsx scripts/projectLoadingTest.ts && tsx scripts/notificationRulesTest.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -1,5 +1,7 @@
+import { readOwnedProjectDocument } from './projectDocuments';
+import { EMPTY_PROJECT_ID } from '../data/emptyProject';
 import { storage } from '../utils/browserStorage';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { deploymentStatusKey, qaStatusKey } from '../utils/projectIntelligence';
 
@@ -22,10 +24,9 @@ const cleanChecks = (value: unknown): Record<string, boolean> => {
 };
 
 export async function getProjectWorkspaceState(userId: string, projectId: string): Promise<ProjectWorkspaceState> {
-  if (!isFirebaseConfigured || !db) return { qaStatus: {}, deploymentChecks: {}, resolvedErrorIds: [] };
-  const snap = await getDoc(doc(db, 'projectWorkspaceState', `${userId}_${projectId}`));
-  if (!snap.exists()) return { qaStatus: {}, deploymentChecks: {}, resolvedErrorIds: [] };
-  const data = snap.data() as any;
+  if (!userId || !projectId || projectId === EMPTY_PROJECT_ID || !isFirebaseConfigured || !db) return { qaStatus: {}, deploymentChecks: {}, resolvedErrorIds: [] };
+  const data = await readOwnedProjectDocument(db, 'projectWorkspaceState', userId, projectId);
+  if (!data) return { qaStatus: {}, deploymentChecks: {}, resolvedErrorIds: [] };
   return { qaStatus: cleanQa(data.qaStatus), deploymentChecks: cleanChecks(data.deploymentChecks), resolvedErrorIds: Array.isArray(data.resolvedErrorIds)?data.resolvedErrorIds.map(String).slice(-500):[] };
 }
 
@@ -34,6 +35,7 @@ export async function saveProjectWorkspaceState(
   projectId: string,
   patch: Partial<ProjectWorkspaceState>
 ): Promise<void> {
+  if (!projectId || projectId === EMPTY_PROJECT_ID) throw new Error('Select a project before saving project-specific state.');
   if (!isFirebaseConfigured || !db) throw new Error('Firebase is not configured.');
   const payload: Record<string, unknown> = { ownerId: userId, projectId, updatedAt: serverTimestamp() };
   if (patch.qaStatus) payload.qaStatus = cleanQa(patch.qaStatus);

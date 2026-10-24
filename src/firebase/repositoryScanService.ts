@@ -1,5 +1,6 @@
+import { readOwnedProjectDocument } from './projectDocuments';
 import { storage } from '../utils/browserStorage';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { isRepositoryReport, repositoryReportKey, repositoryUrlKey } from '../utils/repositoryStorage';
 
@@ -7,9 +8,8 @@ export interface RepositoryScanState { repositoryUrl:string; report:any|null; }
 
 export async function getRepositoryScan(userId:string,projectId:string):Promise<RepositoryScanState>{
   if(!isFirebaseConfigured||!db)return {repositoryUrl:'',report:null};
-  const snap=await getDoc(doc(db,'repositoryScans',`${userId}_${projectId}`));
-  if(!snap.exists())return {repositoryUrl:'',report:null};
-  const data=snap.data() as any;
+  const data=await readOwnedProjectDocument(db,'repositoryScans',userId,projectId);
+  if(!data)return {repositoryUrl:'',report:null};
   return {repositoryUrl:typeof data.repositoryUrl==='string'?data.repositoryUrl:'',report:isRepositoryReport(data.report)?data.report:null};
 }
 
