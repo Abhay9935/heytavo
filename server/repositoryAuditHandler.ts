@@ -1,3 +1,4 @@
+import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
 import { createNotification } from './notificationService.ts';
@@ -13,7 +14,7 @@ async function readJson(req: IncomingMessage) {
   for await (const chunk of req) { const b = typeof chunk === 'string' ? Buffer.from(chunk) : chunk; total += b.length; if (total > MAX_BODY_BYTES) { const e: any = new Error('Request too large.'); e.statusCode = 413; throw e; } chunks.push(b); }
   const text = Buffer.concat(chunks).toString('utf8');
   if (!text) return {};
-  try { return JSON.parse(text); }
+  try { const value = JSON.parse(text); assertJsonObject(value); return value; }
   catch { const e: any = new Error('Malformed JSON payload in request body.'); e.statusCode = 400; throw e; }
 }
 

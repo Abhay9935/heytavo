@@ -3,23 +3,9 @@ import { ArrowLeft, ChevronRight, FolderKanban, Home, LayoutDashboard, MoreHoriz
 import type { ScreenId } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 
-const labels: Record<ScreenId, string> = {
-  landing: 'Home', login: 'Sign In', create_project: 'Create Project', dashboard: 'Dashboard', architecture_spec: 'Architecture Hub', specification: 'Specification',
-  pages_planner: 'Required Pages', frontend_planner: 'Frontend', backend_planner: 'Backend & APIs',
-  database_planner: 'Database', auth_planner: 'Authentication', uiux_planner: 'UI/UX', learn: 'Learn',
-  courses: 'Courses', practice: 'Practice', code_editor: 'Code Workspace', projects: 'Projects', skills: 'Skills',
-  profile: 'Profile', achievements: 'Achievements', analytics: 'Analytics', settings: 'Settings', ai_tools: 'AI Tool Finder',
-  ai_copilot: 'Mentor AI Chat', ai_lab: 'Mentor AI Lab', prompt_generator: 'Prompt Studio', build_guide: 'Build With DevMentor', roadmap: 'Development Roadmap', security: 'Security Controls',
-  testing: 'QA Execution', deployment: 'Release Pipeline', repository_health: 'Repository Scanner', project_doctor: 'Project Doctor', error_center: 'Error Center', feature_builder: 'Feature Builder', vibe_workspace: 'Vibe Workspace', notifications: 'Notifications', whats_new: "What's New",
-};
+import { screenRegistry, screenAliases, screenLabels as labels } from '../../navigation/screenRegistry';
 
-export const parentScreen: Partial<Record<ScreenId, ScreenId>> = {
-  login: 'landing', create_project: 'landing', dashboard: 'landing', learn: 'landing', practice: 'landing', projects: 'landing',
-  courses: 'learn', code_editor: 'practice', skills: 'dashboard', profile: 'dashboard', achievements: 'dashboard', analytics: 'dashboard', settings: 'dashboard',
-  architecture_spec: 'dashboard', specification: 'dashboard', pages_planner: 'dashboard', frontend_planner: 'dashboard', backend_planner: 'dashboard', database_planner: 'dashboard', auth_planner: 'dashboard',
-  uiux_planner: 'dashboard', ai_tools: 'dashboard', ai_copilot: 'dashboard', ai_lab: 'dashboard', prompt_generator: 'dashboard', build_guide: 'dashboard', roadmap: 'dashboard', security: 'dashboard',
-  testing: 'dashboard', deployment: 'dashboard', repository_health: 'dashboard', project_doctor: 'dashboard', error_center: 'dashboard', feature_builder: 'dashboard', vibe_workspace: 'dashboard', notifications: 'dashboard', whats_new: 'notifications',
-};
+export const parentScreen = Object.fromEntries([...Object.entries(screenRegistry).filter(([id]) => id !== 'landing').map(([id, entry]) => [id, entry.parent]), ...Object.entries(screenAliases)]) as Partial<Record<ScreenId, ScreenId>>;
 
 function breadcrumbTrail(screen: ScreenId): ScreenId[] {
   const chain: ScreenId[] = [];

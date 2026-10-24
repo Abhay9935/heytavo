@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import { Archive, CalendarDays, CheckCircle2, ExternalLink, FolderKanban, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
@@ -36,8 +37,8 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
 
   const runUpdate = async (project: Project, message: string) => {
     setBusyId(project.id); setNotice('');
-    try { await onUpdateProject(project); setNotice(message); }
-    catch (error:any) { setNotice(error?.message || 'Project update could not be saved.'); }
+    try { await onUpdateProject(project); setNotice(message); return true; }
+    catch (error:any) { setNotice(error?.message || 'Project update could not be saved.'); return false; }
     finally { setBusyId(''); }
   };
 
@@ -48,15 +49,15 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
 
   const askAboutProject = (project: Project) => {
     onSelectProject(project);
-    localStorage.setItem('devmentor_copilot_prefill_global', `Help me continue building ${project.title}. First understand the saved project and ask what I want to work on.`);
+    storage.setItem(`devmentor_copilot_prefill:${project.ownerId || 'anonymous'}:${project.id}`, `Help me continue building ${project.title}. First understand the saved project and ask what I want to work on.`);
     onNavigate('ai_copilot');
   };
 
   const startEdit = (project: Project) => { setEditing(project); setDraftTitle(project.title); setDraftIdea(project.appIdea); setNotice(''); };
   const saveEdit = async () => {
     if (!editing || !draftTitle.trim() || !draftIdea.trim()) return;
-    await runUpdate({ ...editing, title:draftTitle.trim(), appIdea:draftIdea.trim() }, 'Project details saved to Firebase.');
-    setEditing(null);
+    const saved = await runUpdate({ ...editing, title:draftTitle.trim(), appIdea:draftIdea.trim() }, 'Project details saved to Firebase.');
+    if (saved) setEditing(null);
   };
 
   const confirmDelete = async () => {

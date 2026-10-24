@@ -1,4 +1,5 @@
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { sanitizeForFirestore } from './serialization';
 import { db, isFirebaseConfigured } from './config';
 import { recordActivity } from '../utils/activityStore';
 
@@ -51,24 +52,24 @@ export async function getPracticeProgress(userId: string): Promise<Record<string
 
 export async function savePracticeProgress(userId: string, record: PracticeProgressRecord): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
-  await setDoc(doc(db, 'practiceProgress', `${userId}_${record.problemId}`), {
+  await setDoc(doc(db, 'practiceProgress', `${userId}_${record.problemId}`), sanitizeForFirestore({
     ownerId:userId,
     ...record,
     lastOpenedAt:serverTimestamp(),
     ...(record.status === 'solved' ? { solvedAt:serverTimestamp() } : {}),
     updatedAt:serverTimestamp(),
-  }, { merge:true });
+  }), { merge:true });
   if (record.status === 'solved') recordActivity(userId, { type:'practice', title:'Practice problem solved', detail:record.problemId, screen:'practice', severity:'success' });
 }
 
 export async function recordPracticeSubmission(userId: string, input: PracticeSubmissionInput): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
   const id = `${userId}_${input.problemId}_${Date.now()}`;
-  await setDoc(doc(db, 'practiceSubmissions', id), {
+  await setDoc(doc(db, 'practiceSubmissions', id), sanitizeForFirestore({
     ownerId:userId,
     ...input,
     submittedAt:serverTimestamp(),
-  });
+  }));
 }
 
 export async function getPracticeSubmissions(userId: string): Promise<PracticeSubmissionRecord[]> {
@@ -103,12 +104,12 @@ export async function getCourseProgress(userId: string): Promise<Record<string, 
 
 export async function saveCourseProgress(userId: string, record: CourseProgressRecord): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
-  await setDoc(doc(db, 'courseProgress', `${userId}_${record.courseId}_${record.lessonId}`), {
+  await setDoc(doc(db, 'courseProgress', `${userId}_${record.courseId}_${record.lessonId}`), sanitizeForFirestore({
     ownerId:userId,
     ...record,
     lastOpenedAt:serverTimestamp(),
     ...(record.completed ? { completedAt:serverTimestamp() } : {}),
     updatedAt:serverTimestamp(),
-  }, { merge:true });
+  }), { merge:true });
   if (record.completed) recordActivity(userId, { type:'learning', title:'Lesson completed', detail:`${record.courseId} · ${record.lessonId}`, screen:'learn', severity:'success' });
 }

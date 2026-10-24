@@ -1,10 +1,11 @@
+import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { getFirestore } from 'firebase-admin/firestore';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
 import { createNotification } from './notificationService.ts';
 import { requireAdminFirestore } from './firebaseAdminRuntime.ts';
 
-async function readJson(req:IncomingMessage){const chunks:Buffer[]=[];let total=0;for await(const chunk of req){const b=typeof chunk==='string'?Buffer.from(chunk):chunk;total+=b.length;if(total>16*1024)throw Object.assign(new Error('Request too large.'),{statusCode:413});chunks.push(b);}try{return chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};}catch{throw Object.assign(new Error('Malformed JSON payload.'),{statusCode:400});}}
+async function readJson(req:IncomingMessage){const chunks:Buffer[]=[];let total=0;for await(const chunk of req){const b=typeof chunk==='string'?Buffer.from(chunk):chunk;total+=b.length;if(total>16*1024)throw Object.assign(new Error('Request too large.'),{statusCode:413});chunks.push(b);}try{const value=chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};assertJsonObject(value);return value;}catch{throw Object.assign(new Error('Malformed JSON payload.'),{statusCode:400});}}
 
 export async function handleAchievementSyncRequest(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');

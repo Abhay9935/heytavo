@@ -1,3 +1,4 @@
+import { storage } from '../utils/browserStorage';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { deploymentStatusKey, qaStatusKey } from '../utils/projectIntelligence';
@@ -48,9 +49,9 @@ export async function saveProjectWorkspaceState(
 export async function hydrateProjectWorkspaceState(userId: string, projectId: string): Promise<ProjectWorkspaceState> {
   const state = await getProjectWorkspaceState(userId, projectId);
   try {
-    localStorage.setItem(qaStatusKey(userId, projectId), JSON.stringify(state.qaStatus));
-    localStorage.setItem(deploymentStatusKey(userId, projectId), JSON.stringify(state.deploymentChecks));
-    localStorage.setItem(`devmentor_resolved_errors:${userId}:${projectId}`, JSON.stringify(state.resolvedErrorIds));
+    storage.setItem(qaStatusKey(userId, projectId), JSON.stringify(state.qaStatus));
+    storage.setItem(deploymentStatusKey(userId, projectId), JSON.stringify(state.deploymentChecks));
+    storage.setItem(`devmentor_resolved_errors:${userId}:${projectId}`, JSON.stringify(state.resolvedErrorIds));
     window.dispatchEvent(new CustomEvent('devmentor-project-state-changed', { detail: { projectId } }));
   } catch {
     // Cache failure does not affect cloud persistence.

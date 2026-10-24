@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, CheckCircle2, CircleAlert, Code2, Dice5, Flame, Lightbulb, Play, Search, Send, Sparkles, Target, Trophy } from 'lucide-react';
 import type { ScreenId } from '../../types/blueprint';
@@ -25,8 +26,8 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
   });
   const [selected,setSelected] = useState<PracticeProblem | null>(()=>{
-    const stored=localStorage.getItem('devmentor_practice_target');
-    if(stored)localStorage.removeItem('devmentor_practice_target');
+    const stored=storage.getItem('devmentor_practice_target');
+    if(stored)storage.removeItem('devmentor_practice_target');
     return practiceProblems.find((p)=>p.slug===(stored || initialParams.get('problem'))) || null;
   });
   const [progress,setProgress] = useState<Record<string,PracticeProgressRecord>>({});
@@ -40,12 +41,24 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
   const [showSolution,setShowSolution] = useState(false);
   const [notice,setNotice] = useState('');
 
+  useEffect(()=>{
+    const onTarget=(event:Event)=>{
+      if((event as CustomEvent).detail?.screen!=='practice')return;
+      const slug=storage.getItem('devmentor_practice_target');
+      const problem=practiceProblems.find((item)=>item.slug===slug);
+      if(problem){storage.removeItem('devmentor_practice_target');setSelected(problem);setPage(1);}
+    };
+    window.addEventListener('devmentor-content-target',onTarget);
+    return()=>window.removeEventListener('devmentor-content-target',onTarget);
+  },[]);
+
   useEffect(()=>{ let active=true;(async()=>{if(!user?.uid){setLoadingProgress(false);return;}try{const data=await getPracticeProgress(user.uid);if(active)setProgress(data);}catch{if(active)setNotice('Could not load practice progress.');}finally{if(active)setLoadingProgress(false);}})();return()=>{active=false;};},[user?.uid]);
 
   useEffect(()=>{
     const params=new URLSearchParams();
+    params.set('screen','practice');
     if(query)params.set('q',query); if(difficulty!=='All')params.set('difficulty',difficulty); if(topic!=='All')params.set('topic',topic); if(language!=='All')params.set('language',language); if(status!=='All')params.set('status',status); if(page>1)params.set('page',String(page)); if(selected)params.set('problem',selected.slug);
-    const next=`${window.location.pathname}${params.toString()?`?${params}`:''}`; window.history.replaceState({},'',next);
+    const next=`${window.location.pathname}${params.toString()?`?${params}`:''}`; window.history.replaceState(window.history.state,'',next);
   },[query,difficulty,topic,language,status,page,selected]);
 
   useEffect(()=>{
@@ -53,7 +66,7 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     const runnable = selected.runnableLanguages[0] || selected.supportedLanguages[0];
     setSelectedLanguage(runnable);
     const initialDraftKey=draftKey(selected.id,runnable);
-    setCode(localStorage.getItem(initialDraftKey) || selected.starterCode[runnable] || `// ${prettyLanguage(runnable)} starter code is not yet available.`);
+    setCode(storage.getItem(initialDraftKey) || selected.starterCode[runnable] || `// ${prettyLanguage(runnable)} starter code is not yet available.`);
     setRunResult(null);setRunError('');setHintLevel(0);setShowSolution(false);
   },[selected?.id]);
 
@@ -84,11 +97,11 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
   const openProblem=(problem:PracticeProblem)=>{setSelected(problem);setPage(1);};
   const changeLanguage=(lang:PracticeLanguage)=>{
     if(!selected)return;
-    localStorage.setItem(draftKey(selected.id,selectedLanguage),code);
-    const existing=localStorage.getItem(draftKey(selected.id,lang));
+    storage.setItem(draftKey(selected.id,selectedLanguage),code);
+    const existing=storage.getItem(draftKey(selected.id,lang));
     setSelectedLanguage(lang);setCode(existing || selected.starterCode[lang] || `// ${prettyLanguage(lang)} starter template is not published for this problem yet.`);setRunResult(null);setRunError('');
   };
-  const saveDraft=()=>{if(!selected)return;localStorage.setItem(draftKey(selected.id,selectedLanguage),code);setNotice('Draft saved for your account on this device.');};
+  const saveDraft=()=>{if(!selected)return;const saved=storage.setItem(draftKey(selected.id,selectedLanguage),code);setNotice(saved?'Draft saved for your account on this device.':'Browser storage is unavailable. Copy your draft before closing this session.');};
 
   const toggleBookmark=async(problem:PracticeProblem)=>{
     if(!user?.uid)return; const old=progress[problem.id] || {problemId:problem.id,status:'unseen' as const,bookmarked:false,attempts:0}; const next={...old,bookmarked:!old.bookmarked};setProgress((p)=>({...p,[problem.id]:next}));
@@ -102,7 +115,7 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     try{const result=await runJavaScriptSampleTests(code,selected.entryFunction,selected.publicTests);setRunResult(result); const current=progress[selected.id] || {problemId:selected.id,status:'attempted' as const,bookmarked:false,attempts:0}; const next={...current,status:'attempted' as const,attempts:Math.max(1,current.attempts),language:selectedLanguage};setProgress((p)=>({...p,[selected.id]:next}));if(user?.uid){await Promise.all([savePracticeProgress(user.uid,next),recordPracticeSubmission(user.uid,{problemId:selected.id,language:selectedLanguage,sourceCode:code,status:result.passed===result.total?'Sample Passed':'Sample Failed',testsPassed:result.passed,testsTotal:result.total,runtimeMs:Math.round(performance.now()-started)})]);}}catch(error:any){setRunError(error.message || 'Execution failed.');if(user?.uid)recordPracticeSubmission(user.uid,{problemId:selected.id,language:selectedLanguage,sourceCode:code,status:'Sample Failed',testsPassed:0,testsTotal:selected.publicTests.length,runtimeMs:Math.round(performance.now()-started)}).catch(()=>{});}finally{setRunning(false);}
   };
 
-  const askCopilot=(prompt:string)=>{if(!selected)return;localStorage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,`${prompt}\n\nCurrent coding problem: ${selected.id} — ${selected.title}\nDescription: ${selected.description}\nTopics: ${selected.topics.join(', ')}\nMy ${prettyLanguage(selectedLanguage)} code:\n${code.slice(0,7000)}\nDo not reveal hidden tests.`);onNavigate('ai_copilot');};
+  const askCopilot=(prompt:string)=>{if(!selected)return;storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,`${prompt}\n\nCurrent coding problem: ${selected.id} — ${selected.title}\nDescription: ${selected.description}\nTopics: ${selected.topics.join(', ')}\nMy ${prettyLanguage(selectedLanguage)} code:\n${code.slice(0,7000)}\nDo not reveal hidden tests.`);onNavigate('ai_copilot');};
 
   if(selected){
     const prog=progress[selected.id];const runnable=selected.runnableLanguages.includes(selectedLanguage);
@@ -132,6 +145,6 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{visible.map((problem)=>{const p=progress[problem.id];return <article key={problem.id} className="spatial-card rounded-2xl p-5"><div className="flex items-start justify-between gap-3"><div><div className="text-[9px] text-violet-300 font-mono">{problem.id}</div><button onClick={()=>openProblem(problem)} className="text-left"><h2 className="text-sm font-bold text-white mt-2 hover:text-cyan-100">{problem.title}</h2></button></div><button onClick={()=>toggleBookmark(problem)} aria-label={`Bookmark ${problem.title}`} className={p?.bookmarked?'text-violet-300':'text-slate-700'}><Bookmark className="w-4 h-4" fill={p?.bookmarked?'currentColor':'none'}/></button></div><p className="text-[11px] text-slate-500 mt-2 line-clamp-2 min-h-[34px]">{problem.description}</p><div className="flex flex-wrap gap-1.5 mt-3">{problem.topics.slice(0,3).map((t)=><span key={t} className="px-2 py-1 rounded text-[9px] border border-white/5 text-slate-500">{t}</span>)}</div><div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between"><div className="flex items-center gap-2"><span className={`text-[9px] ${problem.difficulty==='Easy'?'text-emerald-300':problem.difficulty==='Medium'?'text-amber-300':'text-rose-300'}`}>{problem.difficulty}</span>{p?.status==='attempted'&&<span className="text-[9px] text-cyan-300">Attempted</span>}{p?.status==='solved'&&<CheckCircle2 className="w-3.5 h-3.5 text-emerald-300"/>}</div><button onClick={()=>openProblem(problem)} className="text-[10px] text-violet-200 flex items-center gap-1">Solve <ArrowRight className="w-3 h-3"/></button></div></article>})}</section>
     {visible.length===0 && <div className="glass-panel rounded-2xl p-10 text-center"><Target className="w-7 h-7 text-violet-300 mx-auto"/><div className="text-sm font-bold text-white mt-3">No problems match these filters</div><p className="text-xs text-slate-500 mt-1">Clear a filter or ask Copilot for a recommended practice path.</p></div>}
     <footer className="flex items-center justify-between"><button disabled={page<=1} onClick={()=>setPage((p)=>p-1)} className="px-3 py-2 rounded-xl border border-white/5 text-xs text-slate-400 disabled:opacity-30">← Previous</button><span className="text-[10px] text-slate-600">Page {page} / {pageCount}</span><button disabled={page>=pageCount} onClick={()=>setPage((p)=>p+1)} className="px-3 py-2 rounded-xl border border-white/5 text-xs text-slate-400 disabled:opacity-30">Next →</button></footer>
-    <section className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><div><div className="text-xs font-bold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-300"/> Published practice bank: {practiceProblems.length.toLocaleString()} problems</div><p className="text-[10px] text-slate-500 mt-1 max-w-3xl">Problems are organized into reusable learning patterns with unique parameterized variants, visible samples, progressive hints, complexity notes, drafts, bookmarks and progress tracking. JavaScript sample execution is available in the browser worker; hidden-test submission remains disabled until a secure judge is connected.</p></div><button onClick={()=>{localStorage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,'Recommend my next coding practice problem based on my current project and what I have attempted.');onNavigate('ai_copilot');}} className="px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-400/20 text-xs text-violet-100 flex items-center gap-2"><Sparkles className="w-4 h-4"/> Smart Recommendation</button></section>
+    <section className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><div><div className="text-xs font-bold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-300"/> Published practice bank: {practiceProblems.length.toLocaleString()} problems</div><p className="text-[10px] text-slate-500 mt-1 max-w-3xl">Problems are organized into reusable learning patterns with unique parameterized variants, visible samples, progressive hints, complexity notes, drafts, bookmarks and progress tracking. JavaScript sample execution is available in the browser worker; hidden-test submission remains disabled until a secure judge is connected.</p></div><button onClick={()=>{storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,'Recommend my next coding practice problem based on my current project and what I have attempted.');onNavigate('ai_copilot');}} className="px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-400/20 text-xs text-violet-100 flex items-center gap-2"><Sparkles className="w-4 h-4"/> Smart Recommendation</button></section>
   </div>;
 };

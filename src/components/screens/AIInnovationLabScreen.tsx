@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useState } from 'react';
 import { Beaker, Braces, Bug, Code2, Copy, Play, Send, Sparkles, ListChecks, ShieldCheck, Lightbulb } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
@@ -11,9 +12,9 @@ const codeBlock=(s:string)=>s.match(/```(?:\w+)?\n([\s\S]*?)```/)?.[1]?.trim()||
 
 export const AIInnovationLabScreen:React.FC<{project:Project}>=({project})=>{
   const {user}=useAuth(); const key=`devmentor_ai_experiments_${user?.uid||'anonymous'}_${project.id}`;
-  const [tab,setTab]=useState<Tab>('workspace'); const [drafts,setDrafts]=useState<Draft[]>(()=>{try{const x=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(x)&&x.length?x:starter(project)}catch{return starter(project)}}); const [active,setActive]=useState(drafts[0]?.name||'experiment.ts'); const [answer,setAnswer]=useState(''); const [loading,setLoading]=useState(false); const [schema,setSchema]=useState('{\n  "category": "string",\n  "priority": "number",\n  "summary": "string"\n}'); const [sampleInput,setSampleInput]=useState(project.appIdea); const [prompt,setPrompt]=useState('Classify the input accurately and return only the requested structured output.'); const [error,setError]=useState('');
+  const [tab,setTab]=useState<Tab>('workspace'); const [drafts,setDrafts]=useState<Draft[]>(()=>{try{const x=JSON.parse(storage.getItem(key)||'null');return Array.isArray(x)&&x.length&&x.every((file: unknown)=>file&&typeof file==='object'&&'name' in file&&typeof file.name==='string'&&'content' in file&&typeof file.content==='string')?x:starter(project)}catch{return starter(project)}}); const [active,setActive]=useState(drafts[0]?.name||'experiment.ts'); const [answer,setAnswer]=useState(''); const [loading,setLoading]=useState(false); const [schema,setSchema]=useState('{\n  "category": "string",\n  "priority": "number",\n  "summary": "string"\n}'); const [sampleInput,setSampleInput]=useState(project.appIdea); const [prompt,setPrompt]=useState('Classify the input accurately and return only the requested structured output.'); const [error,setError]=useState('');
   const draft=drafts.find(x=>x.name===active)||drafts[0];
-  const saveDraft=(content:string)=>{const next=drafts.map(x=>x.name===draft.name?{...x,content}:x);setDrafts(next);localStorage.setItem(key,JSON.stringify(next))};
+  const saveDraft=(content:string)=>{const next=drafts.map(x=>x.name===draft.name?{...x,content}:x);setDrafts(next);storage.setItem(key,JSON.stringify(next))};
   const ask=async(message:string,context:string)=>{setLoading(true);setAnswer('');try{const token=user?await user.getIdToken():null;const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({message,project,copilotMode:'expert',contextPage:context,conversation:[]})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'AI request failed');setAnswer(data.answer||'No result returned.')}catch(e:any){setAnswer(e.message||'AI request failed.')}finally{setLoading(false)}};
   const extracted=codeBlock(answer);
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">

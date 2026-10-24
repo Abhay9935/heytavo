@@ -1,3 +1,4 @@
+import { storage } from './browserStorage';
 import type { Project, ScreenId } from '../types/blueprint';
 import type { CourseProgressRecord, PracticeProgressRecord } from '../firebase/academyService';
 import { readActivities } from './activityStore';
@@ -30,8 +31,8 @@ export const deploymentStatusKey = (userId: string, projectId: string) => `devme
 
 export function readStatusMap<T>(key: string): Record<string, T> {
   try {
-    const value = JSON.parse(localStorage.getItem(key) || '{}');
-    return value && typeof value === 'object' ? value : {};
+    const value = JSON.parse(storage.getItem(key) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   } catch {
     return {};
   }
@@ -39,14 +40,14 @@ export function readStatusMap<T>(key: string): Record<string, T> {
 
 function latestWorkspaceError(userId?: string | null, projectId?: string): { message: string; capturedAt?: string } | null {
   try {
-    const raw = JSON.parse(localStorage.getItem('devmentor_last_screen_error') || 'null');
-    if (!raw || typeof raw.message !== 'string') return null;
+    const raw = JSON.parse(storage.getItem('devmentor_last_screen_error') || 'null');
+    if (!raw || typeof raw.message !== 'string' || raw.userId !== userId || raw.projectId !== projectId) return null;
     if (raw.capturedAt) {
       const ageMs = Date.now() - Date.parse(raw.capturedAt);
       if (Number.isFinite(ageMs) && ageMs > 12 * 60 * 60 * 1000) return null;
     }
     if (userId) {
-      const resolved = JSON.parse(localStorage.getItem(`devmentor_resolved_errors:${userId}:${projectId || 'global'}`) || '[]');
+      const resolved = JSON.parse(storage.getItem(`devmentor_resolved_errors:${userId}:${projectId || 'global'}`) || '[]');
       const syntheticId = `workspace:${raw.capturedAt || raw.message}`;
       if (Array.isArray(resolved) && resolved.includes(syntheticId)) return null;
     }
@@ -66,7 +67,7 @@ function unresolvedRecentError(userId?: string | null, projectId?: string) {
   if (!userId) return null;
   let resolved: string[] = [];
   try {
-    const saved = JSON.parse(localStorage.getItem(`devmentor_resolved_errors:${userId}:${projectId || 'global'}`) || '[]');
+    const saved = JSON.parse(storage.getItem(`devmentor_resolved_errors:${userId}:${projectId || 'global'}`) || '[]');
     if (Array.isArray(saved)) resolved = saved;
   } catch {}
   return readActivities(userId, projectId, 100).find((event) =>

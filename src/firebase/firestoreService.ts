@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { Project } from '../types/blueprint';
+import { normalizeProject } from '../utils/normalizeProject';
 import { createEmptyBlueprint } from '../data/emptyProject';
 
 /**
@@ -25,28 +26,7 @@ import { createEmptyBlueprint } from '../data/emptyProject';
  * blueprints legitimately omit optional nested fields, so remove only
  * undefined values while preserving Firebase sentinel/Timestamp objects.
  */
-function sanitizeForFirestore<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value
-      .filter((item) => item !== undefined)
-      .map((item) => sanitizeForFirestore(item)) as T;
-  }
-
-  if (value && typeof value === 'object') {
-    const proto = Object.getPrototypeOf(value);
-    const isPlainObject = proto === Object.prototype || proto === null;
-    if (!isPlainObject) return value;
-
-    const cleaned = Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .filter(([, nested]) => nested !== undefined)
-        .map(([key, nested]) => [key, sanitizeForFirestore(nested)])
-    );
-    return cleaned as T;
-  }
-
-  return value;
-}
+import { sanitizeForFirestore } from './serialization';
 
 export interface FirestoreUser {
   uid: string;
@@ -252,12 +232,12 @@ export async function getUserProjects(userId: string): Promise<Project[]> {
       const progressMap = await getProjectRoadmapProgress(userId, docSnap.id);
 
       // Reconstruct roadmap with saved task completion states
-      const rawRoadmap = bpData?.roadmap || [];
+      const rawRoadmap = Array.isArray(bpData?.roadmap) ? bpData.roadmap.filter((phase: unknown) => phase && typeof phase === 'object') : [];
       const updatedRoadmap = rawRoadmap.map((phase: any) => ({
         ...phase,
-        tasks: (phase.tasks || []).map((task: any) => ({
+        tasks: (Array.isArray(phase.tasks) ? phase.tasks.filter((task: unknown) => task && typeof task === 'object') : []).map((task: any) => ({
           ...task,
-          completed: progressMap[task.id] !== undefined ? progressMap[task.id] : Boolean(task.completed),
+          completed: typeof task.completed === 'boolean' ? task.completed : Boolean(progressMap[task.id]),
         })),
       }));
 
@@ -303,13 +283,14 @@ export async function getUserProjects(userId: string): Promise<Project[]> {
           geminiData: bpData?.geminiData ?? null,
         },
       };
-      projects.push(loadedProject);
+      const normalized = normalizeProject(loadedProject, userId);
+      if (normalized) projects.push(normalized);
     }
 
     return projects.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   } catch (err) {
-    console.error('Error fetching user projects from Firestore:', err);
-    return [];
+    console.warn('Error fetching user projects from Firestore:', err);
+    throw err;
   }
 }
 

@@ -1,3 +1,5 @@
+import { Avatar } from './ui/Avatar';
+import { storage } from '../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Layers,
@@ -43,46 +45,7 @@ interface HeaderProps {
   onToggleSidebarMobile: () => void;
 }
 
-const screenTitleMap: Record<ScreenId, string> = {
-  landing: 'Home',
-  login: 'Sign In',
-  create_project: 'New Project Blueprint',
-  dashboard: 'Project Overview',
-  architecture_spec: 'Architecture Hub',
-  specification: 'Specification',
-  pages_planner: 'Required Pages',
-  frontend_planner: 'Frontend Architecture',
-  backend_planner: 'Backend & APIs',
-  database_planner: 'Database Schema',
-  auth_planner: 'Authentication & Access',
-  uiux_planner: 'UI/UX Design System',
-  learn: 'Learning Universe',
-  courses: 'Courses',
-  practice: 'Coding Practice',
-  code_editor: 'Code Workspace',
-  projects: 'Projects',
-  skills: 'Skill Galaxy',
-  profile: 'Developer Profile',
-  achievements: 'Achievements',
-  analytics: 'Progress Analytics',
-  settings: 'Settings',
-  ai_tools: 'AI Tool Finder',
-  ai_copilot: 'Mentor AI Chat',
-  ai_lab: 'Mentor AI Lab',
-  prompt_generator: 'Prompt Studio',
-  build_guide: 'Build With DevMentor',
-  roadmap: 'Development Roadmap',
-  security: 'Security Guidelines',
-  testing: 'Testing Strategy',
-  deployment: 'Deployment Guide',
-  repository_health: 'Repository Health',
-  project_doctor: 'Project Doctor',
-  error_center: 'Error Center',
-  feature_builder: 'Feature Builder',
-  vibe_workspace: 'Vibe Workspace',
-  notifications: 'Notifications',
-  whats_new: "What's New",
-};
+import { screenLabels as screenTitleMap } from '../navigation/screenRegistry';
 
 export const Header: React.FC<HeaderProps> = ({
   currentScreen,
@@ -175,8 +138,9 @@ export const Header: React.FC<HeaderProps> = ({
   const go = (item: (typeof allSearchItems)[number]) => {
     const kind = 'kind' in item ? item.kind : undefined;
     const target = 'target' in item ? item.target : undefined;
-    if (kind === 'problem' && target) localStorage.setItem('devmentor_practice_target', target);
-    if ((kind === 'course' || kind === 'lesson') && target) localStorage.setItem('devmentor_academy_target', target);
+    if (kind === 'problem' && target) storage.setItem('devmentor_practice_target', target);
+    if ((kind === 'course' || kind === 'lesson') && target) storage.setItem('devmentor_academy_target', target);
+    window.dispatchEvent(new CustomEvent('devmentor-content-target', { detail: { screen: item.screen } }));
     setIsCommandOpen(false);
     setQuery('');
     onNavigate(item.screen);
@@ -247,8 +211,8 @@ export const Header: React.FC<HeaderProps> = ({
 
           {user ? (
             <div className="flex items-center gap-1.5 pl-1.5 ml-0.5 border-l border-white/5">
-              {user.photoURL ? <img src={user.photoURL} alt={user.displayName || 'User'} className="w-7 h-7 rounded-lg border border-violet-400/30 object-cover shadow-[0_0_14px_rgba(139,92,246,.12)]" /> : <div className="w-7 h-7 rounded-lg bg-violet-600/20 border border-violet-400/25 text-violet-200 grid place-items-center text-xs font-bold">{user.displayName?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}</div>}
-              <button onClick={async () => { await signOut(); onNavigate('login'); }} className="p-1.5 text-slate-600 hover:text-rose-300 rounded-lg" title="Sign Out" aria-label="Sign Out"><LogOut className="w-3.5 h-3.5" /></button>
+              <Avatar src={user.photoURL} label={user.displayName || user.email || 'User'} className="w-7 h-7 rounded-lg border border-violet-400/30 object-cover shadow-[0_0_14px_rgba(139,92,246,.12)] text-xs" />
+              <button onClick={signOut} className="p-1.5 text-slate-600 hover:text-rose-300 rounded-lg" title="Sign Out" aria-label="Sign Out"><LogOut className="w-3.5 h-3.5" /></button>
             </div>
           ) : (
             <button onClick={() => onNavigate('login')} className="h-8 flex items-center gap-1.5 px-2.5 text-xs font-medium text-slate-200 bg-black/10 border border-white/5 hover:border-violet-400/20 rounded-lg"><LogIn className="w-3.5 h-3.5 text-violet-300" /><span className="hidden sm:inline">Sign In</span></button>
@@ -265,7 +229,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-[9px] text-slate-600 font-mono border border-white/5 rounded px-1.5 py-0.5">ESC</span>
             </div>
             <div className="p-2 max-h-[380px] overflow-y-auto">
-              {query.trim() && <button onClick={() => { const text=query.trim(); localStorage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `Treat this as a natural-language DevMentor command for the current project and page. Help me safely accomplish it without claiming unverified work:\n\n${text}\n\nCurrent page: ${screenTitleMap[currentScreen]}. Project: ${activeProject.title}.`); setIsCommandOpen(false); setQuery(''); onNavigate('ai_copilot'); }} className="w-full flex items-center gap-3 p-3 mb-2 rounded-xl text-left bg-fuchsia-500/7 border border-fuchsia-400/15 hover:border-fuchsia-400/30"><div className="w-8 h-8 rounded-lg bg-fuchsia-500/10 border border-fuchsia-400/15 grid place-items-center"><DevMentorLogoIcon className="w-5 h-5"/></div><div className="flex-1 min-w-0"><div className="text-xs font-semibold text-fuchsia-100">Ask Mentor AI</div><div className="text-[9px] text-slate-500 mt-0.5 truncate">{query.trim()}</div></div><ChevronRight className="w-3.5 h-3.5 text-fuchsia-300"/></button>}
+              {query.trim() && <button onClick={() => { const text=query.trim(); storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `Treat this as a natural-language DevMentor command for the current project and page. Help me safely accomplish it without claiming unverified work:\n\n${text}\n\nCurrent page: ${screenTitleMap[currentScreen]}. Project: ${activeProject.title}.`); setIsCommandOpen(false); setQuery(''); onNavigate('ai_copilot'); }} className="w-full flex items-center gap-3 p-3 mb-2 rounded-xl text-left bg-fuchsia-500/7 border border-fuchsia-400/15 hover:border-fuchsia-400/30"><div className="w-8 h-8 rounded-lg bg-fuchsia-500/10 border border-fuchsia-400/15 grid place-items-center"><DevMentorLogoIcon className="w-5 h-5"/></div><div className="flex-1 min-w-0"><div className="text-xs font-semibold text-fuchsia-100">Ask Mentor AI</div><div className="text-[9px] text-slate-500 mt-0.5 truncate">{query.trim()}</div></div><ChevronRight className="w-3.5 h-3.5 text-fuchsia-300"/></button>}
               {filteredItems.map((item) => {
                 const Icon = item.icon;
                 return <button key={item.id} onClick={() => go(item)} className="w-full flex items-center gap-3 p-3 rounded-xl text-left hover:bg-violet-500/8 border border-transparent hover:border-violet-400/10 group"><div className="w-8 h-8 rounded-lg bg-violet-500/8 border border-violet-400/12 grid place-items-center"><Icon className="w-4 h-4 text-slate-400 group-hover:text-cyan-200" /></div><div className="flex-1"><div className="text-xs font-semibold text-slate-200">{item.label}</div><div className="text-[9px] uppercase tracking-wider text-slate-600 mt-0.5">{item.group}</div></div><ChevronRight className="w-3.5 h-3.5 text-slate-700" /></button>;

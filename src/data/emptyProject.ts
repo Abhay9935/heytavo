@@ -1,4 +1,4 @@
-import type { Blueprint, Project } from '../types/blueprint';
+import type { Blueprint, Project } from '../types/blueprint.ts';
 
 /**
  * Structurally valid empty project used only to keep shared navigation/header

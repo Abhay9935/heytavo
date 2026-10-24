@@ -1,3 +1,4 @@
+import { session } from '../../utils/browserStorage';
 import React from 'react';
 import {
   Sparkles,
@@ -24,9 +25,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate, redirectNo
   const handleSignIn = async () => {
     try {
       await signInWithGoogle();
-      const pending = sessionStorage.getItem('devmentor_post_login_screen') as ScreenId | null;
-      sessionStorage.removeItem('devmentor_post_login_screen');
-      onNavigate(pending || 'dashboard');
     } catch {
       // Friendly auth errors are exposed by AuthContext.
     }

@@ -1,3 +1,4 @@
+import { storage } from '../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, FileCode, Layers, Server, Database, Palette, Bot, Terminal,
@@ -77,7 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
   ], [activeProject,hasProject]);
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem(collapseKey) || '{}'); } catch { return {}; }
+    try { const value = JSON.parse(storage.getItem(collapseKey) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; }
   });
   useEffect(() => {
     const currentSection = sections.find((section) => section.items.some((item) => item.id === currentScreen));
@@ -85,7 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
       setCollapsed((prev) => ({ ...prev, [currentSection.title]: false }));
     }
   }, [currentScreen, sections]);
-  useEffect(() => { try { localStorage.setItem(collapseKey, JSON.stringify(collapsed)); } catch {} }, [collapsed]);
+  useEffect(() => { try { storage.setItem(collapseKey, JSON.stringify(collapsed)); } catch {} }, [collapsed]);
 
   const tasks = activeProject.blueprint.roadmap.flatMap((phase) => phase.tasks);
   const completed = tasks.filter((task) => task.completed).length;
@@ -137,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
             <div id={`sidebar-section-${sectionIndex}`} className="dm-nav-items" aria-hidden={isCollapsed || undefined}>
               {section.items.map((item) => {
                 const Icon = item.icon; const isActive = currentScreen === item.id;
-                return <button key={item.id} tabIndex={isCollapsed ? -1 : 0} onClick={() => navigate(item.id)} onPointerMove={trackPointer} aria-current={isActive ? 'page' : undefined} className={`dm-nav-item ${isActive ? 'is-active' : ''}`} title={item.label}>
+                return <button data-screen-link={item.id} key={item.id} tabIndex={isCollapsed ? -1 : 0} onClick={() => navigate(item.id)} onPointerMove={trackPointer} aria-current={isActive ? 'page' : undefined} className={`dm-nav-item ${isActive ? 'is-active' : ''}`} title={item.label}>
                   <span className="dm-nav-main"><Icon className="dm-nav-icon" /><span className="dm-nav-label">{item.label}</span></span>
                   {item.badge && <span className={`dm-nav-badge ${badgeClass(item.badge)}`} title={item.badge}>{item.badge}</span>}
                 </button>;

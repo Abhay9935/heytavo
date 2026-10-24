@@ -1,0 +1,54 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ScreenId } from '../types/blueprint';
+import { resolveScreenId, type CanonicalScreenId } from './screenRegistry';
+import { storage } from '../utils/browserStorage';
+
+const depth = () => Number.isSafeInteger(history.state?.devmentorDepth) ? Math.max(0, history.state.devmentorDepth) : 0;
+const initialScreen = () => {
+  const params = new URLSearchParams(location.search);
+  return resolveScreenId(params.has('screen') ? params.get('screen') : storage.getItem('devmentor_current_screen')) || 'landing';
+};
+
+export function useScreenNavigation() {
+  const [currentScreen, updateScreen] = useState<CanonicalScreenId>(initialScreen);
+  const [navigationDepth, setDepth] = useState(depth);
+
+  useEffect(() => {
+    const url = new URL(location.href);
+    url.searchParams.set('screen', initialScreen());
+    history.replaceState({ ...history.state, devmentorDepth: depth() }, '', url);
+    const onPop = () => {
+      updateScreen(resolveScreenId(new URLSearchParams(location.search).get('screen')) || 'landing');
+      setDepth(depth());
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const setCurrentScreen = useCallback((screen: ScreenId, replace = false) => {
+    const target = resolveScreenId(screen);
+    if (!target) return;
+    const url = new URL(location.href);
+    if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
+    url.searchParams.set('screen', target);
+    if (target !== 'practice') {
+      ['q', 'difficulty', 'topic', 'language', 'status', 'page', 'problem'].forEach((key) => url.searchParams.delete(key));
+    }
+    if (target !== 'learn') ['course', 'lesson'].forEach((key) => url.searchParams.delete(key));
+    const nextDepth = replace ? depth() : depth() + 1;
+    history[replace ? 'replaceState' : 'pushState']({ ...history.state, devmentorDepth: nextDepth }, '', url);
+    setDepth(nextDepth);
+    updateScreen(target);
+  }, []);
+
+  useEffect(() => {
+    storage.setItem('devmentor_current_screen', currentScreen);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [currentScreen]);
+
+  const goBack = (fallback: ScreenId) => {
+    if (navigationDepth > 0) history.back();
+    else setCurrentScreen(fallback, true);
+  };
+  return { currentScreen, setCurrentScreen, canGoBack: navigationDepth > 0, goBack };
+}

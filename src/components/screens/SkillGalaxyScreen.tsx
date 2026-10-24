@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import { useMemo, useState } from 'react';
 import { BookOpen, BrainCircuit, Code2, Orbit, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
@@ -24,16 +25,16 @@ export const SkillGalaxyScreen: React.FC<{ projects:Project[]; activeProject:Pro
 
   const openLesson = () => {
     if (!active?.nextLesson) return;
-    localStorage.setItem('devmentor_academy_target', `${active.nextLesson.courseId}:${active.nextLesson.lessonId}`);
+    storage.setItem('devmentor_academy_target', `${active.nextLesson.courseId}:${active.nextLesson.lessonId}`);
     onNavigate('learn');
   };
   const openProblem = () => {
     if (!active?.nextProblem) return;
-    localStorage.setItem('devmentor_practice_target', active.nextProblem.slug);
+    storage.setItem('devmentor_practice_target', active.nextProblem.slug);
     onNavigate('practice');
   };
   const askAI = () => {
-    if (user?.uid) localStorage.setItem(`devmentor_copilot_prefill:${user.uid}`, `Create a focused improvement plan for my ${active.name} skill. My DevMentor evidence is ${active.evidenceDone>0?`${active.score}%`:'not enough evidence yet'}, with ${active.completedLessons}/${active.totalLessons} relevant lessons completed and ${active.attemptedProblems}/${active.totalProblems} relevant problems attempted. Use my current project context and recommend the next 3 actions.`);
+    if (user?.uid) storage.setItem(`devmentor_copilot_prefill:${user.uid}`, `Create a focused improvement plan for my ${active.name} skill. My DevMentor evidence is ${active.evidenceDone>0?`${active.score}%`:'not enough evidence yet'}, with ${active.completedLessons}/${active.totalLessons} relevant lessons completed and ${active.attemptedProblems}/${active.totalProblems} relevant problems attempted. Use my current project context and recommend the next 3 actions.`);
     onNavigate('ai_copilot');
   };
 

@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { TestTube2, CheckCircle2, Circle, Play, ClipboardCheck, Code2, AlertTriangle, Gauge, Layers3, ShieldCheck, Smartphone, Network } from 'lucide-react';
 import type { Project, TestCaseItem } from '../../types/blueprint';
@@ -18,14 +19,14 @@ export const TestingScreen:React.FC<{project:Project}>=({project})=>{
     let active=true;
     if(!user?.uid){setStatus({});setStateLoading(false);return;}
     setStateLoading(true);setStateError('');
-    getProjectWorkspaceState(user.uid,project.id).then((cloud)=>{if(!active)return;setStatus(cloud.qaStatus as Record<string,Status>);try{localStorage.setItem(qaStatusKey(user.uid,project.id),JSON.stringify(cloud.qaStatus));}catch{}}).catch((error)=>{if(active)setStateError(error?.message||'Could not load saved QA state.');}).finally(()=>{if(active)setStateLoading(false);});
+    getProjectWorkspaceState(user.uid,project.id).then((cloud)=>{if(!active)return;setStatus(cloud.qaStatus as Record<string,Status>);try{storage.setItem(qaStatusKey(user.uid,project.id),JSON.stringify(cloud.qaStatus));}catch{}}).catch((error)=>{if(active)setStateError(error?.message||'Could not load saved QA state.');}).finally(()=>{if(active)setStateLoading(false);});
     return()=>{active=false;};
   },[user?.uid,project.id]);
   const updateStatus=(test:TestCaseItem,next:Status)=>{
     const updated={...status,[test.id]:next};
     setStatus(updated);
     if(user?.uid){
-      try{localStorage.setItem(qaStatusKey(user.uid,project.id),JSON.stringify(updated));}catch{}
+      try{storage.setItem(qaStatusKey(user.uid,project.id),JSON.stringify(updated));}catch{}
       setStateError('');
       saveProjectWorkspaceState(user.uid,project.id,{qaStatus:updated}).catch((error)=>setStateError(error?.message||'QA state could not be saved to Firestore.'));
       recordActivity(user.uid,{type:'qa',title:`QA ${next === 'passed' ? 'passed' : next === 'failed' ? 'failed' : 'updated'}`,detail:test.title,projectId:project.id,screen:'testing',severity:next==='failed'?'critical':next==='passed'?'success':'info'});

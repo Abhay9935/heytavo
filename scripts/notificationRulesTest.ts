@@ -14,6 +14,17 @@ try{
   });
   const a=testEnv.authenticatedContext('user-a').firestore();
   const b=testEnv.authenticatedContext('user-b').firestore();
+  // A new project's optional state documents do not exist yet. Their owner must
+  // be able to receive exists:false rather than a misleading permission error.
+  for (const name of ['projectWorkspaceState','aiConversations','repositoryScans']) {
+    const missing = await assertSucceeds(getDoc(doc(a,name,'user-a_new-project')));
+    assert.equal(missing.exists(),false);
+    await assertFails(getDoc(doc(b,name,'user-a_new-project')));
+    await assertSucceeds(setDoc(doc(a,name,'user-a_existing-project'),{ownerId:'user-a',projectId:'existing-project'}));
+    await assertSucceeds(getDoc(doc(a,name,'user-a_existing-project')));
+    await assertFails(getDoc(doc(b,name,'user-a_existing-project')));
+    await assertFails(updateDoc(doc(b,name,'user-a_existing-project'),{ownerId:'user-b'}));
+  }
   await assertSucceeds(getDoc(doc(a,'notifications','notice-a')));
   await assertFails(getDoc(doc(a,'notifications','notice-b')));
   await assertSucceeds(getDoc(doc(b,'notifications','notice-b')));

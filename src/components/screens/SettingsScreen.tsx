@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, BrainCircuit, Download, Lock, Palette, Save, ShieldCheck, Trash2, UserRound,
@@ -85,14 +86,14 @@ export const SettingsScreen: React.FC = () => {
       devmentor_beginner_explanation:data.beginnerExplanation?'on':'off',
       devmentor_autosave:data.autoSaveDrafts?'on':'off', devmentor_practice_difficulty:data.practiceDifficulty,
     };
-    Object.entries(pairs).forEach(([key,value])=>localStorage.setItem(key,value));
+    Object.entries(pairs).forEach(([key,value])=>storage.setItem(key,value));
   };
 
   const save=async()=>{if(!user?.uid){setNotice('Sign in to sync settings.');return;}setSaving(true);setNotice('');try{await saveDeveloperPreferences(user.uid,preferences);applyVisualPreferences(preferences);syncLocal(preferences);window.dispatchEvent(new CustomEvent('devmentor-preferences-changed',{detail:preferences}));setNotice('Settings saved to your DevMentor account and applied on this device.');}catch(error:any){setNotice(error?.message||'Settings could not be saved.');}finally{setSaving(false);}};
 
-  const clearCopilotHistory=()=>{if(!user?.uid)return;const patterns=['devmentor_copilot_messages_', 'devmentor_copilot_prefill:', 'devmentor_copilot_prefill_global'];Object.keys(localStorage).filter((key)=>patterns.some((p)=>key.startsWith(p))).forEach((key)=>localStorage.removeItem(key));setNotice('Local Mentor AI conversation history cleared on this browser.');};
-  const clearDrafts=()=>{Object.keys(localStorage).filter((key)=>key.includes('draft')||key.startsWith('devmentor_ai_lab_files_')).forEach((key)=>localStorage.removeItem(key));setNotice('Local workspace drafts cleared on this browser.');};
-  const clearRecentlyViewed=()=>{Object.keys(localStorage).filter((key)=>key.includes('recent')||key.includes('recently_viewed')).forEach((key)=>localStorage.removeItem(key));setNotice('Recently viewed local data cleared.');};
+  const clearCopilotHistory=()=>{if(!user?.uid)return;storage.keys().filter((key)=>key.startsWith(`devmentor_copilot_messages_${user.uid}_`)||key===`devmentor_copilot_prefill:${user.uid}`||key.startsWith(`devmentor_copilot_prefill:${user.uid}:`)).forEach((key)=>storage.removeItem(key));setNotice('Local Mentor AI drafts cleared for your account. Saved cloud conversations are retained.');};
+  const clearDrafts=()=>{if(!user?.uid)return;storage.keys().filter((key)=>key.startsWith(`devmentor_draft_${user.uid}_`)||key.startsWith(`devmentor_vibe_workspace:${user.uid}:`)||key.startsWith(`devmentor_ai_experiments_${user.uid}_`)).forEach((key)=>storage.removeItem(key));setNotice('Local workspace drafts cleared for your account on this browser.');};
+  const clearRecentlyViewed=()=>{if(!user?.uid)return;storage.keys().filter((key)=>key.startsWith(`devmentor_recent:${user.uid}:`)||key.startsWith(`devmentor_recently_viewed:${user.uid}:`)).forEach((key)=>storage.removeItem(key));setNotice('Recently viewed local data cleared for your account.');};
   const resetSettings=()=>{const reset={...defaultDeveloperPreferences,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'};setPreferences(reset);applyVisualPreferences(reset);setNotice('Defaults restored locally. Click Save Settings to sync them to your account.');};
 
   const exportAll=async()=>{if(!user?.uid){downloadJson('devmentor-settings.json',{preferences});return;}setNotice('Preparing your export…');try{const [profile,projects]=await Promise.all([getDeveloperProfile(user.uid),getUserProjects(user.uid)]);downloadJson('devmentor-data-export.json',{exportedAt:new Date().toISOString(),account:{uid:user.uid,email:user.email,displayName:user.displayName,createdAt:user.metadata.creationTime},profile,preferences,projects});setNotice('Your DevMentor profile, settings and projects were exported.');}catch(error:any){setNotice(error?.message||'Could not export all data.');}};

@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import {
   Bot,
@@ -131,8 +132,8 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
   const [preferredInterface,setPreferredInterface] = useState('No Preference');
   const [query,setQuery] = useState(() => {
     try {
-      const prefilled = localStorage.getItem('devmentor_ai_tool_prefill') || '';
-      localStorage.removeItem('devmentor_ai_tool_prefill');
+      const prefilled = storage.getItem('devmentor_ai_tool_prefill') || '';
+      storage.removeItem('devmentor_ai_tool_prefill');
       return prefilled;
     } catch {
       return '';
@@ -147,8 +148,8 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
     return 'cursor';
   });
   const [compareIds,setCompareIds] = useState<string[]>([]);
-  const [favorites,setFavorites] = useState<string[]>(()=>{ try{return JSON.parse(localStorage.getItem('devmentor_ai_toolkit')||'[]')}catch{return []} });
-  const [recent,setRecent] = useState<string[]>(()=>{ try{return JSON.parse(localStorage.getItem('devmentor_ai_recent')||'[]')}catch{return []} });
+  const [favorites,setFavorites] = useState<string[]>(()=>{ try{const value=JSON.parse(storage.getItem('devmentor_ai_toolkit')||'[]');return Array.isArray(value)?value.filter((id:unknown)=>typeof id==='string'):[]}catch{return []} });
+  const [recent,setRecent] = useState<string[]>(()=>{ try{const value=JSON.parse(storage.getItem('devmentor_ai_recent')||'[]');return Array.isArray(value)?value.filter((id:unknown)=>typeof id==='string'):[]}catch{return []} });
   const [stackPrompt,setStackPrompt] = useState(`I want to build ${project.title}: ${project.appIdea}`);
   const [stackAnswer,setStackAnswer] = useState('');
   const [stackLoading,setStackLoading] = useState(false);
@@ -167,11 +168,11 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
   const openTool = (id:string) => {
     setSelectedId(id);
     const next=[id,...recent.filter(x=>x!==id)].slice(0,8);
-    setRecent(next); localStorage.setItem('devmentor_ai_recent',JSON.stringify(next));
+    setRecent(next); storage.setItem('devmentor_ai_recent',JSON.stringify(next));
   };
   const toggleFavorite=(id:string)=>{
     const next=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
-    setFavorites(next); localStorage.setItem('devmentor_ai_toolkit',JSON.stringify(next));
+    setFavorites(next); storage.setItem('devmentor_ai_toolkit',JSON.stringify(next));
   };
   const toggleCompare=(id:string)=>setCompareIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):prev.length<5?[...prev,id]:prev);
 

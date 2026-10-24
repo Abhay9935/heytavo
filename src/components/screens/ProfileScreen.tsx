@@ -1,3 +1,5 @@
+import { Avatar } from '../ui/Avatar';
+import { storage } from '../../utils/browserStorage';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
@@ -100,7 +102,7 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
     setSaving(true);setNotice('');
     try{
       await Promise.all([saveDeveloperProfile(user.uid,profile),saveDeveloperPreferences(user.uid,preferences)]);
-      localStorage.setItem('devmentor_private_profile',preferences.privateProfile?'on':'off');
+      storage.setItem('devmentor_private_profile',preferences.privateProfile?'on':'off');
       window.dispatchEvent(new Event('devmentor-preferences-changed'));
       setNotice('Profile saved to your Firebase account.');
     }catch(error:any){setNotice(error?.message||'Profile could not be saved.');}
@@ -151,7 +153,7 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
     <header className="rounded-[30px] p-6 sm:p-8 border border-violet-400/15 bg-gradient-to-r from-violet-950/55 via-slate-950 to-slate-950 relative overflow-hidden">
       <div className="absolute right-0 top-0 w-72 h-72 rounded-full bg-violet-500/8 blur-3xl"/>
       <div className="relative flex flex-col xl:flex-row xl:items-center gap-5">
-        <div className="w-24 h-24 rounded-3xl bg-violet-500/10 border border-violet-400/20 overflow-hidden grid place-items-center text-3xl font-bold text-violet-100 shrink-0">{displayPhoto?<img src={displayPhoto} alt="Profile" className="w-full h-full object-cover"/>:displayName[0]}</div>
+        <div className="w-24 h-24 rounded-3xl bg-violet-500/10 border border-violet-400/20 overflow-hidden grid place-items-center text-3xl font-bold text-violet-100 shrink-0"><Avatar src={displayPhoto} label={displayName} className="w-full h-full object-cover"/></div>
         <div className="flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-[10px] uppercase tracking-[.25em] text-violet-300">DEVELOPER PROFILE</span><span className={`px-2 py-1 rounded-lg text-[9px] border ${preferences.privateProfile?'text-amber-200 border-amber-400/15':'text-emerald-200 border-emerald-400/15'}`}>{preferences.privateProfile?'Private profile':'Public-ready profile'}</span></div><h1 className="text-3xl font-bold text-white mt-2">{displayName}</h1><p className="text-sm text-slate-300 mt-2">{profile.headline || 'Add a professional headline that explains what you build.'}</p><div className="flex flex-wrap gap-3 mt-3 text-[10px] text-slate-500">{profile.role&&<span className="flex items-center gap-1"><BriefcaseBusiness className="w-3 h-3"/>{profile.role}</span>}{profile.organization&&<span>{profile.organization}</span>}{location&&<span className="flex items-center gap-1"><MapPin className="w-3 h-3"/>{location}</span>}<span>Joined {joined}</span></div></div>
         <div className="flex flex-wrap gap-2"><button onClick={()=>setPreview((value)=>!value)} className="px-3 py-2 rounded-xl border border-white/7 text-xs text-slate-300 flex items-center gap-2"><Pencil className="w-3.5 h-3.5"/>{preview?'Edit profile':'Preview profile'}</button><button onClick={exportProfile} className="px-3 py-2 rounded-xl border border-white/7 text-xs text-slate-300 flex items-center gap-2"><Download className="w-3.5 h-3.5"/>Export data</button><button onClick={()=>window.print()} className="px-3 py-2 rounded-xl border border-white/7 text-xs text-slate-300 flex items-center gap-2"><Printer className="w-3.5 h-3.5"/>Print / PDF</button></div>
       </div>

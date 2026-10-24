@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -104,7 +105,7 @@ export const BuildGuideScreen: React.FC<Props> = ({ project, onNavigate }) => {
   const sendToMentor = (step: BuildGuidanceStep) => {
     const prompt = `Guide me through this Build With DevMentor step for ${project.title}: ${step.title}. Explain WHAT, WHY, WHERE and HOW one step at a time. My expected result is: ${step.expectedResult.join(' | ')}. Do not claim it is complete until I verify it.`;
     try {
-      localStorage.setItem('devmentor_copilot_prefill_global', prompt);
+      storage.setItem('devmentor_copilot_prefill_global', prompt);
     } catch {}
     onNavigate('ai_copilot');
   };
@@ -120,7 +121,7 @@ export const BuildGuideScreen: React.FC<Props> = ({ project, onNavigate }) => {
             ? 'Firebase'
             : step.recommendedTool.name.split(/[+/]/)[0].trim();
     try {
-      localStorage.setItem('devmentor_ai_tool_prefill', query);
+      storage.setItem('devmentor_ai_tool_prefill', query);
     } catch {}
     onNavigate('ai_tools');
   };

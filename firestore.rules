@@ -105,7 +105,11 @@ service cloud.firestore {
 
     // Project-specific QA and deployment verification state.
     match /projectWorkspaceState/{stateId} {
-      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && (
+        (resource == null && stateId.matches('^' + request.auth.uid + '_.*$')) ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
@@ -113,7 +117,11 @@ service cloud.firestore {
 
     // Project-scoped Mentor AI conversation history.
     match /aiConversations/{conversationId} {
-      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && (
+        (resource == null && conversationId.matches('^' + request.auth.uid + '_.*$')) ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
@@ -121,7 +129,11 @@ service cloud.firestore {
 
     // Latest repository scan evidence per user/project.
     match /repositoryScans/{scanId} {
-      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && (
+        (resource == null && scanId.matches('^' + request.auth.uid + '_.*$')) ||
+        resource.data.ownerId == request.auth.uid
+      );
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;

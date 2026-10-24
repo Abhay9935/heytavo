@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import { Code2, Copy, FileCode2, Monitor, Play, Send, Smartphone, Sparkles, Tablet, TestTube2, WandSparkles } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
@@ -8,8 +9,10 @@ import { recordActivity } from '../../utils/activityStore';
 type DraftFile={name:string;language:string;content:string};
 type Device='desktop'|'tablet'|'mobile';
 
+const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
+
 const starterFiles=(project:Project):DraftFile[]=>[
-  {name:'index.html',language:'html',content:`<main class="app-shell">\n  <section class="hero">\n    <p class="eyebrow">LOCAL VIBE WORKSPACE</p>\n    <h1>${project.title}</h1>\n    <p>${project.appIdea}</p>\n    <button id="primary-action">Try primary action</button>\n    <p id="status" class="status">Ready.</p>\n  </section>\n</main>`},
+  {name:'index.html',language:'html',content:`<main class="app-shell">\n  <section class="hero">\n    <p class="eyebrow">LOCAL VIBE WORKSPACE</p>\n    <h1>${escapeHtml(project.title)}</h1>\n    <p>${escapeHtml(project.appIdea)}</p>\n    <button id="primary-action">Try primary action</button>\n    <p id="status" class="status">Ready.</p>\n  </section>\n</main>`},
   {name:'styles.css',language:'css',content:`* { box-sizing: border-box; }\nbody { margin: 0; min-height: 100vh; font-family: Inter, system-ui, sans-serif; background: #070b16; color: #e5e7eb; }\n.app-shell { min-height: 100vh; display: grid; place-items: center; padding: 32px; }\n.hero { width: min(720px, 100%); padding: 32px; border: 1px solid rgba(255,255,255,.1); border-radius: 24px; background: rgba(15,23,42,.78); }\n.eyebrow { font-size: 11px; letter-spacing: .18em; color: #67e8f9; }\nh1 { margin: 10px 0; font-size: clamp(32px, 8vw, 64px); }\np { color: #94a3b8; line-height: 1.65; }\nbutton { border: 0; border-radius: 12px; padding: 12px 16px; background: #7c3aed; color: white; font-weight: 700; cursor: pointer; }\n.status { margin-top: 14px; font-size: 12px; }`},
   {name:'script.js',language:'javascript',content:`const button = document.querySelector('#primary-action');\nconst status = document.querySelector('#status');\nbutton?.addEventListener('click', () => {\n  status.textContent = 'Interaction works in this local preview.';\n});`},
 ];
@@ -19,23 +22,26 @@ const extractCode=(text:string)=>text.match(/```(?:html|css|javascript|js|tsx|js
 export const VibeWorkspaceScreen:React.FC<{project:Project}>=({project})=>{
   const {user}=useAuth();
   const storageKey=`devmentor_vibe_workspace:${user?.uid||'anonymous'}:${project.id}`;
-  const [files,setFiles]=useState<DraftFile[]>(()=>{try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');return Array.isArray(saved)&&saved.length?saved:starterFiles(project);}catch{return starterFiles(project);}});
+  const [files,setFiles]=useState<DraftFile[]>(()=>{try{const saved=JSON.parse(storage.getItem(storageKey)||'null');return Array.isArray(saved)&&saved.length&&saved.every((file: unknown)=>file&&typeof file==='object'&&'name' in file&&typeof file.name==='string'&&'content' in file&&typeof file.content==='string'&&'language' in file&&typeof file.language==='string')?saved:starterFiles(project);}catch{return starterFiles(project);}});
   const [activeName,setActiveName]=useState('index.html');
   const [device,setDevice]=useState<Device>('desktop');
   const [assistant,setAssistant]=useState('');
   const [loading,setLoading]=useState(false);
+  const [storageError,setStorageError]=useState('');
   const active=files.find((file)=>file.name===activeName)||files[0];
   const html=files.find((file)=>file.name==='index.html')?.content||'';
   const css=files.find((file)=>file.name==='styles.css')?.content||'';
   const js=files.find((file)=>file.name==='script.js')?.content||'';
-  const srcDoc=useMemo(()=>`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${html}<script>${js.replace(/<\/script/gi,'<\\/script')}<\/script></body></html>`,[html,css,js]);
+  const nonce=document.querySelector<HTMLMetaElement>('meta[name="devmentor-csp-nonce"]')?.content||'';
+  const srcDoc=useMemo(()=>`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>${html}<script nonce="${nonce}">${js.replace(/<\/script/gi,'<\\/script')}<\/script></body></html>`,[html,css,js,nonce]);
   const width=device==='desktop'?'100%':device==='tablet'?'768px':'390px';
 
-  const updateFile=(content:string)=>{const next=files.map((file)=>file.name===active.name?{...file,content}:file);setFiles(next);localStorage.setItem(storageKey,JSON.stringify(next));};
+  const updateFile=(content:string)=>{const next=files.map((file)=>file.name===active.name?{...file,content}:file);setFiles(next);if(!storage.setItem(storageKey,JSON.stringify(next)))setStorageError('Draft updated in memory. Browser storage is unavailable; copy your work before closing this session.');};
   const ask=async(action:string)=>{setLoading(true);setAssistant('');try{const token=user?await user.getIdToken():null;const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({project,copilotMode:'guided',contextPage:'Vibe Workspace · Local Draft',conversation:[],message:`${action} this browser-local draft. This is NOT the real repository, so do not claim to edit repository files or deploy anything.\n\nFile: ${active.name}\nLanguage: ${active.language}\n\n${active.content.slice(0,14000)}\n\nIf you propose replacement code, return one fenced code block for this file and then short verification steps.`})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Mentor AI request failed.');setAssistant(data.answer||'No result returned.');if(user?.uid)recordActivity(user.uid,{type:'ai',title:`Vibe Workspace: ${action}`,detail:active.name,projectId:project.id,screen:'vibe_workspace',severity:'info'});}catch(e:any){setAssistant(e.message||'Mentor AI request failed.')}finally{setLoading(false)}};
   const returnedCode=extractCode(assistant);
 
   return <div className="max-w-[1500px] mx-auto pb-14 space-y-4">
+    {storageError&&<p role="alert" className="text-xs text-amber-200">{storageError}</p>}
     <header className="rounded-[30px] border border-cyan-400/15 bg-[radial-gradient(circle_at_88%_10%,rgba(34,211,238,.12),transparent_30%),rgba(2,6,23,.96)] p-6"><div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div><div className="text-[10px] uppercase tracking-[.24em] text-cyan-300">BEGINNER VIBE CODING WORKSPACE</div><h1 className="text-3xl font-bold text-white mt-2">Build, preview, ask, verify.</h1><p className="text-xs text-slate-400 mt-2 max-w-3xl leading-6">These are browser-local experiment files for safe vibe coding and preview. They are <strong className="text-amber-200">not your real repository filesystem</strong>. Changes here do not modify GitHub, Desktop files, Firebase deployment, or production code.</p></div><div className="rounded-2xl border border-amber-400/12 bg-amber-500/[.025] p-4 text-[10px] text-amber-100 max-w-[300px]">Local draft mode · autosaves in this browser · preview is sandboxed · copy reviewed code into the real project only when you choose.</div></div></header>
 
     <div className="grid xl:grid-cols-[190px_minmax(0,1fr)_360px] gap-4 min-h-[620px]">

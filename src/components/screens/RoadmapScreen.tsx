@@ -17,12 +17,14 @@ import { qaStatusKey, readStatusMap } from '../../utils/projectIntelligence';
 
 interface RoadmapScreenProps {
   project: Project;
-  onUpdateProject: (updated: Project) => void;
+  onUpdateProject: (updated: Project) => void | Promise<void>;
 }
 
 export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateProject }) => {
   const { user } = useAuth();
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const repositoryReport = readRepositoryReport(user?.uid,project.id);
   const qaState = user?.uid ? readStatusMap<'todo' | 'passed' | 'failed'>(qaStatusKey(user.uid, project.id)) : {};
   const existingTaskIds = useMemo(() => new Set(project.blueprint.roadmap.flatMap((phase) => phase.tasks.map((task) => task.id))), [project.blueprint.roadmap]);
@@ -42,21 +44,29 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
     return suggestions;
   }, [repositoryReport, qaState, project.blueprint.testing, existingTaskIds]);
 
-  const addAdaptiveTask = (task: RoadmapTask) => {
+  const addAdaptiveTask = async (task: RoadmapTask) => {
+    if (saving) return;
+    setSaving(true); setSaveError('');
+    try {
     const phaseId = 'adaptive_work';
     const current = project.blueprint.roadmap.find((phase) => phase.id === phaseId);
     const roadmap = current
       ? project.blueprint.roadmap.map((phase) => phase.id === phaseId ? { ...phase, estimatedHoursTotal: phase.estimatedHoursTotal + task.estimatedHours, tasks:[...phase.tasks,task] } : phase)
       : [...project.blueprint.roadmap, { id:phaseId, phaseNumber:Math.max(0,...project.blueprint.roadmap.map((phase)=>phase.phaseNumber))+1, phaseName:'Adaptive Project Work', summary:'Evidence-backed tasks explicitly accepted from repository or QA signals.', estimatedHoursTotal:task.estimatedHours, tasks:[task] }];
-    onUpdateProject({ ...project, blueprint:{...project.blueprint, roadmap} });
+    await onUpdateProject({ ...project, blueprint:{...project.blueprint, roadmap} });
     if(user?.uid)recordActivity(user.uid,{type:'roadmap',title:'Adaptive task accepted',detail:`${task.source}: ${task.title}`,projectId:project.id,screen:'roadmap',severity:'warning'});
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not save the roadmap.'); }
+    finally { setSaving(false); }
   };
 
   const togglePhase = (phaseId: string) => {
     setCollapsedPhases((prev) => ({ ...prev, [phaseId]: !prev[phaseId] }));
   };
 
-  const handleToggleTask = (phaseId: string, taskId: string) => {
+  const handleToggleTask = async (phaseId: string, taskId: string) => {
+    if (saving) return;
+    setSaving(true); setSaveError('');
+    try {
     const changedTask = project.blueprint.roadmap.find((phase) => phase.id === phaseId)?.tasks.find((task) => task.id === taskId);
     const nextCompleted = !changedTask?.completed;
     const updatedPhases = project.blueprint.roadmap.map((phase) => {
@@ -78,7 +88,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
       },
     };
 
-    onUpdateProject(updatedProject);
+    await onUpdateProject(updatedProject);
     if (changedTask && user?.uid) {
       recordActivity(user.uid, {
         type:'roadmap',
@@ -89,6 +99,8 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
         severity: nextCompleted ? 'success' : 'info',
       });
     }
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not save the roadmap.'); }
+    finally { setSaving(false); }
   };
 
   const allTasks = project.blueprint.roadmap.flatMap((p) => p.tasks);
@@ -100,6 +112,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
+      {saveError && <p role="alert" className="rounded-xl border border-rose-400/20 p-3 text-xs text-rose-200">{saveError}</p>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
         <div>
@@ -140,7 +153,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
       {adaptiveSuggestions.length > 0 && (
         <section className="rounded-3xl border border-amber-400/15 bg-amber-500/[.025] p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-amber-300">ADAPTIVE ROADMAP RECOMMENDATIONS</div><h2 className="text-sm font-bold text-white mt-1">New evidence suggests {adaptiveSuggestions.length} task{adaptiveSuggestions.length===1?'':'s'}</h2><p className="text-[10px] text-slate-500 mt-2 leading-5">These come from repository findings or recorded QA failures. Review them first; DevMentor will never insert them silently.</p></div><Sparkles className="w-5 h-5 text-amber-300"/></div>
-          <div className="grid lg:grid-cols-2 gap-3 mt-4">{adaptiveSuggestions.map((task)=><article key={task.id} className="rounded-2xl border border-white/6 bg-black/20 p-4"><div className="flex items-center justify-between gap-2"><span className="text-[9px] uppercase text-amber-300">{task.source}</span><span className="text-[9px] text-slate-600">{task.difficulty} · ~{task.estimatedHours}h</span></div><h3 className="text-xs font-bold text-white mt-2">{task.title}</h3><p className="text-[10px] text-slate-500 mt-2 leading-5">{task.reason || task.description}</p><div className="text-[9px] text-slate-600 mt-3">Verify: {task.verificationMethod}</div><button onClick={()=>addAdaptiveTask(task)} className="mt-3 px-3 py-2 rounded-xl border border-amber-400/15 bg-amber-500/7 text-[10px] text-amber-100">Add to Roadmap</button></article>)}</div>
+          <div className="grid lg:grid-cols-2 gap-3 mt-4">{adaptiveSuggestions.map((task)=><article key={task.id} className="rounded-2xl border border-white/6 bg-black/20 p-4"><div className="flex items-center justify-between gap-2"><span className="text-[9px] uppercase text-amber-300">{task.source}</span><span className="text-[9px] text-slate-600">{task.difficulty} · ~{task.estimatedHours}h</span></div><h3 className="text-xs font-bold text-white mt-2">{task.title}</h3><p className="text-[10px] text-slate-500 mt-2 leading-5">{task.reason || task.description}</p><div className="text-[9px] text-slate-600 mt-3">Verify: {task.verificationMethod}</div><button disabled={saving} onClick={()=>addAdaptiveTask(task)} className="mt-3 px-3 py-2 rounded-xl border border-amber-400/15 bg-amber-500/7 text-[10px] text-amber-100">Add to Roadmap</button></article>)}</div>
         </section>
       )}
 
@@ -240,7 +253,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
                       <div className="flex items-start gap-3">
                         <button
                           type="button"
-                          onClick={() => handleToggleTask(phase.id, task.id)}
+                          disabled={saving} onClick={() => handleToggleTask(phase.id, task.id)}
                           className="mt-0.5 text-indigo-400 hover:text-indigo-300 transition-colors shrink-0"
                           aria-label={`Mark ${task.title} as ${task.completed ? 'incomplete' : 'completed'}`}
                         >

@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, Sparkles, Upload, Image as ImageIcon, Bug, WandSparkles, ShieldCheck, BookOpen, Rocket, Paperclip, X, MessageSquareText, ListChecks, Lightbulb, Workflow } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
@@ -18,7 +19,7 @@ interface AICopilotScreenProps {
 export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNavigate }) => {
   const { user } = useAuth();
   const [mode, setMode] = useState<CopilotMode>(() => {
-    const saved = localStorage.getItem('devmentor_copilot_mode');
+    const saved = storage.getItem('devmentor_copilot_mode');
     return saved === 'normal' || saved === 'expert' ? saved : 'guided';
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -46,17 +47,18 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
 
   useEffect(() => {
     const userKey = `devmentor_copilot_prefill:${user?.uid || 'anonymous'}`;
-    const prefill = localStorage.getItem(userKey) || localStorage.getItem('devmentor_copilot_prefill_global');
+    const projectKey = `${userKey}:${project.id}`;
+    const prefill = storage.getItem(projectKey) || storage.getItem(userKey);
     if (prefill) {
       setQuestion(prefill);
-      localStorage.removeItem(userKey);
-      localStorage.removeItem('devmentor_copilot_prefill_global');
+      storage.removeItem(userKey);
+      storage.removeItem(projectKey);
     }
   }, [user?.uid, project.id]);
 
   const changeMode = (next: CopilotMode) => {
     setMode(next);
-    localStorage.setItem('devmentor_copilot_mode', next);
+    storage.setItem('devmentor_copilot_mode', next);
   };
 
   const sendRequest = async (message: string, screenshot?: string) => {

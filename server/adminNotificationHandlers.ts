@@ -1,10 +1,11 @@
+import { assertJsonObject } from './requestValidation.ts';
 import { timingSafeEqual } from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { broadcastNotification, publishProductUpdate } from './notificationService.ts';
 import { cleanupExpiredNotifications, processNotificationDigests } from './digestService.ts';
 import { enforceRateLimit } from './security.ts';
 
-async function readJson(req:IncomingMessage){const chunks:Buffer[]=[];let total=0;for await(const chunk of req){const b=typeof chunk==='string'?Buffer.from(chunk):chunk;total+=b.length;if(total>64*1024)throw Object.assign(new Error('Request too large.'),{statusCode:413});chunks.push(b);}try{return chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};}catch{throw Object.assign(new Error('Malformed JSON payload.'),{statusCode:400});}}
+async function readJson(req:IncomingMessage){const chunks:Buffer[]=[];let total=0;for await(const chunk of req){const b=typeof chunk==='string'?Buffer.from(chunk):chunk;total+=b.length;if(total>64*1024)throw Object.assign(new Error('Request too large.'),{statusCode:413});chunks.push(b);}try{const value=chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{};assertJsonObject(value);return value;}catch{throw Object.assign(new Error('Malformed JSON payload.'),{statusCode:400});}}
 function safeSecret(header:string|undefined,expected:string|undefined){if(!header||!expected)return false;const a=Buffer.from(header),b=Buffer.from(expected);return a.length===b.length&&timingSafeEqual(a,b);}
 function json(res:ServerResponse,status:number,payload:unknown){res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(payload));}
 
@@ -21,7 +22,7 @@ export async function handleInternalSystemAnnouncement(req:IncomingMessage,res:S
   try{enforceRateLimit(req);}catch(error:any){return json(res,Number(error?.statusCode)||429,{success:false,error:'Too many requests.'});}
   if(!process.env.NOTIFICATION_ADMIN_SECRET)return json(res,503,{success:false,error:'Trusted publishing is not configured.'});
   if(!safeSecret(String(req.headers['x-devmentor-admin-secret']||''),process.env.NOTIFICATION_ADMIN_SECRET))return json(res,401,{success:false,error:'Unauthorized.'});
-  try{const b=await readJson(req);if(!b.title||!b.message)return json(res,400,{success:false,error:'Title and message are required.'});const delivered=await broadcastNotification({category:b.category==='important'?'important':'system',priority:['low','normal','high','critical'].includes(b.priority)?b.priority:'normal',title:String(b.title),message:String(b.message),actionLabel:b.actionLabel,actionScreen:b.actionScreen,dedupeKey:b.dedupeKey||`announcement:${String(b.sourceId||b.title).slice(0,120)}`,sourceId:b.sourceId,emailPolicy:'auto'});return json(res,200,{success:true,delivered});}catch(error){console.error('[Notifications] Announcement failed:',error);return json(res,500,{success:false,error:'Announcement failed.'});}
+  try{const b=await readJson(req);if(!b.title||!b.message)return json(res,400,{success:false,error:'Title and message are required.'});const delivered=await broadcastNotification({category:b.category==='important'?'important':'system',priority:['low','normal','high','critical'].includes(b.priority)?b.priority:'normal',title:String(b.title),message:String(b.message),actionLabel:b.actionLabel,actionScreen:b.actionScreen,dedupeKey:b.dedupeKey||`announcement:${String(b.sourceId||b.title).slice(0,120)}`,sourceId:b.sourceId,emailPolicy:'auto'});return json(res,200,{success:true,delivered});}catch(error){console.error('[Notifications] Announcement failed:',error);return json(res,Number((error as {statusCode?:number})?.statusCode)||500,{success:false,error:'Announcement failed.'});}
 }
 
 export async function handleInternalDigest(req:IncomingMessage,res:ServerResponse){
@@ -29,5 +30,5 @@ export async function handleInternalDigest(req:IncomingMessage,res:ServerRespons
   try{enforceRateLimit(req);}catch(error:any){return json(res,Number(error?.statusCode)||429,{success:false,error:'Too many requests.'});}
   if(!process.env.NOTIFICATION_CRON_SECRET)return json(res,503,{success:false,error:'Digest scheduler is not configured.'});
   if(!safeSecret(String(req.headers['x-devmentor-cron-secret']||''),process.env.NOTIFICATION_CRON_SECRET))return json(res,401,{success:false,error:'Unauthorized.'});
-  try{const b=await readJson(req);if(b.frequency!=='daily'&&b.frequency!=='weekly')return json(res,400,{success:false,error:'frequency must be daily or weekly.'});const expiredDeleted=await cleanupExpiredNotifications();const result=await processNotificationDigests(b.frequency);return json(res,200,{success:true,expiredDeleted,...result});}catch(error){console.error('[Notifications] Digest failed:',error);return json(res,500,{success:false,error:'Digest processing failed.'});}
+  try{const b=await readJson(req);if(b.frequency!=='daily'&&b.frequency!=='weekly')return json(res,400,{success:false,error:'frequency must be daily or weekly.'});const expiredDeleted=await cleanupExpiredNotifications();const result=await processNotificationDigests(b.frequency);return json(res,200,{success:true,expiredDeleted,...result});}catch(error){console.error('[Notifications] Digest failed:',error);return json(res,Number((error as {statusCode?:number})?.statusCode)||500,{success:false,error:'Digest processing failed.'});}
 }

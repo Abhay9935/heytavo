@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, CircleHelp, ExternalLink, GraduationCap, Lightbulb, Search, Sparkles } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
@@ -9,8 +10,8 @@ import { useAuth } from '../../firebase/authContext';
 export const AcademyScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void; activeProject?:Project }> = ({ onNavigate, activeProject }) => {
   const { user } = useAuth();
   const [query,setQuery] = useState('');
-  const [selectedCourse,setSelectedCourse] = useState<AcademyCourse | null>(null);
-  const [selectedLesson,setSelectedLesson] = useState<AcademyLesson | null>(null);
+  const [selectedCourse,setSelectedCourse] = useState<AcademyCourse | null>(()=>academyCourses.find((course)=>course.id===new URLSearchParams(location.search).get('course'))||null);
+  const [selectedLesson,setSelectedLesson] = useState<AcademyLesson | null>(()=>selectedCourse?.lessons.find((lesson)=>lesson.id===new URLSearchParams(location.search).get('lesson'))||null);
   const [progress,setProgress] = useState<Record<string,CourseProgressRecord>>({});
   const [loading,setLoading] = useState(true);
   const [quizChoice,setQuizChoice] = useState<number | null>(null);
@@ -18,14 +19,27 @@ export const AcademyScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void; activ
   const [error,setError] = useState('');
 
   useEffect(()=>{
-    const target=localStorage.getItem('devmentor_academy_target');
-    if(!target)return;
-    localStorage.removeItem('devmentor_academy_target');
-    const [courseId,lessonId]=target.split(':');
-    const course=academyCourses.find((item)=>item.id===courseId);
-    const lesson=course?.lessons.find((item)=>item.id===lessonId);
-    if(course){setSelectedCourse(course);if(lesson)setSelectedLesson(lesson);}
+    const openTarget=()=>{
+      const target=storage.getItem('devmentor_academy_target');
+      const params=new URLSearchParams(location.search);
+      const [courseId,lessonId]=(target||`${params.get('course')||''}:${params.get('lesson')||''}`).split(':');
+      if(target)storage.removeItem('devmentor_academy_target');
+      const course=academyCourses.find((item)=>item.id===courseId);
+      const lesson=course?.lessons.find((item)=>item.id===lessonId);
+      if(course){setSelectedCourse(course);setSelectedLesson(lesson||null);setQuizChoice(null);setQuizSubmitted(false);}
+    };
+    openTarget();
+    const onTarget=(event:Event)=>{if((event as CustomEvent).detail?.screen==='learn')openTarget();};
+    window.addEventListener('devmentor-content-target',onTarget);
+    return()=>window.removeEventListener('devmentor-content-target',onTarget);
   },[]);
+
+  useEffect(()=>{
+    const url=new URL(location.href);
+    if(selectedCourse)url.searchParams.set('course',selectedCourse.id);else url.searchParams.delete('course');
+    if(selectedLesson)url.searchParams.set('lesson',selectedLesson.id);else url.searchParams.delete('lesson');
+    history.replaceState(history.state,'',url);
+  },[selectedCourse?.id,selectedLesson?.id]);
 
   useEffect(()=>{ let active=true; (async()=>{ if(!user?.uid){setLoading(false);return;} try { const data=await getCourseProgress(user.uid); if(active) setProgress(data); } catch { if(active) setError('Could not load learning progress.'); } finally { if(active) setLoading(false); } })(); return()=>{active=false;}; },[user?.uid]);
 

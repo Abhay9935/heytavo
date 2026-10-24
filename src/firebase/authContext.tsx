@@ -37,6 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+      setLoading(false);
       if (currentUser) {
         try {
           await syncUserToFirestore({
@@ -49,6 +50,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.warn('Sync to firestore non-critical error:', err);
         }
       }
+    }, (error) => {
+      setUser(null);
+      setAuthError(error.message || 'Could not restore the Firebase session. Please sign in again.');
       setLoading(false);
     });
 
@@ -69,12 +73,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await signInWithPopup(auth, googleProvider);
       setUser(res.user);
-      await syncUserToFirestore({
+      void syncUserToFirestore({
         uid: res.user.uid,
         email: res.user.email,
         displayName: res.user.displayName,
         photoURL: res.user.photoURL,
-      });
+      }).catch((error) => console.warn('Profile sync is temporarily unavailable:', error));
     } catch (err: any) {
       console.error('Google Sign-In Error:', err);
       // Friendly message translation

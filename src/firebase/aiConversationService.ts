@@ -1,4 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { sanitizeForFirestore } from './serialization';
 import { db, isFirebaseConfigured } from './config';
 
 export interface PersistedAiMessage {
@@ -13,7 +14,7 @@ const cleanMessages = (value: unknown): PersistedAiMessage[] => {
   if (!Array.isArray(value)) return [];
   return value.slice(-40).flatMap((item:any) => {
     if (!item || !['user','assistant'].includes(item.role) || typeof item.text !== 'string') return [];
-    return [{ role:item.role, text:item.text.slice(0,12000), mode:item.mode?String(item.mode).slice(0,40):undefined, model:item.model?String(item.model).slice(0,80):undefined, createdAt:item.createdAt?String(item.createdAt):undefined } as PersistedAiMessage];
+    return [sanitizeForFirestore({ role:item.role, text:item.text.slice(0,12000), mode:item.mode?String(item.mode).slice(0,40):undefined, model:item.model?String(item.model).slice(0,80):undefined, createdAt:item.createdAt?String(item.createdAt):undefined }) as PersistedAiMessage];
   });
 };
 

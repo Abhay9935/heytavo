@@ -1,3 +1,4 @@
+import { copyTextSafely } from '../utils/copyText';
 import React, { useState } from 'react';
 import { X, Copy, Check, FileText, Code2, Download } from 'lucide-react';
 import { Project } from '../types/blueprint';
@@ -11,6 +12,7 @@ interface ExportModalProps {
 export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, project }) => {
   const [format, setFormat] = useState<'markdown' | 'json'>('markdown');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   if (!isOpen) return null;
 
@@ -107,8 +109,10 @@ ${bp.security
   const contentToDisplay =
     format === 'markdown' ? generateMarkdown() : JSON.stringify(project, null, 2);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(contentToDisplay);
+  const handleCopy = async () => {
+    setCopyError('');
+    const success = await copyTextSafely(contentToDisplay);
+    if (!success) { setCopyError('Clipboard unavailable. Select the content below or use Download.'); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -148,7 +152,7 @@ ${bp.security
         </div>
 
         {/* Format Selector Bar */}
-        <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-900/50">
+        <div className="flex flex-wrap gap-3 items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/50">
           <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800 text-xs">
             <button
               onClick={() => setFormat('markdown')}
@@ -201,6 +205,7 @@ ${bp.security
           </div>
         </div>
 
+        {copyError && <p role="alert" className="px-4 py-2 text-xs text-amber-200">{copyError}</p>}
         {/* Content Viewer */}
         <div className="p-6 overflow-y-auto font-mono text-xs text-slate-300 bg-slate-950/70 select-all leading-relaxed whitespace-pre-wrap">
           {contentToDisplay}

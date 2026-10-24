@@ -1,3 +1,4 @@
+import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { generateBlueprintWithGemini } from './geminiService.ts';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
@@ -44,6 +45,7 @@ export async function handleGenerateBlueprintRequest(
     if (bodyStr) {
       try {
         body = JSON.parse(bodyStr);
+        assertJsonObject(body);
       } catch {
         res.statusCode = 400;
         res.end(JSON.stringify({ success: false, error: 'Malformed JSON payload in request body.' }));

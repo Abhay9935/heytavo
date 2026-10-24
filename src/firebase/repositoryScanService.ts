@@ -1,6 +1,7 @@
+import { storage } from '../utils/browserStorage';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
-import { repositoryReportKey, repositoryUrlKey } from '../utils/repositoryStorage';
+import { isRepositoryReport, repositoryReportKey, repositoryUrlKey } from '../utils/repositoryStorage';
 
 export interface RepositoryScanState { repositoryUrl:string; report:any|null; }
 
@@ -9,7 +10,7 @@ export async function getRepositoryScan(userId:string,projectId:string):Promise<
   const snap=await getDoc(doc(db,'repositoryScans',`${userId}_${projectId}`));
   if(!snap.exists())return {repositoryUrl:'',report:null};
   const data=snap.data() as any;
-  return {repositoryUrl:typeof data.repositoryUrl==='string'?data.repositoryUrl:'',report:data.report??null};
+  return {repositoryUrl:typeof data.repositoryUrl==='string'?data.repositoryUrl:'',report:isRepositoryReport(data.report)?data.report:null};
 }
 
 export async function saveRepositoryScan(userId:string,projectId:string,repositoryUrl:string,report:any):Promise<void>{
@@ -20,9 +21,9 @@ export async function saveRepositoryScan(userId:string,projectId:string,reposito
 export async function hydrateRepositoryScan(userId:string,projectId:string):Promise<RepositoryScanState>{
   const state=await getRepositoryScan(userId,projectId);
   try{
-    localStorage.setItem(repositoryUrlKey(userId,projectId),state.repositoryUrl);
-    localStorage.setItem(repositoryReportKey(userId,projectId),JSON.stringify(state.report));
-    if(state.report){localStorage.setItem(repositoryUrlKey(userId),state.repositoryUrl);localStorage.setItem(repositoryReportKey(userId),JSON.stringify(state.report));}
+    storage.setItem(repositoryUrlKey(userId,projectId),state.repositoryUrl);
+    storage.setItem(repositoryReportKey(userId,projectId),JSON.stringify(state.report));
+    if(state.report){storage.setItem(repositoryUrlKey(userId),state.repositoryUrl);storage.setItem(repositoryReportKey(userId),JSON.stringify(state.report));}
     window.dispatchEvent(new CustomEvent('devmentor-repository-scan-changed',{detail:{projectId}}));
   }catch{}
   return state;

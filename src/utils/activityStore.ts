@@ -1,3 +1,4 @@
+import { storage } from './browserStorage';
 import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore';
 import type { ScreenId } from '../types/blueprint';
 import { db, isFirebaseConfigured } from '../firebase/config';
@@ -22,10 +23,10 @@ const activityKey = (userId: string) => `devmentor_activity:${userId}`;
 export function readActivities(userId?: string | null, projectId?: string, limitCount = 80): DevMentorActivity[] {
   if (!userId) return [];
   try {
-    const raw = JSON.parse(localStorage.getItem(activityKey(userId)) || '[]');
+    const raw = JSON.parse(storage.getItem(activityKey(userId)) || '[]');
     if (!Array.isArray(raw)) return [];
     return raw
-      .filter((item: any) => item && typeof item.title === 'string' && (!projectId || !item.projectId || item.projectId === projectId))
+      .filter((item: any) => item && typeof item.id === 'string' && typeof item.createdAt === 'string' && typeof item.title === 'string' && (!projectId || !item.projectId || item.projectId === projectId))
       .sort((a: DevMentorActivity, b: DevMentorActivity) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, limitCount);
   } catch {
@@ -37,7 +38,7 @@ function mergeLocalActivities(userId: string, incoming: DevMentorActivity[]) {
   const map = new Map<string, DevMentorActivity>();
   [...readActivities(userId, undefined, 500), ...incoming].forEach((event) => map.set(event.id, event));
   const merged = [...map.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 500);
-  localStorage.setItem(activityKey(userId), JSON.stringify(merged));
+  storage.setItem(activityKey(userId), JSON.stringify(merged));
   window.dispatchEvent(new CustomEvent('devmentor-activity-changed'));
 }
 
@@ -76,7 +77,7 @@ export function recordActivity(userId: string | null | undefined, input: Omit<De
   const existing = readActivities(userId, undefined, 499);
   const duplicate = existing[0] && existing[0].title === event.title && existing[0].detail === event.detail && existing[0].projectId === event.projectId && Date.now() - Date.parse(existing[0].createdAt) < 5000;
   if (duplicate) return;
-  localStorage.setItem(activityKey(userId), JSON.stringify([event, ...existing].slice(0, 500)));
+  storage.setItem(activityKey(userId), JSON.stringify([event, ...existing].slice(0, 500)));
   window.dispatchEvent(new CustomEvent('devmentor-activity-changed', { detail: event }));
 
   if (isFirebaseConfigured && db) {

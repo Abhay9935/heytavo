@@ -1,3 +1,4 @@
+import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, CircleDot, Sparkles, Wrench } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
@@ -68,16 +69,16 @@ const screenActions: Partial<Record<ScreenId, ContextAction[]>> = {
 export const CopilotDock: React.FC<{ project: Project; currentScreen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ project, currentScreen, onNavigate }) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<CopilotMode>(() => ((value => value === 'normal' || value === 'expert' ? value : 'guided')(localStorage.getItem('devmentor_copilot_mode') as CopilotMode | null)));
-  const [aiHintsEnabled, setAiHintsEnabled] = useState(() => localStorage.getItem('devmentor_ai_hints') !== 'off');
-  const [beginnerMode, setBeginnerMode] = useState(() => localStorage.getItem('devmentor_beginner_explanation') !== 'off');
+  const [mode, setMode] = useState<CopilotMode>(() => ((value => value === 'normal' || value === 'expert' ? value : 'guided')(storage.getItem('devmentor_copilot_mode') as CopilotMode | null)));
+  const [aiHintsEnabled, setAiHintsEnabled] = useState(() => storage.getItem('devmentor_ai_hints') !== 'off');
+  const [beginnerMode, setBeginnerMode] = useState(() => storage.getItem('devmentor_beginner_explanation') !== 'off');
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const syncPreferences = () => {
-      setAiHintsEnabled(localStorage.getItem('devmentor_ai_hints') !== 'off');
-      setBeginnerMode(localStorage.getItem('devmentor_beginner_explanation') !== 'off');
-      const value = localStorage.getItem('devmentor_copilot_mode');
+      setAiHintsEnabled(storage.getItem('devmentor_ai_hints') !== 'off');
+      setBeginnerMode(storage.getItem('devmentor_beginner_explanation') !== 'off');
+      const value = storage.getItem('devmentor_copilot_mode');
       setMode(value === 'normal' || value === 'expert' ? value : 'guided');
     };
     const refresh = () => setTick((value) => value + 1);
@@ -98,10 +99,10 @@ export const CopilotDock: React.FC<{ project: Project; currentScreen: ScreenId; 
     { label:'Explain current page', prompt:`Explain the purpose of ${screenLabels[currentScreen]} for this project and what a beginner should verify before moving forward.` },
   ];
 
-  const chooseMode = (value: CopilotMode) => { setMode(value); localStorage.setItem('devmentor_copilot_mode', value); };
+  const chooseMode = (value: CopilotMode) => { setMode(value); storage.setItem('devmentor_copilot_mode', value); };
   const ask = (prompt: string) => {
     const beginnerContract = beginnerMode ? '\n\nUse beginner mode: structure the answer as WHAT, WHY, WHERE, HOW, EXPECTED RESULT, VERIFY, and IF IT FAILS when applicable.' : '';
-    localStorage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `${prompt}\n\nCurrent page: ${screenLabels[currentScreen]}. Project: ${project.title}.${beginnerContract}`);
+    storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `${prompt}\n\nCurrent page: ${screenLabels[currentScreen]}. Project: ${project.title}.${beginnerContract}`);
     onNavigate('ai_copilot');
     setOpen(false);
   };
