@@ -10,6 +10,7 @@ import type { Project, ScreenId } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { useAuth } from '../../firebase/authContext';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
+import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 type Tab='experiments'|'workspace'|'json'|'prompt'|'error';
 type Draft={name:string;content:string};
@@ -32,11 +33,8 @@ export const AIInnovationLabScreen:React.FC<{project:Project;onNavigate:(screen:
     lastRequest.current={message,context};
     const controller=new AbortController();requestRef.current=controller;
     try{
-      const token=user?await user.getIdToken():null;
-      const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({message,project,projectEvidence:buildMentorProjectEvidence(project,user?.uid),copilotMode:'expert',contextPage:context,conversation:[]}),signal:controller.signal});
-      const data=await res.json();
-      if(!res.ok||!data.success)throw new Error('AI request failed');
-      if(typeof data.mode==='string'&&data.mode.includes('fallback')){setRequestError(data.mode==='no-key-fallback'?'Live experiments need a server-side Gemini key. Configure it and retry.':'Mentor AI is temporarily unavailable. Your draft is still here; retry shortly.');return;}
+      const data=await askFirebaseMentor({message,project,projectEvidence:buildMentorProjectEvidence(project,user?.uid),copilotMode:'expert',contextPage:context,conversation:[],signal:controller.signal});
+      if(typeof data.mode==='string'&&data.mode.includes('fallback')){setRequestError('Mentor AI is temporarily unavailable. Your draft is still here; retry shortly.');return;}
       if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('No model output');
       setAnswer(data.answer);
     }catch(error){if(!controller.signal.aborted)setRequestError(userFacingError(error,'The AI experiment could not run. Please retry.'));}

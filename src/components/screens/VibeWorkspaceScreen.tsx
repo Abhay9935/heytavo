@@ -6,6 +6,7 @@ import type { Project } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { useAuth } from '../../firebase/authContext';
 import { recordActivity } from '../../utils/activityStore';
+import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 type DraftFile={name:string;language:string;content:string};
 type Device='desktop'|'tablet'|'mobile';
@@ -38,7 +39,21 @@ export const VibeWorkspaceScreen:React.FC<{project:Project}>=({project})=>{
   const width=device==='desktop'?'100%':device==='tablet'?'768px':'390px';
 
   const updateFile=(content:string)=>{const next=files.map((file)=>file.name===active.name?{...file,content}:file);setFiles(next);if(!storage.setItem(storageKey,JSON.stringify(next)))setStorageError('Draft updated in memory. Browser storage is unavailable; copy your work before closing this session.');};
-  const ask=async(action:string)=>{setLoading(true);setAssistant('');try{const token=user?await user.getIdToken():null;const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({project,copilotMode:'guided',contextPage:'Vibe Workspace · Local Draft',conversation:[],message:`${action} this browser-local draft. This is NOT the real repository, so do not claim to edit repository files or deploy anything.\n\nFile: ${active.name}\nLanguage: ${active.language}\n\n${active.content.slice(0,14000)}\n\nIf you propose replacement code, return one fenced code block for this file and then short verification steps.`})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Mentor AI request failed.');setAssistant(data.answer||'No result returned.');if(user?.uid)recordActivity(user.uid,{type:'ai',title:`Vibe Workspace: ${action}`,detail:active.name,projectId:project.id,screen:'vibe_workspace',severity:'info'});}catch(e:any){setAssistant(userFacingError(e, 'Mentor AI request failed.'))}finally{setLoading(false)}};
+  const ask=async(action:string)=>{
+    setLoading(true);setAssistant('');
+    try{
+      const data=await askFirebaseMentor({
+        project,
+        copilotMode:'guided',
+        contextPage:'Vibe Workspace · Local Draft',
+        conversation:[],
+        message:`${action} this browser-local draft. This is NOT the real repository, so do not claim to edit repository files or deploy anything.\n\nFile: ${active.name}\nLanguage: ${active.language}\n\n${active.content.slice(0,14000)}\n\nIf you propose replacement code, return one fenced code block for this file and then short verification steps.`,
+      });
+      setAssistant(data.answer||'No result returned.');
+      if(user?.uid)recordActivity(user.uid,{type:'ai',title:`Vibe Workspace: ${action}`,detail:active.name,projectId:project.id,screen:'vibe_workspace',severity:'info'});
+    }catch(e:any){setAssistant(userFacingError(e, 'Mentor AI request failed.'))}
+    finally{setLoading(false)}
+  };
   const returnedCode=extractCode(assistant);
 
   return <div className="max-w-[1500px] mx-auto pb-14 space-y-4">

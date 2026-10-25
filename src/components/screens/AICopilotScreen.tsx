@@ -8,6 +8,7 @@ import { DevMentorLogo, DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { recordActivity, recordErrorActivity } from '../../utils/activityStore';
 import { getAiConversation, saveAiConversation, type PersistedAiMessage } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
+import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 type CopilotMode = 'guided' | 'normal' | 'expert';
 type ChatMessage = PersistedAiMessage;
@@ -71,26 +72,15 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
     setMessages((prev) => { const next=[...prev,userMessage]; persistMessages(next); return next; });
     setQuestion('');
     try {
-      const makeRequest = async (forceRefresh = false) => {
-        const token = user && typeof user.getIdToken === 'function' ? await user.getIdToken(forceRefresh) : null;
-        return fetch('/api/project-assistant', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({
-            message: text,
-            project,
-            projectEvidence: buildMentorProjectEvidence(project, user?.uid),
-            imageDataUrl: screenshot,
-            copilotMode: mode,
-            contextPage: 'AI Mentor · Conversation',
-            conversation: messages.slice(-8).map((item) => ({ role: item.role, text: item.text.slice(0, 1800) })),
-          }),
-        });
-      };
-      let response = await makeRequest(false);
-      if (response.status === 401 && user) response = await makeRequest(true);
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Mentor AI request failed.');
+      const data = await askFirebaseMentor({
+        message: text,
+        project,
+        projectEvidence: buildMentorProjectEvidence(project, user?.uid),
+        imageDataUrl: screenshot,
+        copilotMode: mode,
+        contextPage: 'AI Mentor · Conversation',
+        conversation: messages.slice(-8).map((item) => ({ role: item.role, text: item.text.slice(0, 1800) })),
+      });
       const assistantMessage:ChatMessage={role:'assistant',text:data.answer,mode:data.mode,model:data.model,createdAt:new Date().toISOString()};
       setMessages((prev) => { const next=[...prev,assistantMessage]; persistMessages(next); return next; });
       if (user?.uid) recordActivity(user.uid, { type:'ai', title:'Mentor AI guidance received', detail:text.slice(0,180), projectId:project.id, screen:'ai_copilot', severity:'info' });

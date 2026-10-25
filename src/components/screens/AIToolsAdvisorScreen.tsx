@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Project } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
+import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 interface AIToolsAdvisorScreenProps {
   project: Project;
@@ -181,13 +182,10 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
     if(!stackPrompt.trim()) return;
     setStackLoading(true); setStackAnswer('');
     try {
-      const token = user && typeof user.getIdToken==='function' ? await user.getIdToken() : null;
-      const response = await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({
+      const data=await askFirebaseMentor({
         message:`You are Dev AI Mentor, a neutral global AI-tool recommendation engine. Do not favor Google, OpenAI, Anthropic or any provider. Recommend 3–7 highly relevant tools for this request: ${stackPrompt}. Preferences: budget=${budget}, experience=${level}, OS=${os}, interface=${preferredInterface}, local-only=${runLocal}. Create a practical AI stack by stage. For every recommendation include provider, best use, pricing class only if confidently known, platform fit, why it fits, limitation, free alternative when appropriate, and whether current pricing/availability needs verification. Never invent pricing, URLs, install commands, APIs or features. If uncertain say “Current information needs verification.” End with one recommended stack for this user.`,
         project, copilotMode:'guided', contextPage:'Dev AI Mentor · Build My AI Stack', conversation:[]
-      })});
-      const data=await response.json();
-      if(!response.ok||!data.success) throw new Error(data.error||'Recommendation request failed.');
+      });
       setStackAnswer(data.answer||'No recommendation returned.');
     } catch(error:any){ setStackAnswer(userFacingError(error,'Mentor AI could not provide recommendations. Please retry.')); }
     finally{ setStackLoading(false); }

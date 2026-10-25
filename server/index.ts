@@ -87,7 +87,16 @@ app.get('*', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
-if (process.env.NODE_ENV !== 'test') {
+const isManagedRuntime = Boolean(
+  process.env.K_SERVICE ||
+  process.env.FUNCTION_TARGET ||
+  process.env.FIREBASE_CONFIG ||
+  process.env.GAE_SERVICE
+);
+
+// Local/standalone Node runs need an HTTP listener. Firebase Functions/Cloud Run
+// provide the listener themselves, so calling app.listen() there would break deploys.
+if (process.env.NODE_ENV !== 'test' && !isManagedRuntime) {
   app.listen(PORT, () => {
     console.log(`[DevMentor Backend] Secure Mentor AI server listening on port ${PORT}`);
   });

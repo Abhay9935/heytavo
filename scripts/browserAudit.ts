@@ -38,6 +38,9 @@ const server = await createServer(mergeConfig(config.config, {
       export const getAiExperiments=async(uid,pid)=>JSON.parse(localStorage.getItem(key(uid,pid))||'[]');
       export async function saveAiExperiments(uid,pid,rows){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const map=new Map((await getAiExperiments(uid,pid)).map(row=>[row.id,row]));rows.forEach(row=>map.set(row.id,row));const next=[...map.values()].slice(0,10);localStorage.setItem(key(uid,pid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
+    if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function generateBlueprintWithFirebaseAI(params){if(window.__AUDIT_BLUEPRINT_MODE__==='unavailable')throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit'},model:'audit-model'};}
+      export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
       export function AuthProvider({children}){const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);return React.createElement(C.Provider,{value:{user,loading:false,authError:null,isConfigured:true,clearError(){},signInWithGoogle:async()=>setUser(account),signOut:async()=>setUser(null)}},children)}export const useAuth=()=>React.useContext(C);`;
     if (id === `${root}/src/firebase/firestoreService.ts`) return `
@@ -139,15 +142,13 @@ async function qualityFlows(page: Page) {
   await page.getByRole('status').filter({hasText:'sign in again'}).waitFor();
   assert.equal(await page.getByText('Missing or insufficient permissions.',{exact:true}).count(),0);
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
-  labMode='no-key';
-  await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
-  await page.getByText('Live experiments need a server-side Gemini key.',{exact:false}).waitFor();
-  assert.equal(await page.getByLabel('Output A',{exact:true}).innerText(),'Audit output A','No-key fallback must not replace a genuine result');
   labMode='unavailable';
+  await page.evaluate(() => Object.assign(window, { __AUDIT_LAB_MODE__: 'unavailable' }));
   await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
   await page.getByText('Mentor AI is temporarily unavailable.',{exact:false}).waitFor();
   assert.equal(await page.getByLabel('Output A',{exact:true}).innerText(),'Audit output A');
   labMode='success';
+  await page.evaluate(() => Object.assign(window, { __AUDIT_LAB_MODE__: 'success' }));
   await page.getByRole('button',{name:'Draft Workspace',exact:true}).click();
   await page.getByLabel('Experimental draft code').fill('// retained legacy draft tools');
   await page.getByRole('button',{name:'Explain',exact:true}).click();
@@ -222,7 +223,7 @@ try {
       if (window.top !== window.self) return;
       sessionStorage.removeItem('__audit_project_state_read');
       window.addEventListener('audit-project-state-read', (event) => sessionStorage.setItem('__audit_project_state_read', (event as CustomEvent<{projectId:string}>).detail.projectId));
-      Object.assign(window, { __AUDIT_PROJECTS__: mode === 'empty' ? [] : mode === 'malformed' ? [{ id: 'audit-alpha', ownerId: 'audit-user', title: 'Legacy project', blueprint: { overview: { recommendedStack: null }, pages: [null, {}], frontend: { componentTree: [null, {}] }, backend: { endpoints: null }, database: { tables: [{}] }, roadmap: [{}, null], uiux: null, deployment: { primaryPlatform: null } } }] : fixtures });
+      Object.assign(window, { __AUDIT_PROJECTS__: mode === 'empty' ? [] : mode === 'malformed' ? [{ id: 'audit-alpha', ownerId: 'audit-user', title: 'Legacy project', blueprint: { overview: { recommendedStack: null }, pages: [null, {}], frontend: { componentTree: [null, {}] }, backend: { endpoints: null }, database: { tables: [{}] }, roadmap: [{}, null], uiux: null, deployment: { primaryPlatform: null } } }] : fixtures, __AUDIT_FEATURE_ANSWER__: '{}', __AUDIT_LAB_MODE__: 'success', __AUDIT_BLUEPRINT_MODE__: 'success' });
       if (mode === 'malformed') for (const [key, value] of Object.entries({ devmentor_sidebar_collapsed_groups: 'null', devmentor_ai_toolkit: 'null', devmentor_ai_recent: '{}', 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
     }, { fixtures, mode });
     await context.route('**/api/**', (route) => {
@@ -292,6 +293,7 @@ try {
       await page.getByText('Mentor AI returned an incomplete feature plan. Retry the request before accepting it.').waitFor();
       await ready(page, 'feature_builder');
       featureAnswer = JSON.stringify({ feature: 'Dark mode', why: 'Save appearance', affectedAreas: ['Settings'], likelyFiles: [], implementationSteps: ['Save preference'], securityImpact: 'No new permissions', databaseImpact: 'User preference', testing: ['Reload'], difficulty: 'Beginner', definitionOfDone: 'Theme persists', verification: ['Switch theme'] });
+      await page.evaluate((value) => Object.assign(window, { __AUDIT_FEATURE_ANSWER__: value }), featureAnswer);
       await page.getByRole('button', { name: 'Analyze Feature' }).click(); await page.getByRole('button', { name: 'Accept & Add to Roadmap' }).click();
       await page.getByRole('button', { name: 'Added to Roadmap' }).waitFor(); await page.getByRole('button', { name: 'Open Roadmap', exact: true }).click(); await ready(page, 'roadmap');
       await page.getByText('Feature: Dark mode', { exact: true }).waitFor();
@@ -314,6 +316,7 @@ try {
       // A temporary Mentor AI outage must not block project creation. DevMentor
       // should create and persist its deterministic fallback blueprint instead.
       blueprintMode='unavailable';
+      await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
       await page.getByPlaceholder('e.g. DevMentor AI').fill('Fallback in audit');
       await page.getByPlaceholder('Example: I want a platform', { exact: false }).fill('Track study goals while Mentor AI is temporarily unavailable');
@@ -326,6 +329,7 @@ try {
       await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
       await page.getByText('Project permanently deleted.',{exact:true}).waitFor();
       blueprintMode='success';
+      await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'success' }));
 
       await page.locator('[data-screen-link="learn"]').click(); await ready(page, 'learn');
       await page.evaluate((target) => { localStorage.setItem('devmentor_academy_target',target); window.dispatchEvent(new CustomEvent('devmentor-content-target',{detail:{screen:'learn'}})); }, `${academyCourses[0].id}:${academyCourses[0].lessons[0].id}`);

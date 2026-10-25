@@ -7,6 +7,7 @@ import { readRepositoryReport, readRepositoryUrl, saveRepositoryState } from '..
 import { getRepositoryScan, saveRepositoryScan } from '../../firebase/repositoryScanService';
 import { recordActivity, recordErrorActivity } from '../../utils/activityStore';
 import { storage } from '../../utils/browserStorage';
+import { scanPublicGitHubRepository } from '../../services/repositoryAuditClient';
 
 import { isRepositoryReport, type Report, type Severity } from '../../utils/repositoryStorage';
 type View='overview'|'findings'|'files'|'dependencies';
@@ -14,7 +15,23 @@ type View='overview'|'findings'|'files'|'dependencies';
 export const RepositoryHealthScreen:React.FC<{project:Project;onNavigate:(screen:ScreenId)=>void}>=({project,onNavigate})=>{
   const {user}=useAuth(); const [repositoryUrl,setRepositoryUrl]=useState(''); const [report,setReport]=useState<Report|null>(null); const [loading,setLoading]=useState(false); const [error,setError]=useState(''); const [view,setView]=useState<View>('overview'); const [severity,setSeverity]=useState<Severity|'All'>('All');
   useEffect(()=>{let active=true;const cachedUrl=readRepositoryUrl(user?.uid,project.id);const cachedReport=readRepositoryReport(user?.uid,project.id);setRepositoryUrl(cachedUrl);setReport(cachedReport);if(user?.uid)getRepositoryScan(user.uid,project.id).then((cloud)=>{if(!active)return;setRepositoryUrl(cloud.repositoryUrl);setReport(cloud.report as Report|null);saveRepositoryState(user.uid,cloud.repositoryUrl,cloud.report,project.id);}).catch((e)=>setError(userFacingError(e, 'Could not load saved repository evidence.')));return()=>{active=false;};},[user?.uid,project.id]);
-  const runAudit=async()=>{setLoading(true);setError('');try{const token=user?await user.getIdToken(true):null;const res=await fetch('/api/repository-audit',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({repositoryUrl})});const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Repository analysis failed.');if(!isRepositoryReport(data.report))throw new Error('The repository service returned an incomplete report. Retry the scan.');setReport(data.report);if(user?.uid){await saveRepositoryScan(user.uid,project.id,repositoryUrl,data.report);saveRepositoryState(user.uid,repositoryUrl,data.report,project.id);recordActivity(user.uid,{type:'repository',title:'Repository scan completed',detail:`${data.report?.findings?.length || 0} findings · score ${data.report?.scores?.overall ?? '—'}/100`,projectId:project.id,screen:'repository_health',severity:(data.report?.severityCounts?.Critical||data.report?.severityCounts?.High)?'warning':'success'});}}catch(e:any){const message=e instanceof Error?e.message:String(e);setError(userFacingError(e,'Repository analysis could not finish. Check the repository URL and retry.'));if(user?.uid)recordErrorActivity(user.uid,`Repository Scanner: ${message}`,'repository_health',project.id);}finally{setLoading(false)}};
+  const runAudit=async()=>{
+    setLoading(true);setError('');
+    try{
+      const nextReport=await scanPublicGitHubRepository(repositoryUrl);
+      if(!isRepositoryReport(nextReport))throw new Error('The repository scanner returned an incomplete report. Retry the scan.');
+      setReport(nextReport);
+      if(user?.uid){
+        await saveRepositoryScan(user.uid,project.id,repositoryUrl,nextReport);
+        saveRepositoryState(user.uid,repositoryUrl,nextReport,project.id);
+        recordActivity(user.uid,{type:'repository',title:'Repository scan completed',detail:`${nextReport.findings.length} findings · score ${nextReport.scores.overall}/100`,projectId:project.id,screen:'repository_health',severity:(nextReport.severityCounts.Critical||nextReport.severityCounts.High)?'warning':'success'});
+      }
+    }catch(e:any){
+      const message=e instanceof Error?e.message:String(e);
+      setError(userFacingError(e,'Repository analysis could not finish. Check the repository URL and retry.'));
+      if(user?.uid)recordErrorActivity(user.uid,`Repository Scanner: ${message}`,'repository_health',project.id);
+    }finally{setLoading(false)}
+  };
   const findings=useMemo(()=>report?.findings.filter(f=>severity==='All'||f.severity===severity)||[],[report,severity]);
   const sendFinding=(finding:Report['findings'][number],target:'ai_copilot'|'feature_builder')=>{
     const key=target==='ai_copilot'?'devmentor_copilot_prefill':'devmentor_feature_prefill';

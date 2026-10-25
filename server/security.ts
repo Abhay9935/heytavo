@@ -2,7 +2,21 @@ import { getApps, initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { IncomingMessage } from 'http';
 
-const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '';
+const firebaseConfigProjectId = (() => {
+  try {
+    return JSON.parse(process.env.FIREBASE_CONFIG || '{}')?.projectId || '';
+  } catch {
+    return '';
+  }
+})();
+
+const projectId =
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.VITE_FIREBASE_PROJECT_ID ||
+  process.env.GCLOUD_PROJECT ||
+  process.env.GOOGLE_CLOUD_PROJECT ||
+  firebaseConfigProjectId ||
+  '';
 const isProduction = process.env.NODE_ENV === 'production';
 
 if (projectId && getApps().length === 0) {

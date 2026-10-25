@@ -3,7 +3,7 @@
  * Securely calls Google GenAI using GEMINI_API_KEY from server environment.
  * Credentials are NEVER exposed to the frontend.
  */
-import { GoogleGenAI } from '@google/genai';
+import { createGenAIClient } from './genaiClient.ts';
 
 export interface GeminiBlueprintResponse {
   projectName: string;
@@ -317,15 +317,15 @@ export async function generateBlueprintWithGemini(params: {
   deadline?: string;
   uiReferenceImage?: string;
 }): Promise<GeminiBlueprintResponse> {
-  const apiKey = process.env.MENTOR_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const genAI = createGenAIClient();
 
-  if (!apiKey) {
-    const error:any = new Error('Mentor AI is not configured on the server. Add MENTOR_AI_API_KEY or GEMINI_API_KEY and retry.');
+  if (!genAI) {
+    const error:any = new Error('Mentor AI is not configured on this server runtime.');
     error.statusCode = 503;
     throw error;
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = genAI.client;
 
   const userPrompt = `Generate a comprehensive beginner-friendly software architecture blueprint for this app idea:
 

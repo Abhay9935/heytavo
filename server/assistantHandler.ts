@@ -1,7 +1,7 @@
 import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { normalizeProject } from '../src/utils/normalizeProject.ts';
-import { GoogleGenAI } from '@google/genai';
+import { createGenAIClient } from './genaiClient.ts';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -164,13 +164,13 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
       return;
     }
 
-    const apiKey = process.env.MENTOR_AI_API_KEY || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const genAI = createGenAIClient();
+    if (!genAI) {
       const answer = imageDataUrl
-        ? 'Screenshot received successfully. Mentor AI Vision is ready in this workspace, but the server MENTOR_AI_API_KEY is not configured yet. Add the key to enable visual UI/accessibility analysis.'
+        ? 'Screenshot received successfully. Mentor AI Vision is available when a server Gemini credential or managed Vertex AI runtime is configured.'
         : fallbackAnswer(message, project, copilotMode);
       res.statusCode = 200;
-      res.end(JSON.stringify({ success: true, answer, mode: 'no-key-fallback' }));
+      res.end(JSON.stringify({ success: true, answer, mode: 'no-ai-runtime-fallback' }));
       return;
     }
 
@@ -294,7 +294,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
       parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = genAI.client;
     // Prefer the high-throughput Flash-Lite model for chat. Keep several stable
     // alternatives so a temporary capacity spike on one model does not break the UI.
     const models = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];

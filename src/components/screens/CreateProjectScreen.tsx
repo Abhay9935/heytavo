@@ -26,6 +26,7 @@ import { generateCustomBlueprint, transformGeminiResponseToBlueprint } from '../
 import { specializeProject } from '../../utils/projectSpecializer';
 import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
+import { generateBlueprintWithFirebaseAI } from '../../firebase/aiLogicService';
 import { createProjectId } from '../../utils/clientId';
 
 interface CreateProjectScreenProps {
@@ -110,7 +111,7 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
     try {
       setStepMessage('2. Sending the authenticated project brief to Mentor AI...');
 
-      const requestBody = JSON.stringify({
+      const blueprintParams = {
         idea: appIdea.trim(),
         title: title.trim() || undefined,
         experienceLevel,
@@ -137,25 +138,13 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
         inspiration: inspiration.trim(),
         deadline: deadline.trim(),
         uiReferenceImage,
-      });
-
-      const makeRequest = async (forceRefresh = false) => {
-        const token = user && typeof user.getIdToken === 'function' ? await user.getIdToken(forceRefresh) : null;
-        return fetch('/api/generate-blueprint', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: requestBody,
-        });
       };
 
       setStepMessage(uiReferenceImage ? '3. Mentor AI is generating the blueprint and analyzing the UI reference...' : '3. Mentor AI is generating the project-specific blueprint...');
-      let response = await makeRequest(false);
-      if (response.status === 401 && user) { setStepMessage('Refreshing your secure session and retrying the blueprint request...'); response = await makeRequest(true); }
-
-      const data = await response.json().catch(() => ({}));
       let fullProject: Project;
 
-      if (response.ok && data.success && data.blueprint) {
+      try {
+        const data = await generateBlueprintWithFirebaseAI(blueprintParams);
         setStepMessage('4. Validating the generated blueprint and preparing your guided workspace...');
         const generatedBlueprint = transformGeminiResponseToBlueprint(data.blueprint, {
           title: title.trim() || data.blueprint.projectName || 'My Application Blueprint',
@@ -183,12 +172,8 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
           blueprint: generatedBlueprint,
         };
         fullProject = specializeProject(rawProject);
-      } else if (response.status >= 500) {
-        // Project creation must not be blocked by a temporary Mentor AI outage.
-        // Build a genuine local blueprint from DevMentor's deterministic generator,
-        // preserve the user's core project settings, and save it through the same
-        // Firestore path. The blueprint note is explicit that live AI enrichment
-        // was unavailable so the UI never pretends the model succeeded.
+      } catch (aiError) {
+        console.warn('Firebase AI Logic blueprint generation unavailable; using deterministic project fallback:', aiError);
         setStepMessage('4. Mentor AI is temporarily unavailable. Building a reliable DevMentor fallback blueprint...');
         const fallback = generateCustomBlueprint(
           title.trim() || 'My Application Blueprint',
@@ -220,8 +205,6 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
           techStackPreference: techStack,
           createdAt: new Date().toISOString(),
         });
-      } else {
-        throw new Error(data.error || 'Mentor AI server returned an error.');
       }
 
       if (user?.uid) {

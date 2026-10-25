@@ -8,6 +8,7 @@ import { storage } from '../../utils/browserStorage';
 import { userFacingError } from '../../utils/userFacingError';
 import { ExperimentResultActions } from './ExperimentResultActions';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
+import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 export const experimentCacheKey = (uid: string, projectId: string) => `devmentor_lab_history:${uid}:${projectId}`;
 const inputClass = 'mt-2 w-full min-w-0 rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-slate-100';
@@ -51,13 +52,8 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
   };
   const request = async (message: string, signal: AbortSignal) => {
     if (!user) throw new Error('Sign in to run an experiment.');
-    const token = await user.getIdToken();
-    const response = await fetch('/api/project-assistant', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ message, project, projectEvidence: buildMentorProjectEvidence(project, user.uid), copilotMode: 'expert', contextPage: 'Mentor AI Lab', conversation: [] }), signal });
-    const data: unknown = await response.json();
-    if (!data || typeof data !== 'object') throw new Error('Invalid AI response');
-    const result = data as { success?: boolean; answer?: unknown; mode?: string };
-    if (!response.ok || !result.success) throw new Error('The AI service could not complete this experiment.');
-    if (result.mode?.includes('fallback')) throw new Error(result.mode === 'no-key-fallback' ? 'LIVE_AI_NOT_CONFIGURED' : 'LIVE_AI_UNAVAILABLE');
+    const result = await askFirebaseMentor({ message, project, projectEvidence: buildMentorProjectEvidence(project, user.uid), copilotMode: 'expert', contextPage: 'Mentor AI Lab', conversation: [], signal });
+    if (result.mode?.includes('fallback')) throw new Error('LIVE_AI_UNAVAILABLE');
     if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('The model returned no output.');
     return result.answer.slice(0, 12000);
   };

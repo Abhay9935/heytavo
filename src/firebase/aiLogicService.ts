@@ -1,0 +1,224 @@
+import { getAI, getGenerativeModel, GoogleAIBackend, type Part } from 'firebase/ai';
+import type { Project } from '../types/blueprint';
+import { app } from './config';
+
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-3.6-flash';
+
+export type MentorRequest = {
+  message: string;
+  project: Project;
+  projectEvidence?: unknown;
+  imageDataUrl?: string;
+  copilotMode?: 'guided' | 'normal' | 'expert';
+  contextPage?: string;
+  conversation?: Array<{ role: string; text: string }>;
+  signal?: AbortSignal;
+};
+
+export type BlueprintRequest = {
+  idea: string;
+  title?: string;
+  experienceLevel?: string;
+  targetPlatform?: string;
+  techStack?: string;
+  needsLogin?: boolean;
+  needsAI?: boolean;
+  needsPayments?: boolean;
+  needsRealtime?: boolean;
+  targetUsers?: string;
+  problemStatement?: string;
+  mustHaveFeatures?: string;
+  dataRequirements?: string;
+  frontendRequirements?: string;
+  backendRequirements?: string;
+  databaseRequirements?: string;
+  aiRequirements?: string;
+  paymentRequirements?: string;
+  realtimeRequirements?: string;
+  deploymentRequirements?: string;
+  securityRequirements?: string;
+  designStyle?: string;
+  colorPreference?: string;
+  inspiration?: string;
+  deadline?: string;
+  uiReferenceImage?: string;
+};
+
+function requireAI() {
+  if (!app) throw new Error('Firebase is not configured for this build.');
+  return getAI(app, { backend: new GoogleAIBackend() });
+}
+
+function imagePart(dataUrl?: string): Part | null {
+  if (!dataUrl) return null;
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) throw new Error('Invalid image format. Use PNG, JPG, or WebP.');
+  return { type: 'inlineData', inlineData: { mimeType: match[1], data: match[2] } };
+}
+
+function parseJson(text: string): any {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const candidates = [cleaned];
+  const objectMatch = cleaned.match(/\{[\s\S]*\}/);
+  if (objectMatch && objectMatch[0] !== cleaned) candidates.push(objectMatch[0]);
+  for (const candidate of candidates) {
+    for (const variant of [candidate, candidate.replace(/,\s*([}\]])/g, '$1')]) {
+      try { return JSON.parse(variant); } catch { /* try next conservative repair */ }
+    }
+  }
+  throw new Error('Mentor AI returned malformed JSON. Please retry.');
+}
+
+async function runModel(params: {
+  systemInstruction: string;
+  parts: Array<string | Part>;
+  responseMimeType?: string;
+  maxOutputTokens: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}) {
+  const ai = requireAI();
+  let lastError: unknown;
+  for (const modelName of [PRIMARY_MODEL, FALLBACK_MODEL]) {
+    try {
+      const model = getGenerativeModel(ai, {
+        model: modelName,
+        systemInstruction: params.systemInstruction,
+        generationConfig: {
+          temperature: params.temperature ?? 0.2,
+          maxOutputTokens: params.maxOutputTokens,
+          ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
+        },
+      }, { timeout: 20_000 });
+      const result = await model.generateContent(params.parts, { signal: params.signal, timeout: 20_000 });
+      const text = result.response.text().trim();
+      if (!text) throw new Error('Mentor AI returned an empty response.');
+      return { text, model: modelName };
+    } catch (error) {
+      if (params.signal?.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Mentor AI is temporarily unavailable.');
+}
+
+const BLUEPRINT_SYSTEM = `You are DevMentor AI, a senior software architect and beginner-friendly developer mentor.
+Convert the user's exact app idea into a practical, project-specific software blueprint. Do not use generic users/items/dashboard boilerplate unless the idea genuinely needs it.
+Return JSON only. Keep each section distinct: pages are screens/routes; frontend is components/state/validation; backend is APIs/business logic; database is domain entities; authentication is identity/access; uiux is layout/responsive/accessibility; security is controls; testing is executable scenarios; deployment is release/hosting.
+Recommend Google/Firebase tools when they fit, but do not invent completed work. Give enough detail for a beginner to act.
+The JSON must contain: projectName, summary, targetUsers, coreFeatures, pages, frontend, backend, database, authentication, uiux, aiTools, prompts, roadmap, security, testing, deployment.
+Use the same field shapes implied by these examples: pages[{name,path,purpose,keyComponents}], frontend{framework,components,routes,stateManagement,validation,starterHooks}, backend{responsibilities,apis,serverFunctions}, database{collections,relationships}, authentication{needed,methods,protectedAreas}, uiux{layout,components,responsiveRequirements,accessibility,colorPalette}, roadmap[{phaseNumber,phaseName,summary,tasks}], and arrays for security/testing/deployment.`;
+
+export async function generateBlueprintWithFirebaseAI(params: BlueprintRequest) {
+  const prompt = `Generate a comprehensive software architecture blueprint for this app.
+Title: ${params.title || 'My Application'}
+Idea: ${params.idea}
+Problem: ${params.problemStatement || 'Not specified'}
+Target users: ${params.targetUsers || 'Not specified'}
+Must-have features: ${params.mustHaveFeatures || 'Not specified'}
+Data/content: ${params.dataRequirements || 'Not specified'}
+Frontend requirements: ${params.frontendRequirements || 'Not specified'}
+Backend requirements: ${params.backendRequirements || 'Not specified'}
+Database requirements: ${params.databaseRequirements || 'Not specified'}
+AI requirements: ${params.aiRequirements || 'Not specified'}
+Payment requirements: ${params.paymentRequirements || 'Not specified'}
+Realtime requirements: ${params.realtimeRequirements || 'Not specified'}
+Deployment requirements: ${params.deploymentRequirements || 'Not specified'}
+Security requirements: ${params.securityRequirements || 'Not specified'}
+Skill level: ${params.experienceLevel || 'junior_coder'}
+Target platform: ${params.targetPlatform || 'fullstack_saas'}
+Preferred stack: ${params.techStack || 'react_vite_tailwind'}
+Needs login: ${params.needsLogin !== false ? 'yes' : 'no'}
+Needs AI: ${params.needsAI ? 'yes' : 'no'}
+Needs payments: ${params.needsPayments ? 'yes' : 'no'}
+Needs realtime: ${params.needsRealtime ? 'yes' : 'no'}
+Design style: ${params.designStyle || 'modern and accessible'}
+Color preference: ${params.colorPreference || 'accessible professional palette'}
+Inspiration: ${params.inspiration || 'none'}
+Deadline: ${params.deadline || 'none'}
+If an image is attached, use it only as UI inspiration and do not copy branding or copyrighted artwork.`;
+  const parts: Array<string | Part> = [prompt];
+  const image = imagePart(params.uiReferenceImage);
+  if (image) parts.push(image);
+  const result = await runModel({ systemInstruction: BLUEPRINT_SYSTEM, parts, responseMimeType: 'application/json', maxOutputTokens: 7000, temperature: 0.1 });
+  const parsed = parseJson(result.text);
+  if (params.title?.trim()) parsed.projectName = params.title.trim();
+  return { blueprint: parsed, model: result.model };
+}
+
+function compactProject(project: Project, evidence: unknown) {
+  const bp = project.blueprint;
+  const roadmap = (bp.roadmap || []).flatMap((phase) => (phase.tasks || []).map((task) => ({ phase: phase.phaseName, title: task.title, completed: task.completed, deliverable: task.deliverable })));
+  return {
+    title: project.title,
+    idea: project.appIdea,
+    requirements: { login: project.needsLogin, ai: project.needsAI, payments: project.needsPayments, realtime: project.needsRealtime },
+    stack: bp.overview?.recommendedStack,
+    pages: (bp.pages || []).map((page) => ({ name: page.name, path: page.path, purpose: page.purpose })).slice(0, 12),
+    endpoints: (bp.backend?.endpoints || []).map((endpoint) => ({ method: endpoint.method, path: endpoint.path, summary: endpoint.summary, authRequired: endpoint.authRequired })).slice(0, 16),
+    database: { engine: bp.database?.databaseEngine, tables: (bp.database?.tables || []).map((table) => ({ name: table.name, fields: table.fields?.map((field) => field.name) })).slice(0, 12) },
+    security: (bp.security || []).map((item) => ({ title: item.title, doThis: item.doThis })).slice(0, 12),
+    nextTasks: roadmap.filter((task) => !task.completed).slice(0, 8),
+    runtimeEvidence: evidence || null,
+  };
+}
+
+function mentorSystem(mode: string, contextPage: string) {
+  const modeRule = mode === 'expert'
+    ? 'Be implementation-first and concise. Focus on exact architecture, code boundaries, debugging, security, tests, and verification.'
+    : mode === 'guided'
+      ? 'Assume the user may be a beginner. Explain WHAT, WHY, WHERE, HOW, expected result, verification, common error, and next step.'
+      : 'Give concise project-specific guidance with enough explanation to act safely.';
+  return `You are DevMentor AI, an experienced developer partner, teacher, code reviewer, security engineer, and project mentor. ${modeRule}
+Current page: ${contextPage}.
+Never claim you edited, deployed, inspected, or verified something unless the supplied context proves it. Do not invent files, APIs, test results, or current external facts. Distinguish supplied project evidence from AI inference when useful. Prefer the project's existing architecture over generic advice. Always end normal guidance with a concrete NEXT STEP.`;
+}
+
+function localMentorFallback(request: MentorRequest) {
+  const bp = request.project.blueprint;
+  if (request.contextPage === 'Feature Builder') {
+    const feature = request.message.match(/EXISTING project[^:]*:\s*([^\n]+)/i)?.[1]?.trim() || 'Requested feature';
+    return JSON.stringify({
+      feature,
+      why: `This feature was requested for ${request.project.title}. This fallback plan keeps the work scoped until live Mentor AI is available again.`,
+      affectedAreas: ['Frontend behavior', ...(request.project.needsLogin ? ['Authentication/authorization'] : []), ...(request.project.needsRealtime ? ['Data synchronization'] : [])],
+      likelyFiles: ['The screen/component that owns this user flow', 'The nearest project service or Firebase module used by that screen', 'Relevant tests for the changed behavior'],
+      implementationSteps: ['Define the exact user-visible behavior and acceptance criteria.', 'Identify the existing component/service boundary before editing code.', 'Implement the smallest change without rewriting unrelated working files.', 'Handle loading, empty, success, and failure states.', 'Verify persistence, authorization, and mobile behavior where relevant.'],
+      securityImpact: request.project.needsLogin ? 'Re-check ownership and authorization for any user-owned data or privileged action.' : 'Validate untrusted input and avoid exposing secrets in client code.',
+      databaseImpact: request.project.needsRealtime ? 'Confirm whether the feature changes Firestore reads, writes, indexes, or realtime listeners.' : 'No database change is assumed until the feature actually requires persistence.',
+      testing: ['Test the happy path.', 'Test invalid/empty input.', 'Test network or Firebase failure.', 'Test the affected screen on mobile width.'],
+      difficulty: 'Intermediate',
+      definitionOfDone: 'The requested behavior works in the existing project, survives refresh when persistence is required, handles errors clearly, and passes the relevant verification checks.',
+      verification: ['Run the production build.', 'Exercise the feature with the signed-in test account when auth is involved.', 'Confirm no unrelated route or existing workflow regressed.'],
+    });
+  }
+  const next = (bp.roadmap || []).flatMap((phase) => phase.tasks || []).find((task) => !task.completed);
+  if (request.imageDataUrl) return 'The screenshot was received, but live visual analysis is temporarily unavailable. Retry the review; the rest of your project remains available.';
+  return `I can still use the saved blueprint for ${request.project.title}. Recommended stack: ${bp.overview?.recommendedStack?.frontend || 'React'} + ${bp.overview?.recommendedStack?.backend || 'backend service'} + ${bp.overview?.recommendedStack?.database || 'database'}. ${next ? `Your next unfinished roadmap task is “${next.title}”. Deliverable: ${next.deliverable}.` : 'Review security, testing, and deployment checks before adding more scope.'}\n\nNEXT STEP\nRetry live Mentor AI for model reasoning, or continue with the roadmap task above.`;
+}
+
+export async function askFirebaseMentor(request: MentorRequest) {
+  const contextPage = request.contextPage || 'Project workspace';
+  const projectContext = JSON.stringify(compactProject(request.project, request.projectEvidence)).slice(0, 20_000);
+  const recent = (request.conversation || []).slice(-6).map((item) => ({ role: item.role === 'assistant' ? 'assistant' : 'user', text: String(item.text || '').slice(0, 1600) }));
+  const prompt = `Project context:\n${projectContext}\n\nRecent conversation:\n${JSON.stringify(recent)}\n\nUser request:\n${request.message}`;
+  const parts: Array<string | Part> = [prompt];
+  const image = imagePart(request.imageDataUrl);
+  if (image) parts.push(image);
+  const wantsJson = contextPage === 'Feature Builder' || contextPage === 'AI Lab · Structured JSON';
+  try {
+    const result = await runModel({
+      systemInstruction: mentorSystem(request.copilotMode || 'normal', contextPage),
+      parts,
+      responseMimeType: wantsJson ? 'application/json' : undefined,
+      maxOutputTokens: wantsJson ? 4000 : request.imageDataUrl ? 1400 : 2400,
+      temperature: wantsJson ? 0.15 : 0.25,
+      signal: request.signal,
+    });
+    return { success: true as const, answer: result.text, mode: 'firebase-ai-logic', model: result.model };
+  } catch (error) {
+    if (request.signal?.aborted) throw error;
+    return { success: true as const, answer: localMentorFallback(request), mode: 'firebase-ai-logic-fallback', model: undefined };
+  }
+}
