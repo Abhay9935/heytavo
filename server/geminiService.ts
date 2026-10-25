@@ -408,7 +408,12 @@ Respond strictly with valid JSON adhering to the exact schema specified in the s
       const message = String(err?.message || err || 'Unknown Mentor AI error');
       const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timed?\s*out|aborted/i.test(message);
       if (timedOut) {
-        console.warn(`[GeminiService] Model ${model} timed out; trying the next configured model.`);
+        // A full model timeout usually means upstream/network availability is the
+        // problem, not this specific model. Do not make project creation wait for
+        // another complete timeout; let the client use DevMentor's deterministic
+        // fallback blueprint immediately after this attempt.
+        console.warn(`[GeminiService] Model ${model} timed out; returning control for fallback creation.`);
+        break;
       }
       console.warn(`[GeminiService] Model ${model} failed: ${message}. Trying next model...`);
       await new Promise((resolve) => setTimeout(resolve, 350));

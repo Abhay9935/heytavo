@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { ExperienceLevel, Project, ScreenId, TargetPlatform, TechStackPreference } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
-import { transformGeminiResponseToBlueprint } from '../../utils/blueprintGenerator';
+import { generateCustomBlueprint, transformGeminiResponseToBlueprint } from '../../utils/blueprintGenerator';
 import { specializeProject } from '../../utils/projectSpecializer';
 import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
@@ -152,36 +152,77 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
       let response = await makeRequest(false);
       if (response.status === 401 && user) { setStepMessage('Refreshing your secure session and retrying the blueprint request...'); response = await makeRequest(true); }
 
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Mentor AI server returned an error.');
-      setStepMessage('4. Validating the generated blueprint and preparing your guided workspace...');
+      const data = await response.json().catch(() => ({}));
+      let fullProject: Project;
 
-      const generatedBlueprint = transformGeminiResponseToBlueprint(data.blueprint, {
-        title: title.trim() || data.blueprint.projectName || 'My Application Blueprint',
-        idea: appIdea.trim(),
-        experienceLevel,
-        targetPlatform,
-        techStackPreference: techStack,
-      });
+      if (response.ok && data.success && data.blueprint) {
+        setStepMessage('4. Validating the generated blueprint and preparing your guided workspace...');
+        const generatedBlueprint = transformGeminiResponseToBlueprint(data.blueprint, {
+          title: title.trim() || data.blueprint.projectName || 'My Application Blueprint',
+          idea: appIdea.trim(),
+          experienceLevel,
+          targetPlatform,
+          techStackPreference: techStack,
+        });
 
-      const rawProject: Project = {
-        id: createProjectId(),
-        ownerId: user?.uid || 'guest',
-        title: data.blueprint.projectName || title || 'My Application Blueprint',
-        appIdea: appIdea.trim(),
-        appType: targetPlatform,
-        skillLevel: experienceLevel,
-        needsLogin,
-        needsAI,
-        needsPayments,
-        needsRealtime,
-        experienceLevel,
-        targetPlatform,
-        techStackPreference: techStack,
-        createdAt: new Date().toISOString(),
-        blueprint: generatedBlueprint,
-      };
-      const fullProject = specializeProject(rawProject);
+        const rawProject: Project = {
+          id: createProjectId(),
+          ownerId: user?.uid || 'guest',
+          title: data.blueprint.projectName || title || 'My Application Blueprint',
+          appIdea: appIdea.trim(),
+          appType: targetPlatform,
+          skillLevel: experienceLevel,
+          needsLogin,
+          needsAI,
+          needsPayments,
+          needsRealtime,
+          experienceLevel,
+          targetPlatform,
+          techStackPreference: techStack,
+          createdAt: new Date().toISOString(),
+          blueprint: generatedBlueprint,
+        };
+        fullProject = specializeProject(rawProject);
+      } else if (response.status >= 500) {
+        // Project creation must not be blocked by a temporary Mentor AI outage.
+        // Build a genuine local blueprint from DevMentor's deterministic generator,
+        // preserve the user's core project settings, and save it through the same
+        // Firestore path. The blueprint note is explicit that live AI enrichment
+        // was unavailable so the UI never pretends the model succeeded.
+        setStepMessage('4. Mentor AI is temporarily unavailable. Building a reliable DevMentor fallback blueprint...');
+        const fallback = generateCustomBlueprint(
+          title.trim() || 'My Application Blueprint',
+          appIdea.trim(),
+          experienceLevel,
+          targetPlatform,
+          techStack,
+        );
+        const brief = [problemStatement.trim(), mustHaveFeatures.trim()].filter(Boolean).join(' · ');
+        fallback.blueprint.overview = {
+          ...fallback.blueprint.overview,
+          summary: brief ? `${fallback.blueprint.overview.summary} Project brief: ${brief}` : fallback.blueprint.overview.summary,
+          mentorNoteForBeginner: `Live Mentor AI enrichment was temporarily unavailable when this project was created. DevMentor generated this structured fallback blueprint so you can keep building now. You can use Mentor AI later to review and improve individual sections. ${fallback.blueprint.overview.mentorNoteForBeginner || ''}`.trim(),
+        };
+        fullProject = specializeProject({
+          ...fallback,
+          id: createProjectId(),
+          ownerId: user?.uid || 'guest',
+          title: title.trim() || fallback.title,
+          appIdea: appIdea.trim(),
+          appType: targetPlatform,
+          skillLevel: experienceLevel,
+          needsLogin,
+          needsAI,
+          needsPayments,
+          needsRealtime,
+          experienceLevel,
+          targetPlatform,
+          techStackPreference: techStack,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        throw new Error(data.error || 'Mentor AI server returned an error.');
+      }
 
       if (user?.uid) {
         setStepMessage('5. Saving your project securely to Cloud Firestore...');
