@@ -69,7 +69,7 @@ export const screenRegistry = {
   backend_planner: { component: BackendPlannerScreen, title: 'Backend & APIs', parent: 'dashboard', requiresProject: true, public: false },
   database_planner: { component: DatabasePlannerScreen, title: 'Database', parent: 'dashboard', requiresProject: true, public: false },
   auth_planner: { component: AuthPlannerScreen, title: 'Authentication', parent: 'dashboard', requiresProject: true, public: false },
-  uiux_planner: { component: UIUXPlannerScreen, title: 'UI/UX', parent: 'dashboard', requiresProject: true, public: false },
+  uiux_planner: { component: UIUXPlannerScreen, title: 'UI/UX', parent: 'dashboard', requiresProject: false, public: false },
   learn: { component: AcademyScreen, title: 'Learn', parent: 'landing', requiresProject: false, public: false },
   practice: { component: PracticeScreen, title: 'Practice', parent: 'landing', requiresProject: false, public: false },
   projects: { component: ProjectsScreen, title: 'Projects', parent: 'landing', requiresProject: false, public: false },

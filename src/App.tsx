@@ -1,3 +1,4 @@
+import {LearningContinuation} from './components/learning/LearningContinuation';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -122,7 +123,7 @@ class WorkspaceErrorBoundary extends React.Component<
 }
 
 const ProjectRequiredState: React.FC<{ screen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ screen, onNavigate }) => (
-  <section className="max-w-3xl mx-auto my-10 rounded-[30px] border border-violet-400/15 bg-violet-500/[.035] p-8 text-center">
+  <>{screen==='dashboard'&&<LearningContinuation onNavigate={onNavigate}/>}<section className="max-w-3xl mx-auto my-10 rounded-[30px] border border-violet-400/15 bg-violet-500/[.035] p-8 text-center">
     <div className="text-[10px] uppercase tracking-[.24em] text-violet-300">{screenLabels[screen]}</div>
     <h1 className="text-2xl font-bold text-white mt-3">Select a project for {screenLabels[screen]}.</h1>
     <p className="text-xs text-slate-500 mt-3 leading-6">DevMentor will not fill project screens with sample architecture, fake progress, or invented readiness. Once you create a project, its saved blueprint and activity will appear here.</p>
@@ -130,7 +131,7 @@ const ProjectRequiredState: React.FC<{ screen: ScreenId; onNavigate: (screen: Sc
       <button onClick={() => onNavigate('create_project')} className="px-4 py-2.5 rounded-xl bg-violet-600 text-xs font-semibold text-white">Create Project</button>
       <button onClick={() => onNavigate('projects')} className="px-4 py-2.5 rounded-xl border border-white/8 text-xs text-slate-300">Open Projects</button>
     </div>
-  </section>
+  </section></>
 );
 
 const localProjectsKey = (userId: string) => `devmentor_local_projects:${userId}`;

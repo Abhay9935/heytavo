@@ -59,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { user, signOut } = useAuth();
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [dynamicSearchItems, setDynamicSearchItems] = useState<Array<{ id:string; screen:ScreenId; label:string; group:string; icon:React.ComponentType<{ className?: string }>; kind?:'course'|'lesson'|'problem'|'finding'; target?:string }>>([]);
+  const [dynamicSearchItems, setDynamicSearchItems] = useState<Array<{ id:string; screen:ScreenId; label:string; group:string; icon:React.ComponentType<{ className?: string }>; kind?:'course'|'lesson'|'problem'|'finding'|'design'|'designLesson'|'resource'; target?:string }>>([]);
   const repositoryReport = useMemo(() => readRepositoryReport(user?.uid, activeProject.id), [user?.uid, activeProject.id, currentScreen, isCommandOpen]);
 
   const isProjectView = !['landing', 'login', 'create_project'].includes(currentScreen);
@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
     ...commandItems.map((item) => ({ ...item, screen:item.id, id:`screen:${item.id}` })),
     ...dynamicSearchItems,
   ], [commandItems, dynamicSearchItems]);
-  const filteredItems = allSearchItems.filter((item) => `${item.label} ${item.group}`.toLowerCase().includes(query.toLowerCase())).slice(0, 60);
+  const filteredItems = allSearchItems.filter((item) => query.toLowerCase().split(/\s+/).filter(Boolean).every(word=>`${item.label} ${item.group}`.toLowerCase().includes(word)||(word.endsWith('s')&&word.length>4&&`${item.label} ${item.group}`.toLowerCase().includes(word.slice(0,-1))))).slice(0, 60);
 
   useEffect(() => {
     if (!isCommandOpen) return;
@@ -108,15 +108,21 @@ export const Header: React.FC<HeaderProps> = ({
     Promise.all([
       import('../data/academy/learningCatalog'),
       import('../data/academy/practiceCatalog'),
-    ]).then(([learning, practice]) => {
+      import('../data/designs/catalog'),
+      import('../data/designs/learning'),
+      import('../data/academy/resources'),
+    ]).then(([learning, practice, designs, designLearning, resources]) => {
       if (!active) return;
       const courseItems = learning.academyCourses.flatMap((course) => [
         { id:`course:${course.id}`, screen:'learn' as ScreenId, label:course.title, group:`Course · ${course.category}`, icon:BookOpen, kind:'course' as const, target:course.id },
-        ...course.lessons.map((lesson) => ({ id:`lesson:${course.id}:${lesson.id}`, screen:'learn' as ScreenId, label:lesson.title, group:`Lesson · ${course.title}`, icon:BookOpen, kind:'lesson' as const, target:`${course.id}:${lesson.id}` })),
+        ...course.lessons.map((lesson) => ({ id:`lesson:${course.id}:${lesson.id}`, screen:'learn' as ScreenId, label:lesson.title, group:`Lesson · ${course.title} · ${lesson.whatYouLearn.join(' ')}`, icon:BookOpen, kind:'lesson' as const, target:`${course.id}:${lesson.id}` })),
       ]);
-      const problemItems = practice.practiceProblems.map((problem) => ({ id:`problem:${problem.id}`, screen:'practice' as ScreenId, label:`${problem.id} · ${problem.title}`, group:`Problem · ${problem.difficulty} · ${problem.topics.slice(0,2).join(' · ')}`, icon:Code2, kind:'problem' as const, target:problem.slug }));
+      const problemItems = practice.practiceProblems.map((problem) => ({ id:`problem:${problem.id}`, screen:'practice' as ScreenId, label:`${problem.id} · ${problem.title}`, group:`Problem · ${problem.difficulty} · ${problem.supportedLanguages.map(l=>l==='cpp'?'C++':l==='c'?'C':l).join(' ')} · ${problem.topics.join(' · ')}`, icon:Code2, kind:'problem' as const, target:problem.slug }));
       const findingItems = Array.isArray(repositoryReport?.findings) ? repositoryReport.findings.map((finding:any,index:number) => ({ id:`finding:${finding.id || index}`, screen:'repository_health' as ScreenId, label:finding.title || 'Repository finding', group:`Repository Finding · ${finding.severity || 'Issue'}`, icon:ShieldCheck, kind:'finding' as const })) : [];
-      setDynamicSearchItems([...courseItems, ...problemItems, ...findingItems]);
+      const designItems=designs.designConcepts.map(d=>({id:`design:${d.id}`,screen:'uiux_planner' as ScreenId,label:d.title,group:`Design · ${d.dimension} · ${d.tags.join(' ')}`,icon:Layers,kind:'design' as const,target:d.id}));
+      const designLessons=designLearning.designLessons.map(l=>({id:`designLesson:${l.id}`,screen:'uiux_planner' as ScreenId,label:l.title,group:'Design lesson · UI/UX',icon:BookOpen,kind:'designLesson' as const,target:l.id}));
+      const resourceItems=resources.learningResources.map((r,index)=>({id:`resource:${index}`,screen:'learn' as ScreenId,label:r.resourceTitle,group:`Resource · ${r.language} · ${r.topic}`,icon:BookOpen,kind:'resource' as const,target:r.sourceUrl}));
+      setDynamicSearchItems([...courseItems,...problemItems,...designItems,...designLessons,...resourceItems,...findingItems]);
     }).catch(() => setDynamicSearchItems([]));
     return () => { active = false; };
   }, [isCommandOpen, repositoryReport]);
@@ -138,6 +144,8 @@ export const Header: React.FC<HeaderProps> = ({
   const go = (item: (typeof allSearchItems)[number]) => {
     const kind = 'kind' in item ? item.kind : undefined;
     const target = 'target' in item ? item.target : undefined;
+    if(kind==='resource'&&target){window.open(target,'_blank','noopener,noreferrer');setIsCommandOpen(false);return;}
+    if((kind==='design'||kind==='designLesson')&&target)storage.setItem('devmentor_design_target',`${kind==='design'?'design':'lesson'}:${target}`);
     if (kind === 'problem' && target) storage.setItem('devmentor_practice_target', target);
     if ((kind === 'course' || kind === 'lesson') && target) storage.setItem('devmentor_academy_target', target);
     window.dispatchEvent(new CustomEvent('devmentor-content-target', { detail: { screen: item.screen } }));
@@ -222,10 +230,16 @@ export const Header: React.FC<HeaderProps> = ({
 
       {isCommandOpen && (
         <div className="command-overlay" onMouseDown={(e) => { if (e.currentTarget === e.target) setIsCommandOpen(false); }}>
-          <div className="command-panel">
+          <div className="command-panel" role="dialog" aria-modal="true" aria-label="Search DevMentor" onKeyDown={(event) => {
+            if (event.key !== 'Tab') return;
+            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button:not([disabled])'));
+            const first = controls[0], last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+          }}>
             <div className="p-3 border-b border-white/5 flex items-center gap-3">
               <Search className="w-4 h-4 text-cyan-300" />
-              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses, lessons, problems, projects, repository findings…" className="flex-1 bg-transparent! border-0! shadow-none! outline-none! text-sm text-white placeholder-slate-600" />
+              <input aria-label="Search DevMentor" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search courses, lessons, problems, projects, repository findings…" className="flex-1 bg-transparent! border-0! shadow-none! outline-none! text-sm text-white placeholder-slate-600" />
               <span className="text-[9px] text-slate-600 font-mono border border-white/5 rounded px-1.5 py-0.5">ESC</span>
             </div>
             <div className="p-2 max-h-[380px] overflow-y-auto">

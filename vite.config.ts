@@ -9,7 +9,10 @@ function geminiApiPlugin(): Plugin {
     name: 'gemini-api-plugin',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (req.url === '/api/generate-blueprint' || req.url?.startsWith('/api/generate-blueprint?')) {
+        if (req.url?.split('?')[0] === '/api/code-execution') {
+          const {handleCodeExecutionRequest}=await import('./server/codeExecutionHandler.ts');
+          await handleCodeExecutionRequest(req,res);
+        } else if (req.url === '/api/generate-blueprint' || req.url?.startsWith('/api/generate-blueprint?')) {
           try {
             const { handleGenerateBlueprintRequest } = await import('./server/apiHandler.ts');
             await handleGenerateBlueprintRequest(req, res);

@@ -29,7 +29,7 @@ export interface PracticeSubmissionInput {
   problemId: string;
   language: string;
   sourceCode: string;
-  status: 'Sample Passed' | 'Sample Failed' | 'Not Judged';
+  status: 'Sample Passed' | 'Sample Failed' | 'Not Judged' | 'Accepted' | 'Wrong Answer' | 'Compilation Error' | 'Runtime Error' | 'Time Limit Exceeded';
   testsPassed: number;
   testsTotal: number;
   runtimeMs?: number;

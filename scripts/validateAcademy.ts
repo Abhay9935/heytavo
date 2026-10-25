@@ -47,7 +47,7 @@ for(const p of practiceProblems){
   assert(p.hints.length>=2,`${p.id}: progressive hints incomplete`);
   assert(p.solutionExplanation.length>20,`${p.id}: solution explanation too short`);
   assert(p.timeComplexity.length>0 && p.spaceComplexity.length>0,`${p.id}: complexity missing`);
-  assert(p.hiddenTestCount>=1,`${p.id}: hidden test count missing`);
+  assert(p.hiddenTestCount>=1 || (p.executionMode==='stdio' && p.hiddenTestCount===0),`${p.id}: hidden test count missing`);
   assert(p.supportedLanguages.length>=1,`${p.id}: supported languages missing`);
   if(p.runnableLanguages.includes('javascript')){
     assert(p.publicTests.length>=2,`${p.id}: runnable JavaScript problem needs at least 2 public tests`);
@@ -63,4 +63,4 @@ if(failures.length){
 }
 
 console.log(`Academy validation passed: ${academyCourses.length} courses, ${lessonIds.size} lessons, ${practiceProblems.length} original practice problems.`);
-console.log('Execution note: JavaScript Run uses browser-worker sample tests only; hidden-test Submit remains disabled until a secure judge is connected.');
+console.log('Execution note: JavaScript Run uses browser-worker visible samples. Native Run/Submit require a separately isolated provider; a missing runner never produces fake verdicts.');

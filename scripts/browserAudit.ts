@@ -1,3 +1,4 @@
+import {runLearningStudioChecks} from './learningStudioBrowser';
 import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
@@ -39,8 +40,24 @@ const server = await createServer(mergeConfig(config.config, {
       const key=(uid,pid)=>'__audit_experiments:'+uid+':'+pid;
       export const getAiExperiments=async(uid,pid)=>JSON.parse(localStorage.getItem(key(uid,pid))||'[]');
       export async function saveAiExperiments(uid,pid,rows){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const map=new Map((await getAiExperiments(uid,pid)).map(row=>[row.id,row]));rows.forEach(row=>map.set(row.id,row));const next=[...map.values()].slice(0,10);localStorage.setItem(key(uid,pid),JSON.stringify(next));return next;}`;
+    if(id===`${root}/src/firebase/designService.ts`)return `
+      import {emptyDesignWorkspace,parseDesignWorkspace,reduceDesignWorkspace,designProgress} from '/src/utils/designWorkspace.ts';
+      export {emptyDesignWorkspace,parseDesignWorkspace,reduceDesignWorkspace,designProgress};
+      const key=uid=>'__audit_design:'+uid;
+      export const getDesignWorkspace=async uid=>parseDesignWorkspace(JSON.parse(localStorage.getItem(key(uid))||'null'));
+      export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
+    if(id===`${root}/src/firebase/academyService.ts`)return `
+      const read=(kind,uid)=>JSON.parse(localStorage.getItem('__audit_academy:'+kind+':'+uid)||'{}');
+      const write=(kind,uid,value)=>localStorage.setItem('__audit_academy:'+kind+':'+uid,JSON.stringify(value));
+      export const getCourseProgress=async uid=>read('courses',uid);
+      export async function saveCourseProgress(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');write('courses',uid,{...read('courses',uid),[value.courseId+':'+value.lessonId]:{...value,lastOpenedAt:new Date().toISOString(),...(value.completed?{completedAt:new Date().toISOString()}: {})}});}
+      export const getPracticeProgress=async uid=>read('practice',uid);
+      export async function savePracticeProgress(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');write('practice',uid,{...read('practice',uid),[value.problemId]:{...value,lastOpenedAt:new Date().toISOString()}});}
+      export const getPracticeSubmissions=async uid=>Object.values(read('submissions',uid));
+      export async function recordPracticeSubmission(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');const id=String(Date.now());write('submissions',uid,{...read('submissions',uid),[id]:{...value,id,submittedAt:new Date().toISOString()}});}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function askLearningTutor(request){window.__AUDIT_TUTOR_REQUESTS__=[...(window.__AUDIT_TUTOR_REQUESTS__||[]),request];if(window.__AUDIT_TUTOR_ERROR__)throw new Error('Live AI is temporarily unavailable.');return {text:'Tutor fixture: '+request.intent+' — '+(request.context.problemTitle||request.context.currentLesson||request.context.selectedDesign?.title||'topic'),model:'audit-model'};}
       export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
       export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
@@ -74,7 +91,7 @@ let labMode = 'success';
 let blueprintMode = 'success';
 const watch = (page: Page) => {
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
+  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(text.includes('503') && message.location().url.endsWith('/api/code-execution')) && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
 };
 async function ready(page: Page, screen: string) {
   await page.locator(`main[data-screen="${screen}"]`).waitFor();
@@ -217,7 +234,8 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
+  const learningOnly = process.env.AUDIT_LEARNING_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
   for (const mode of onlyFlows ? ['populated'] : ['populated', 'empty', 'malformed']) {
@@ -242,6 +260,7 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if(learningOnly){try{await runLearningStudioChecks(page,base);}catch(error){await page.screenshot({path:'.debug/learning-upgrade/failure.png',fullPage:true});await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());throw error;}await context.close();continue;}
     if(productOnly){
       await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');
       await completeDiscovery(page,'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.','Notes Companion');
@@ -368,6 +387,7 @@ try {
       const productPage = await context.newPage(); watch(productPage);
       await runProductPlaybookChecks(productPage, base);
       await productPage.close();
+      const learningPage=await context.newPage();watch(learningPage);await runLearningStudioChecks(learningPage,base);await learningPage.close();
     }
     await context.close();
   }

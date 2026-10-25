@@ -16,7 +16,7 @@
     "dev:server": "tsx server/index.ts",
     "test:regression": "tsx scripts/regressionSmoke.ts",
     "test:notifications": "tsx scripts/notificationSmoke.ts",
-    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery",
+    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
     "test:workspace": "tsx scripts/workspaceSmoke.ts",
@@ -24,7 +24,9 @@
     "deploy:test": "npm run lint && npm run build:client && firebase deploy --only hosting --project devblueprint-ai-abk-1022",
     "deploy:hosting": "npm run deploy:test",
     "test:discovery": "tsx scripts/discoverySmoke.ts && tsx scripts/productPlanSmoke.ts",
-    "release:prepare": "node scripts/prepareFirebaseRelease.mjs"
+    "release:prepare": "node scripts/prepareFirebaseRelease.mjs",
+    "test:learning": "tsx scripts/learningStudioSmoke.ts",
+    "test:native-examples": "tsx scripts/nativeLessonExamples.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

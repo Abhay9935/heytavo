@@ -1,3 +1,4 @@
+import {LearningContinuation} from '../learning/LearningContinuation';
 import { ProductDashboard } from '../playbook/ProductDashboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ArrowRight, BellRing, BookOpen, CheckCircle2, Clock3, Code2, FolderKanban, ListChecks, ShieldCheck, Sparkles } from 'lucide-react';
@@ -94,4 +95,4 @@ const Info=({label,value}:{label:string;value:string})=><div className="rounded-
 const Status=({label,value}:{label:string;value:string})=><div className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-slate-950/60 p-3"><span className="text-[10px] text-slate-500">{label}</span><span className="text-[10px] text-slate-300 text-right">{value}</span></div>;
 const Empty=({text}:{text:string})=><div className="mt-4 rounded-2xl border border-dashed border-white/8 p-5 text-[10px] text-slate-600 leading-5">{text}</div>;
 
-export const DashboardScreen: React.FC<DashboardScreenProps> = (props) => { const [view,setView]=useState<'product'|'activity'>('product'); return <><div className="product-workspace product-mode-tabs"><button type="button" aria-pressed={view==='product'} onClick={()=>setView('product')}>Project workflow</button><button type="button" aria-pressed={view==='activity'} onClick={()=>setView('activity')}>Developer activity</button></div>{view==='product'?<ProductDashboard {...props}/>:<ActivityDashboard {...props}/>}</>; };
+export const DashboardScreen: React.FC<DashboardScreenProps> = (props) => { const [view,setView]=useState<'product'|'activity'>('product'); return <><LearningContinuation onNavigate={props.onNavigate}/><div className="product-workspace product-mode-tabs"><button type="button" aria-pressed={view==='product'} onClick={()=>setView('product')}>Project workflow</button><button type="button" aria-pressed={view==='activity'} onClick={()=>setView('activity')}>Developer activity</button></div>{view==='product'?<ProductDashboard {...props}/>:<ActivityDashboard {...props}/>}</>; };

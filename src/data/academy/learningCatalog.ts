@@ -1,3 +1,5 @@
+import {cCourse} from './native/cCourse';
+import {cppCourse} from './native/cppCourse';
 import type { AcademyCourse, AcademyLesson } from './types';
 import { extendedAcademyCourses } from './extendedCourses';
 import { pythonBookCourse } from './pythonBookCourse';
@@ -99,6 +101,7 @@ const baseAcademyCourses: AcademyCourse[] = [
 ];
 
 export const academyCourses: AcademyCourse[] = [
+  cCourse, cppCourse,
   ...enrichWithBookLessons(baseAcademyCourses.filter((course) => course.id !== 'python')),
   pythonBookCourse,
   ...enrichWithBookLessons(extendedAcademyCourses),

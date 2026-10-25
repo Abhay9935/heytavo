@@ -1,3 +1,4 @@
+import {handleCodeExecutionRequest} from './codeExecutionHandler';
 import 'dotenv/config';
 import express from 'express';
 import compression from 'compression';
@@ -29,6 +30,8 @@ const PORT = process.env.PORT || 3001;
 
 // API handlers parse and size-limit their own bodies so authentication and payload limits
 // behave identically in local Vite and production Express environments.
+
+app.all('/api/code-execution', (req,res) => { void handleCodeExecutionRequest(req,res); });
 
 // Secure API endpoint for Mentor AI-powered blueprint generation
 app.post('/api/generate-blueprint', (req, res) => {

@@ -1,3 +1,4 @@
+import { nativePracticeProblems } from './native/practice';
 import type { PracticeProblem } from './types';
 import { extendedPracticeProblems } from './extendedPractice';
 import { generatedPracticeProblems } from './generatedPractice';
@@ -63,6 +64,6 @@ const basePracticeProblems: PracticeProblem[] = [
   problem({ id:'DM0038', slug:'sql-course-counts', title:'SQL: Enrollment Counts', fn:'sqlCourseCounts', difficulty:'Medium', topics:['SQL','Database Queries','Aggregation'], description:'Write a SQL query returning each course id with the number of enrollments, including courses with zero enrollments.', constraints:['Tables: courses(id), enrollments(course_id, student_id).'], inputFormat:'SQL query text.', outputFormat:'course_id and enrollment_count.', examples:[{input:'course 1 has 2 enrollments; course 2 has 0',output:'(1,2),(2,0)',explanation:'LEFT JOIN preserves courses with no rows.'}], explanation:'Practice LEFT JOIN, COUNT, GROUP BY.', publicTests:[], hiddenTestCount:5, hints:['Start from courses, not enrollments.','Use LEFT JOIN and COUNT(enrollments.student_id).'], solutionExplanation:'SELECT c.id AS course_id, COUNT(e.student_id) AS enrollment_count FROM courses c LEFT JOIN enrollments e ON e.course_id=c.id GROUP BY c.id;', timeComplexity:'Depends on join/index strategy.', spaceComplexity:'Database-managed.', relatedProblems:['DM0037'], languages:['sql'] }),
 ];
 
-export const practiceProblems: PracticeProblem[] = [...basePracticeProblems, ...extendedPracticeProblems, ...generatedPracticeProblems];
+export const practiceProblems: PracticeProblem[] = [...basePracticeProblems, ...extendedPracticeProblems, ...generatedPracticeProblems, ...nativePracticeProblems];
 export const practiceTopics = Array.from(new Set(practiceProblems.flatMap((problem) => problem.topics))).sort();
-export const practiceLanguages = ['javascript','python','typescript','java','cpp','sql'] as const;
+export const practiceLanguages = ['javascript','python','typescript','java','c','cpp','sql'] as const;

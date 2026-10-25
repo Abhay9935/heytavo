@@ -1,5 +1,5 @@
 export type PracticeDifficulty = 'Easy' | 'Medium' | 'Hard';
-export type PracticeLanguage = 'javascript' | 'python' | 'typescript' | 'java' | 'cpp' | 'sql';
+export type PracticeLanguage = 'javascript' | 'python' | 'typescript' | 'java' | 'c' | 'cpp' | 'sql';
 
 export interface PracticeTestCase {
   input: unknown[];
@@ -32,9 +32,20 @@ export interface PracticeProblem {
   relatedProblems: string[];
   createdAt: string;
   status: 'published' | 'draft';
+  executionMode?: 'function' | 'stdio';
+  stdinTests?: Array<{stdin:string;expectedStdout:string;label?:string}>;
+  currentLesson?: string;
 }
 
 export interface AcademyLesson {
+  moduleId?: string;
+  language?: PracticeLanguage;
+  practiceTopic?: string;
+  sampleInput?: string;
+  detailedExplanation?: string[];
+  importantNotes?: string[];
+  realWorldUseCase?: string;
+  interviewQuestions?: string[];
   id: string;
   title: string;
   whatYouLearn: string[];
@@ -64,4 +75,6 @@ export interface AcademyCourse {
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   category: string;
   lessons: AcademyLesson[];
+  modules?: Array<{id:string;title:string;topics:string[]}>;
+  sources?: import('./resources').LearningResource[];
 }

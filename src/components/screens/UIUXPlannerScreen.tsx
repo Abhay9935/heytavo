@@ -1,3 +1,5 @@
+import {EMPTY_PROJECT_ID} from '../../data/emptyProject';
+import {DesignLibrary} from '../designs/DesignLibrary';
 import { DesignDirection } from '../playbook/DesignDirection';
 import { getProductPlan } from '../../project/productPlan';
 import '../../styles/playbook.css';
@@ -7,7 +9,7 @@ import { Palette, Type, Ruler, Eye, Smartphone, Copy, Check, LayoutGrid, AlertTr
 import type { Project } from '../../types/blueprint';
 
 type View='tokens'|'typography'|'rules'|'accessibility';
-export const UIUXPlannerScreen:React.FC<{project:Project}>=({project})=>{
+const ProjectVisualSystem:React.FC<{project:Project}>=({project})=>{
   const ui=project.blueprint.uiux;
   const [view,setView]=useState<View>('tokens');
   const [copied,setCopied]=useState('');
@@ -30,3 +32,5 @@ const Metric=({value,label}:{value:number;label:string})=><div className="rounde
 const FontCard=({title,value}:{title:string;value?:string})=><div className="rounded-2xl border border-white/6 bg-black/15 p-4"><div className="text-[9px] uppercase text-slate-600">{title}</div><div className="text-sm text-white mt-2">{value||'Not specified'}</div></div>;
 const ListPanel=({icon:Icon,title,rows}:{icon:any;title:string;rows:string[]})=><section className="rounded-3xl border border-white/6 bg-black/15 p-5"><div className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="w-5 h-5 text-fuchsia-300"/>{title}</div><div className="space-y-2 mt-4">{rows.length?rows.map((x,i)=><div key={`${x}-${i}`} className="rounded-xl border border-white/5 bg-slate-950/60 p-3 text-[10px] text-slate-400"><span className="text-fuchsia-300 mr-2">{String(i+1).padStart(2,'0')}</span>{x}</div>):<Empty text="Not specified in blueprint."/>}</div></section>;
 const Empty=({text}:{text:string})=><div className="rounded-2xl border border-dashed border-white/8 p-5 text-[10px] text-slate-600 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0"/>{text}</div>;
+
+export const UIUXPlannerScreen:React.FC<{project:Project}>=(props)=>{const [view,setView]=useState<'library'|'project'>('library');return <><nav className="learning-studio studio-actions" aria-label="UI/UX workspaces"><button type="button" aria-pressed={view==='library'} onClick={()=>setView('library')}>Design library & learning</button>{props.project.id!==EMPTY_PROJECT_ID&&<button type="button" aria-pressed={view==='project'} onClick={()=>setView('project')}>Project visual system</button>}</nav>{view==='library'?<DesignLibrary projectTitle={props.project.title}/>:<ProjectVisualSystem {...props}/>}</>;};
