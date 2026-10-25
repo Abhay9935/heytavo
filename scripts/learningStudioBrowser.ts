@@ -172,6 +172,81 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   await page.evaluate(() =>
     Object.assign(window, { __AUDIT_TUTOR_ERROR__: false }),
   );
+  await page.waitForTimeout(1600);
+  const usersBeforeRetry = await page.locator(".tutor-user").count();
+  await page
+    .getByRole("button", { name: "Retry last question", exact: true })
+    .click();
+  await page
+    .getByRole("log")
+    .getByText(/Tutor fixture: debug/)
+    .waitFor();
+  assert.equal(
+    await page.locator(".tutor-user").count(),
+    usersBeforeRetry,
+    "Retry does not duplicate the user turn",
+  );
+  request = await page.evaluate(() =>
+    Reflect.get(window, "__AUDIT_TUTOR_REQUESTS__").at(-1),
+  );
+  assert.equal(request.intent, "debug");
+  assert.equal(
+    request.conversation.at(-1).role,
+    "assistant",
+    "Pending question is not resent as history",
+  );
+  for (const [mode, support] of [
+    ["setup", "AI_SETUP"],
+    ["app-check", "AI_APP_CHECK"],
+    ["quota", "AI_QUOTA"],
+  ]) {
+    await page.waitForTimeout(1600);
+    await page.evaluate(
+      (value) => Object.assign(window, { __AUDIT_TUTOR_ERROR__: value }),
+      mode,
+    );
+    const answers = await page.locator(".tutor-assistant").count();
+    await page
+      .getByRole("button", { name: "Give Full Solution", exact: true })
+      .click();
+    await page.getByRole("alert").filter({ hasText: support }).waitFor();
+    await page
+      .getByRole("link", {
+        name: "Open Firebase configuration (project owner)",
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await page.locator(".tutor-assistant").count(),
+      answers,
+      "Failed provider requests never generate fake answers",
+    );
+    assert.ok(
+      (
+        await page
+          .getByLabel("Ask anything about this topic", { exact: true })
+          .inputValue()
+      ).includes("explicitly request"),
+    );
+  }
+  await page.evaluate(() =>
+    Object.assign(window, { __AUDIT_TUTOR_ERROR__: false }),
+  );
+  await page.waitForTimeout(1600);
+  const usersBeforeSolutionRetry = await page.locator(".tutor-user").count();
+  await page
+    .getByRole("button", { name: "Retry last question", exact: true })
+    .click();
+  await page.getByRole("alert").waitFor({ state: "detached" });
+  await page.waitForFunction(
+    () =>
+      Reflect.get(window, "__AUDIT_TUTOR_REQUESTS__").at(-1).intent ===
+      "solution",
+  );
+  assert.equal(
+    await page.locator(".tutor-user").count(),
+    usersBeforeSolutionRetry,
+  );
   await page
     .getByRole("button", { name: "Close AI panel", exact: true })
     .click();
@@ -407,11 +482,9 @@ export async function runLearningStudioChecks(page: Page, base: string) {
       "rgba(0, 0, 0, 0)",
       `${theme} editor input must not obscure syntax text`,
     );
-    await page
-      .locator(".code-workbench")
-      .screenshot({
-        path: `.debug/learning-upgrade/screenshots/editor-${theme}.png`,
-      });
+    await page.locator(".code-workbench").screenshot({
+      path: `.debug/learning-upgrade/screenshots/editor-${theme}.png`,
+    });
   }
   await page.evaluate(() =>
     document.documentElement.setAttribute("data-devmentor-theme", "dark"),

@@ -1,3 +1,4 @@
+import {runAIModels} from "./aiModelRunner";
 import { getAI, getGenerativeModel, GoogleAIBackend, type Part } from 'firebase/ai';
 import type { Project } from '../types/blueprint';
 import { app } from './config';
@@ -48,7 +49,7 @@ export type BlueprintRequest = {
 };
 
 function requireAI() {
-  if (!app) throw new Error('Firebase is not configured for this build.');
+  if (!app) throw Object.assign(new Error('Firebase is not configured for this build.'), {code: 'ai/configuration-missing'});
   return getAI(app, { backend: new GoogleAIBackend() });
 }
 
@@ -81,9 +82,7 @@ async function runModel(params: {
   signal?: AbortSignal;
 }) {
   const ai = requireAI();
-  let lastError: unknown;
-  for (const modelName of [PRIMARY_MODEL, FALLBACK_MODEL]) {
-    try {
+  return runAIModels([PRIMARY_MODEL, FALLBACK_MODEL], async (modelName) => {
       const model = getGenerativeModel(ai, {
         model: modelName,
         systemInstruction: params.systemInstruction,
@@ -97,12 +96,7 @@ async function runModel(params: {
       const text = result.response.text().trim();
       if (!text) throw new Error('Mentor AI returned an empty response.');
       return { text, model: modelName };
-    } catch (error) {
-      if (params.signal?.aborted) throw error;
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('Mentor AI is temporarily unavailable.');
+  }, params.signal);
 }
 
 const BLUEPRINT_SYSTEM = `You are DevMentor AI, a senior software architect and beginner-friendly developer mentor.

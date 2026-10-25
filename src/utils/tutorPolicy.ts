@@ -5,13 +5,13 @@ export function inferTutorIntent(
   fallback: TutorIntent = "question",
 ): TutorIntent {
   if (
-    /\b(?:do not|don['’]t|without|avoid|no)\s+(?:(?:give|giving|show|showing|provide|providing|reveal|revealing)\s+)?(?:(?:me|the|a|any)\s+)*(?:(?:full|complete)\s+)?(?:solution|answer)\b/i.test(
+    /\b(?:do not|don['’]t|without|avoid|no)\s+(?:(?:give|giving|show|showing|provide|providing|reveal|revealing|request|requesting)\s+)?(?:(?:me|the|a|any)\s+)*(?:(?:full|complete)\s+)?(?:solution|answer)\b/i.test(
       message,
     )
   )
     return /teach|from basics/i.test(message) ? "topic" : "hint";
   if (
-    /(?:give|show|provide|write|want)\s+(?:me\s+)?(?:the\s+)?(?:(?:full|complete)\s+)?(?:solution|answer)\b/i.test(
+    /(?:give|show|provide|write|want|request)\s+(?:me\s+)?(?:the\s+)?(?:(?:full|complete)\s+)?(?:solution|answer)\b/i.test(
       message,
     )
   )
@@ -47,4 +47,21 @@ export function parseTutorHistory(
   } catch {
     return [];
   }
+}
+
+/** A failed final user turn is already in history. Retrying it must not send
+ * the same question twice or insert duplicate bubbles into the session. */
+export function prepareTutorTurn<
+  T extends { role: "user" | "assistant"; text: string },
+>(messages: T[], text: string) {
+  const history = [...messages];
+  while (
+    history.at(-1)?.role === "user" &&
+    history.at(-1)?.text === text.trim()
+  )
+    history.pop();
+  return {
+    history,
+    next: [...history, { role: "user" as const, text: text.trim() }],
+  };
 }

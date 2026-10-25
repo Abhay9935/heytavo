@@ -2,6 +2,7 @@ import {
   inferTutorIntent,
   tutorSessionKey,
   parseTutorHistory,
+  prepareTutorTurn,
 } from "../../utils/tutorPolicy";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +11,12 @@ import {
 } from "../../firebase/aiLogicService";
 import { useAuth } from "../../firebase/authContext";
 import { session } from "../../utils/browserStorage";
-import { userFacingError } from "../../utils/userFacingError";
+import {
+  describeAIFailure,
+  aiSetupUrl,
+  type AIFailure,
+} from "../../utils/aiFailure";
+import { firebaseConfig } from "../../firebase/config";
 import "../../styles/learning-studio.css";
 export type TutorAction = {
   label: string;
@@ -105,16 +111,24 @@ export function ContextualTutor({
   const [messages, setMessages] = useState<LearningTutorMessage[]>([]),
     [input, setInput] = useState(""),
     [pending, setPending] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [failure, setFailure] = useState<AIFailure | null>(null);
   const abort = useRef<AbortController | null>(null),
     activeKey = useRef(key),
     lastSent = useRef(0),
-    inputRef = useRef<HTMLTextAreaElement>(null);
+    inputRef = useRef<HTMLTextAreaElement>(null),
+    failedTurn = useRef<{ text: string; intent: TutorAction["intent"] } | null>(
+      null,
+    );
   useEffect(() => {
     activeKey.current = key;
     abort.current?.abort();
     setPending(false);
     setError("");
+    setFailure(null);
+    setInput(initialPrompt || "");
+    failedTurn.current = null;
+    lastSent.current = 0;
     setMessages(parseTutorHistory(session.getItem(key)));
     return () => abort.current?.abort();
   }, [key]);
@@ -143,7 +157,8 @@ export function ContextualTutor({
     abort.current = controller;
     setPending(true);
     setError("");
-    const next = [...messages, { role: "user" as const, text: text.trim() }];
+    setFailure(null);
+    const { history, next } = prepareTutorTurn(messages, text);
     setMessages(next);
     session.setItem(key, JSON.stringify(next.slice(-20)));
     setInput("");
@@ -152,7 +167,7 @@ export function ContextualTutor({
       const result = await askLearningTutor({
         message: text,
         context,
-        conversation: messages,
+        conversation: history,
         intent,
         signal: controller.signal,
       });
@@ -161,16 +176,20 @@ export function ContextualTutor({
         ...next,
         { role: "assistant" as const, text: result.text },
       ];
+      failedTurn.current = null;
       setMessages(updated);
       session.setItem(key, JSON.stringify(updated.slice(-20)));
     } catch (cause) {
-      if (activeKey.current === requestKey)
+      if (activeKey.current === requestKey) {
+        const detail = describeAIFailure(cause);
+        console.warn(`[DevMentor AI] ${detail.diagnostic}`);
+        setFailure(detail);
         setError(
-          userFacingError(
-            cause,
-            "Live AI is unavailable. No answer was generated. Your question, code and session are preserved; retry when connected.",
-          ),
+          `${detail.message} No answer was generated. Your question, code and session are preserved.`,
         );
+        failedTurn.current = { text, intent };
+        setInput((current) => current || text);
+      }
     } finally {
       clearTimeout(timeout);
       if (activeKey.current === requestKey) setPending(false);
@@ -232,11 +251,32 @@ export function ContextualTutor({
       </div>
       {error && (
         <div className="studio-error" role="alert">
-          {error}
+          <p>{error}</p>
+          {failure && (
+            <>
+              <p>
+                Support code: <code>{failure.diagnostic}</code>
+              </p>
+              {aiSetupUrl(failure, firebaseConfig.projectId || "") && (
+                <a
+                  href={aiSetupUrl(failure, firebaseConfig.projectId || "")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open Firebase configuration (project owner)
+                </a>
+              )}
+            </>
+          )}
           <button
             type="button"
             disabled={pending}
             onClick={() => {
+              const failed = failedTurn.current;
+              if (failed) {
+                void send(failed.text, failed.intent);
+                return;
+              }
               const last = [...messages]
                 .reverse()
                 .find((m) => m.role === "user");
@@ -283,6 +323,9 @@ export function ContextualTutor({
               setMessages([]);
               session.removeItem(key);
               setError("");
+              setFailure(null);
+              setInput("");
+              failedTurn.current = null;
             }}
           >
             Clear this conversation
