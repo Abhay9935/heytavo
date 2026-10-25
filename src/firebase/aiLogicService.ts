@@ -108,7 +108,7 @@ async function runModel(params: {
 const BLUEPRINT_SYSTEM = `You are DevMentor AI, a senior software architect and beginner-friendly developer mentor.
 Convert the user's exact app idea into a practical, project-specific software blueprint. Do not use generic users/items/dashboard boilerplate unless the idea genuinely needs it.
 Return JSON only. Keep each section distinct: pages are screens/routes; frontend is components/state/validation; backend is APIs/business logic; database is domain entities; authentication is identity/access; uiux is layout/responsive/accessibility; security is controls; testing is executable scenarios; deployment is release/hosting.
-Recommend Google/Firebase tools when they fit, but do not invent completed work. Give enough detail for a beginner to act.
+Honor the approved tool choices and excluded capabilities. Compare providers by requirements, budget, skill and operational fit without favoring a vendor. Do not invent completed work. Give enough detail for the stated skill level to act.
 The JSON must contain: projectName, summary, targetUsers, coreFeatures, pages, frontend, backend, database, authentication, uiux, aiTools, prompts, roadmap, security, testing, deployment.
 Use the same field shapes implied by these examples: pages[{name,path,purpose,keyComponents}], frontend{framework,components,routes,stateManagement,validation,starterHooks}, backend{responsibilities,apis,serverFunctions}, database{collections,relationships}, authentication{needed,methods,protectedAreas}, uiux{layout,components,responsiveRequirements,accessibility,colorPalette}, roadmap[{phaseNumber,phaseName,summary,tasks}], and arrays for security/testing/deployment.`;
 
@@ -122,7 +122,7 @@ Must-have features: ${params.mustHaveFeatures || 'Not specified'}
 Data/content: ${params.dataRequirements || 'Not specified'}
 Frontend requirements: ${params.frontendRequirements || 'Not specified'}
 Backend requirements: ${params.backendRequirements || 'Not specified'}
-Approved discovery proposal: ${params.discoveryPlan ? JSON.stringify(params.discoveryPlan).slice(0, 24000) : 'Use the project brief.'}
+Approved discovery proposal: ${params.discoveryPlan ? JSON.stringify(params.discoveryPlan) : 'Use the project brief.'}
 Preserve confirmed features, excluded capabilities and the relevant proposed entities/relationships. Distinguish planned contracts from implemented code.
 Database requirements: ${params.databaseRequirements || 'Not specified'}
 AI requirements: ${params.aiRequirements || 'Not specified'}
@@ -158,6 +158,8 @@ function compactProject(project: Project, evidence: unknown) {
     title: project.title,
     idea: project.appIdea,
     requirements: { login: project.needsLogin, ai: project.needsAI, payments: project.needsPayments, realtime: project.needsRealtime },
+    productRequirements: bp.productPlan?.requirements,
+    selectedTools: bp.productPlan?.decisions.map(decision => ({category: decision.category, tool: decision.selected.name})),
     stack: bp.overview?.recommendedStack,
     pages: (bp.pages || []).map((page) => ({ name: page.name, path: page.path, purpose: page.purpose })).slice(0, 12),
     endpoints: (bp.backend?.endpoints || []).map((endpoint) => ({ method: endpoint.method, path: endpoint.path, summary: endpoint.summary, authRequired: endpoint.authRequired })).slice(0, 16),
@@ -190,7 +192,7 @@ function localMentorFallback(request: MentorRequest) {
       likelyFiles: ['The screen/component that owns this user flow', 'The nearest project service or Firebase module used by that screen', 'Relevant tests for the changed behavior'],
       implementationSteps: ['Define the exact user-visible behavior and acceptance criteria.', 'Identify the existing component/service boundary before editing code.', 'Implement the smallest change without rewriting unrelated working files.', 'Handle loading, empty, success, and failure states.', 'Verify persistence, authorization, and mobile behavior where relevant.'],
       securityImpact: request.project.needsLogin ? 'Re-check ownership and authorization for any user-owned data or privileged action.' : 'Validate untrusted input and avoid exposing secrets in client code.',
-      databaseImpact: request.project.needsRealtime ? 'Confirm whether the feature changes Firestore reads, writes, indexes, or realtime listeners.' : 'No database change is assumed until the feature actually requires persistence.',
+      databaseImpact: request.project.needsRealtime ? 'Confirm whether the feature changes the selected database’s reads, writes, indexes, or realtime subscriptions.' : 'No database change is assumed until the feature actually requires persistence.',
       testing: ['Test the happy path.', 'Test invalid/empty input.', 'Test network or Firebase failure.', 'Test the affected screen on mobile width.'],
       difficulty: 'Intermediate',
       definitionOfDone: 'The requested behavior works in the existing project, survives refresh when persistence is required, handles errors clearly, and passes the relevant verification checks.',

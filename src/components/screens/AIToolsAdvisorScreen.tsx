@@ -1,3 +1,5 @@
+import { ProjectTools } from '../playbook/ProjectTools';
+import type { UpdateProject } from '../playbook/ProjectPlaybook';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
@@ -29,11 +31,12 @@ import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 interface AIToolsAdvisorScreenProps {
   project: Project;
+  onUpdateProject?: UpdateProject;
 }
 
 type Pricing = 'Free' | 'Freemium' | 'Paid' | 'Open Source';
 type Level = 'Beginner' | 'Intermediate' | 'Advanced';
-type Tab = 'discover' | 'compare' | 'toolkit' | 'stack';
+type Tab = 'project' | 'discover' | 'compare' | 'toolkit' | 'stack';
 
 type AITool = {
   id: string;
@@ -61,7 +64,7 @@ type AITool = {
 
 const TOOLS: AITool[] = [
   { id:'chatgpt', name:'ChatGPT', provider:'OpenAI', category:['Research','Writing','Coding','Education','Data'], pricing:'Freemium', platforms:['Web','macOS','Windows','Android','iOS'], interfaces:['Website','Desktop App','Mobile App','API'], level:['Beginner','Intermediate','Advanced'], bestFor:'General AI assistance, coding help, research workflows, writing and analysis.', capabilities:['AI chat','Coding','Research','File analysis','Data analysis'], limitations:'Exact plan limits, model access and feature availability can change.', local:false, api:true, openSource:false, website:'https://chatgpt.com/', docs:'https://platform.openai.com/docs/', install:'browser', ease:5, features:5, integration:5, docsScore:5 },
-  { id:'gemini', name:'Mentor AI', provider:'Google', category:['Research','Coding','Education','Writing','Multimodal'], pricing:'Freemium', platforms:['Web','Android','iOS'], interfaces:['Website','Mobile App','API'], level:['Beginner','Intermediate','Advanced'], bestFor:'Multimodal assistance, Google ecosystem workflows and Mentor AI-powered app features.', capabilities:['AI chat','Multimodal input','Coding','Research','API'], limitations:'Model and quota availability varies by product and account.', local:false, api:true, openSource:false, website:'https://gemini.google.com/', docs:'https://ai.google.dev/gemini-api/docs', install:'browser', ease:5, features:5, integration:5, docsScore:5 },
+  { id:'gemini', name:'Gemini', provider:'Google', category:['Research','Coding','Education','Writing','Multimodal'], pricing:'Freemium', platforms:['Web','Android','iOS'], interfaces:['Website','Mobile App','API'], level:['Beginner','Intermediate','Advanced'], bestFor:'Multimodal assistance, Google ecosystem workflows and Gemini-powered app features.', capabilities:['AI chat','Multimodal input','Coding','Research','API'], limitations:'Model and quota availability varies by product and account.', local:false, api:true, openSource:false, website:'https://gemini.google.com/', docs:'https://ai.google.dev/gemini-api/docs', install:'browser', ease:5, features:5, integration:5, docsScore:5 },
   { id:'claude', name:'Claude', provider:'Anthropic', category:['Coding','Writing','Research','Documentation'], pricing:'Freemium', platforms:['Web','macOS','Windows','Android','iOS'], interfaces:['Website','Desktop App','Mobile App','API'], level:['Beginner','Intermediate','Advanced'], bestFor:'Long-form reasoning, code explanation, architecture discussion and writing.', capabilities:['AI chat','Coding','Documents','Reasoning','API'], limitations:'Usage limits and model availability depend on plan and region.', local:false, api:true, openSource:false, website:'https://claude.ai/', docs:'https://docs.anthropic.com/', install:'browser', ease:5, features:5, integration:4, docsScore:5 },
   { id:'cursor', name:'Cursor', provider:'Cursor', category:['Coding','Debugging','Git'], pricing:'Freemium', platforms:['macOS','Windows','Linux'], interfaces:['Desktop App'], level:['Beginner','Intermediate','Advanced'], bestFor:'AI-assisted software development with repository-aware editing.', capabilities:['Code generation','Repository context','Debugging','Agent editing','AI chat'], limitations:'Best value comes from opening a real codebase; plan limits can change.', local:false, api:false, openSource:false, website:'https://cursor.com/', install:'desktop', ease:4, features:5, integration:5, docsScore:4 },
   { id:'windsurf', name:'Windsurf', provider:'Windsurf', category:['Coding','Debugging','Git'], pricing:'Freemium', platforms:['macOS','Windows','Linux'], interfaces:['Desktop App'], level:['Beginner','Intermediate','Advanced'], bestFor:'Agentic coding and multi-file changes in an IDE-style workflow.', capabilities:['Code generation','Agent workflows','Repository context','Debugging'], limitations:'Capabilities and included usage change with product updates.', local:false, api:false, openSource:false, website:'https://windsurf.com/', install:'desktop', ease:4, features:5, integration:5, docsScore:4 },
@@ -124,9 +127,9 @@ function toolScore(tool: AITool, goal: string, budget: string, level: string, os
   return Math.round(100 * ((task*.30)+(budgetFit*.20)+(ease*.15*levelFit)+(features*.15)+(platform*.10*interfaceFit)+(integration*.05)+(docs*.05)));
 }
 
-export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ project }) => {
+export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ project, onUpdateProject }) => {
   const { user } = useAuth();
-  const [tab,setTab] = useState<Tab>('discover');
+  const [tab,setTab] = useState<Tab>('project');
   const [goal,setGoal] = useState('Build Website');
   const [budget,setBudget] = useState('Any');
   const [level,setLevel] = useState('Beginner');
@@ -208,10 +211,10 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
       </header>
 
       <nav className="glass-panel rounded-2xl p-2 flex flex-wrap gap-2">{[
-        ['discover','Discover',Search],['compare','Compare',Scale],['toolkit','My AI Toolkit',Heart],['stack','Build My AI Stack',Workflow]
+        ['project','Project Tools',Boxes],['discover','Discover',Search],['compare','Compare',Scale],['toolkit','My AI Toolkit',Heart],['stack','Build My AI Stack',Workflow]
       ].map(([id,label,Icon]:any)=><button key={id} onClick={()=>setTab(id)} className={`px-3 py-2 rounded-xl text-[10px] font-semibold flex items-center gap-2 ${tab===id?'bg-cyan-500/10 border border-cyan-400/20 text-cyan-100':'border border-white/5 text-slate-500'}`}><Icon className="w-3.5 h-3.5"/>{label}</button>)}</nav>
 
-      {tab==='discover' && <>
+      {tab==='project' && <ProjectTools project={project} onUpdateProject={onUpdateProject}/>}{tab==='discover' && <>
         <section className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 text-xs font-bold text-white"><SlidersHorizontal className="w-4 h-4 text-cyan-300"/> Recommendation preferences</div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">

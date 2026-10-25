@@ -34,6 +34,21 @@ const defaults: Partial<Record<QuestionId, string>> = {
   security: 'Private to each user; allow deletion',
   experience: 'Beginner',
   deployment: 'Not sure',
+  users_context: 'College students',
+  personalization: 'Course, year and subject',
+  reason: 'Scattered notes and spreadsheets',
+  journey: 'Choose a goal → complete the main action → review the result',
+  roles: 'One primary user role',
+  permissions: 'Each person manages only their own saved work',
+  priorities: 'Keep the core features we discussed',
+  future: 'Nothing else for now',
+  scope: 'Personal project',
+  constraints: 'Free tier first; solo builder',
+  ai_context: 'The user’s explicit goal and authorized content',
+  uploads: 'Private documents and notes',
+  notifications: 'In-app updates for important changes',
+  design: 'Professional and minimal',
+  success: 'The core journey works on mobile, with recovery from invalid input',
 };
 function complete(idea: string, overrides: Partial<Record<QuestionId, string>> = {}) {
   let draft = answerQuestion(newDiscovery(), 'idea', idea);
@@ -41,7 +56,7 @@ function complete(idea: string, overrides: Partial<Record<QuestionId, string>> =
   let count = 0;
   while (nextQuestion(draft)) {
     const q = nextQuestion(draft)!;
-    assert.ok(count++ < 20, 'Adaptive flow terminates');
+    assert.ok(count++ < 40, 'Adaptive flow terminates');
     asked.push(q.id);
     draft = answerQuestion(draft, q.id, overrides[q.id] || defaults[q.id] || 'Not sure');
   }
@@ -149,7 +164,8 @@ for (const { draft } of [study, delivery, saas, interview]) {
   assert.equal(p.id, draft.id);
   assert.equal(p.ownerId, 'owner');
   assert.equal(projectFromDiscovery(draft, 'owner').id, p.id, 'Retries reuse the final project ID');
-  assert.equal(p.blueprint.promptGenerator.length, 8);
+  assert.equal(p.blueprint.promptGenerator.length, p.blueprint.productPlan!.tasks.length);
+  assert.ok(p.blueprint.promptGenerator.length >= 8);
   assert.ok(
     p.blueprint.promptGenerator.every((prompt) =>
       prompt.promptContent.includes(draft.answers.idea!),
@@ -164,7 +180,7 @@ for (const { draft } of [study, delivery, saas, interview]) {
   assert.ok(
     p.blueprint
       .buildGuidance!.phases.flatMap((ph) => ph.steps)
-      .every((step) => step.prompt.includes(draft.answers.features!)),
+      .every((step) => discover(draft).features.every(feature => step.prompt.includes(feature))),
     'Guidance prompts contain the actual feature brief',
   );
   const req = discoveryRequest(draft);
@@ -240,7 +256,7 @@ assert.ok(
 );
 assert.match(
   orderProject.blueprint.promptGenerator.find((prompt) =>
-    /Setup|Database Design/.test(prompt.title),
+    /Database/.test(prompt.title),
   )!.promptContent,
   /unitPriceMinorUnits/,
 );

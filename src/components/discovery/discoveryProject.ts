@@ -1,3 +1,5 @@
+import { applyProductPlan, createProductPlan, productTables, productContracts, toolName } from '../../project/productPlan';
+import { requirementsFromDiscovery } from '../../project/requirements';
 import type { Blueprint, GeneratedPrompt, Project, RoutePage } from '../../types/blueprint';
 import {
   generateCustomBlueprint,
@@ -12,7 +14,10 @@ export function discoveryRequest(draft: DiscoveryDraft, uiReferenceImage?: strin
   const d = discover(draft),
     a = draft.answers,
     brief = discoveryBrief(draft);
-  const approved = discoveryArchitecture(draft);
+  const requirements = requirementsFromDiscovery(draft);
+  const productPlan = createProductPlan(requirements, draft.selections);
+  const approved = productContracts(requirements, productPlan.decisions);
+  const selected = (category: Parameters<typeof toolName>[1], fallback?: string) => toolName(productPlan.decisions, category, fallback);
   return {
     idea: a.idea,
     title: d.title,
@@ -31,9 +36,9 @@ export function discoveryRequest(draft: DiscoveryDraft, uiReferenceImage?: strin
       (d.savesData
         ? 'Save the information required by the core features.'
         : 'No persistent application database for the first version.'),
-    frontendRequirements: `${draft.details.frontendRequirements}\nPlatform: ${d.platformText}. Framework: ${d.frontend}.`,
-    backendRequirements: `${draft.details.backendRequirements}\n${d.backend}.\nDiscovery brief:\n${brief}`,
-    databaseRequirements: `${d.database}. ${draft.details.databaseRequirements}`,
+    frontendRequirements: `${draft.details.frontendRequirements}\nPlatform: ${d.platformText}. Framework: ${selected('frontend')}.`,
+    backendRequirements: `${draft.details.backendRequirements}\n${selected('backend', 'No separate backend')}.\nDiscovery brief:\n${brief}`,
+    databaseRequirements: `${selected('database', 'None')}. ${draft.details.databaseRequirements}`,
     aiRequirements: d.aiRequired
       ? d.aiCapabilities.join(', ')
       : 'No AI integration in this product.',
@@ -43,7 +48,7 @@ export function discoveryRequest(draft: DiscoveryDraft, uiReferenceImage?: strin
     realtimeRequirements: d.needsRealtime
       ? d.realtime || d.workflow || ''
       : 'No realtime infrastructure for the first version.',
-    deploymentRequirements: d.deployment,
+    deploymentRequirements: selected('deployment'),
     securityRequirements: `${d.privacy} ${draft.details.securityRequirements}\n${d.needsLogin ? `Managed sign-in: ${d.authMethods.join(', ')}; user/organization scoped data access.` : 'Public access; do not add unnecessary sign-in.'}`,
     designStyle: draft.details.designStyle,
     colorPreference: draft.details.colorPreference,
@@ -51,8 +56,11 @@ export function discoveryRequest(draft: DiscoveryDraft, uiReferenceImage?: strin
     deadline: draft.details.deadline,
     uiReferenceImage,
     discoveryPlan: {
+      requirements,
+      selectedTools: productPlan.decisions.map(d => ({ category: d.category, tool: d.selected.name })),
+      pages: productPlan.pages.map(page => ({ name: page.name, route: page.route, purpose: page.purpose, authRequired: page.authRequired, fields: page.fields, actions: page.buttons.map(button => button.label) })),
       features: d.features,
-      tables: approved.tables.map((table) => ({
+      tables: productTables(requirements).map((table) => ({
         name: table.name,
         fields: table.fields.map((field) => ({
           name: field.name,
@@ -62,7 +70,7 @@ export function discoveryRequest(draft: DiscoveryDraft, uiReferenceImage?: strin
       })),
       relationships: approved.relationships,
       endpoints: approved.endpoints,
-      buildOrder: approved.buildOrder,
+      buildOrder: productPlan.tasks.map(task => task.title),
       constraints: {
         accounts: d.needsLogin,
         ai: d.aiRequired,
@@ -531,7 +539,8 @@ export function projectFromDiscovery(
     beginnerPromptTips: request.mustHaveFeatures,
     recommendedWorkflowOrder: index + 1,
   }));
-  return final;
+  final.blueprint.roadmap = []; // New discovery: the shared plan supplies the complete roadmap once.
+  return applyProductPlan(final, requirementsFromDiscovery(draft), draft.selections);
 }
 
 export const validGeneratedBlueprint = (value: unknown): value is Record<string, any> =>

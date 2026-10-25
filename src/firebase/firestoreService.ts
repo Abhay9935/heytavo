@@ -182,6 +182,7 @@ export async function createProjectWithBlueprint(
     tools: project.blueprint.aiTools || [],
     promptGenerator: project.blueprint.promptGenerator || [],
     buildGuidance: project.blueprint.buildGuidance || null,
+    productPlan: project.blueprint.productPlan || null,
     roadmap: project.blueprint.roadmap || [],
     security: project.blueprint.security || [],
     testing: project.blueprint.testing || [],
@@ -300,7 +301,8 @@ export async function updateProjectWithBlueprint(userId: string, project: Projec
     projectId: project.id, ownerId: userId,
     overview: project.blueprint.overview, pages: project.blueprint.pages, frontend: project.blueprint.frontend, backend: project.blueprint.backend,
     database: project.blueprint.database, authentication: project.blueprint.authentication || null, uiux: project.blueprint.uiux, tools: project.blueprint.aiTools,
-    promptGenerator: project.blueprint.promptGenerator, buildGuidance: project.blueprint.buildGuidance || null, roadmap: project.blueprint.roadmap,
+    promptGenerator: project.blueprint.promptGenerator, buildGuidance: project.blueprint.buildGuidance || null,
+    productPlan: project.blueprint.productPlan || null, roadmap: project.blueprint.roadmap,
     security: project.blueprint.security, testing: project.blueprint.testing, deployment: project.blueprint.deployment, geminiData: project.blueprint.geminiData || null,
     updatedAt: serverTimestamp(),
   }), { merge: true });

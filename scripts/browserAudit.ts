@@ -1,3 +1,4 @@
+import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
 import assert from 'node:assert/strict';
@@ -216,7 +217,8 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1';
+  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1';
+  const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
   for (const mode of onlyFlows ? ['populated'] : ['populated', 'empty', 'malformed']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -240,6 +242,12 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if(productOnly){
+      await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');
+      await completeDiscovery(page,'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.','Notes Companion');
+      await page.getByRole('button',{name:'Looks Good — Build My Project',exact:true}).click();await ready(page,'build_guide');
+      await runProductPlaybookChecks(page,base);await context.close();continue;
+    }
     for (const id of ids) {
       await page.goto(`${base}/?screen=${id}`, { waitUntil: 'domcontentloaded' });
       await ready(page, id === 'login' ? 'dashboard' : id);
@@ -302,7 +310,7 @@ try {
       // Creation is exercised with a controlled model response and cloud write.
       await page.goto(`${base}/?screen=create_project`); await ready(page, 'create_project');
       await completeDiscovery(page, 'Track campus issues with owner-scoped tasks', 'Created in audit');
-      await page.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
+      await page.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
       await ready(page, 'build_guide');
       // Delete the selected project without falling back to an unrelated screen.
       await page.locator('[data-screen-link="projects"]').click(); await ready(page, 'projects');
@@ -320,7 +328,7 @@ try {
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
       await completeDiscovery(page, 'Track study goals while Mentor AI is temporarily unavailable', 'Fallback in audit');
-      await page.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
+      await page.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
       await ready(page,'build_guide');
       await page.locator('[data-screen-link="projects"]').click(); await ready(page,'projects');
       const fallbackCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Fallback in audit',exact:true})});
@@ -357,6 +365,9 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
       await runDiscoveryChecks(page, base, async mode => { blueprintMode = mode; await page.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode); });
+      const productPage = await context.newPage(); watch(productPage);
+      await runProductPlaybookChecks(productPage, base);
+      await productPage.close();
     }
     await context.close();
   }
@@ -388,7 +399,7 @@ try {
   await ready(guestPage, 'create_project');
   await guestPage.getByRole('heading', { name: 'Here’s what I understand' }).waitFor();
   assert.ok(await guestPage.getByText('Public work, biography, contact links', { exact: true }).count());
-  await guestPage.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
+  await guestPage.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
   await ready(guestPage, 'build_guide');
   assert.equal(await guestPage.evaluate(() => JSON.parse(localStorage.getItem('__audit_cloud_projects') || '[]').length), 1);
   await guest.close();

@@ -1,34 +1,43 @@
-# Project discovery
+# Project discovery and build playbook
 
-The existing `create_project` screen is the only New Project route. It is public so the landing page's Start Building action opens discovery immediately. Account access and Firestore writes still require authentication. Signing in from discovery restores this tab's guest draft and review.
+`create_project` remains the single New Project route. Landing → Start Building opens public discovery. Authentication is deferred until the user confirms creation. Existing projects, routes, Auth, Firestore rules and Firebase AI Logic remain supported.
 
-## Structure
+## Requirements flow
 
-- `src/components/screens/CreateProjectScreen.tsx`: conversation state, editing, image references, generation and save lifecycle.
-- `src/components/discovery/discoveryEngine.ts`: typed draft, adaptive question plan, explicit-answer overrides, completion, recommendations and requirement brief.
-- `discoveryFacts.ts`: extracts concrete requirements from earlier free-text answers, including explicit negatives. Resolved facts avoid redundant questions and remain editable in review.
-- `discoveryArchitecture.ts`: the shared proposed fields, relationships, API contracts, testing, build sequence and tool decisions used by review and local generation.
-- `DiscoveryPanels.tsx`: messages, suggested replies, stages, live understanding and review.
-- `discoveryStorage.ts`: versioned, validated browser drafts. Signed-in drafts use an account-specific local-storage key; guest drafts use tab-scoped session storage. Restricted storage falls back to the existing in-memory wrapper and displays a session-only notice.
-- `discoveryProject.ts`: maps discovery to the existing AI request and Project/Blueprint model. It uses the existing generator, transformer, specialization and build-guidance functions. Requirements, extracted facts, recommendations and the proposed architecture are retained in `blueprint.geminiData.discovery`; the current Firestore serializer and loader already support that field.
+- `discoveryEngine.ts`, `discoveryFacts.ts` and `discoveryInterview.ts` ask one relevant question at a time. The guided local engine extracts concrete statements and explicit exclusions, clarifies broad audiences, and follows the problem, roles, permissions, user journey, essential/future scope, AI context, data, constraints, design and success criteria. It is labeled guided discovery, not simulated live AI.
+- `CreateProjectScreen.tsx` owns draft/edit/restart/recovery state. “I'm not sure” opens an explicit recommendation with Use, Alternatives and a custom-answer path. Critical unknowns do not count as resolved. Saved skill avoids asking the same experience question again.
+- `discoveryStorage.ts` validates account-scoped local drafts and tab-scoped guest drafts. Stable project IDs and sign-in handoff preserve answers without creating partial cloud projects.
+- `src/types/projectRequirements.ts` defines the shared requirements, role/journey/feature contracts, tool choices, dashboard configuration and build tasks.
+- `src/project/requirements.ts` adapts discovery or a saved blueprint to those types. Viewing an old project derives a plan without writing a migration.
+- `productPlan.ts` derives pages, features, contracts, domain dashboards, tasks, roadmap, prompts, environment scopes, security and deployment. The established delivery, study, interview and feedback schemas remain reusable contracts; other domains receive their own records and workflows.
+- `toolCatalog.ts` ranks a vendor-neutral catalogue using requirements, skill, cost profile, constraints and integration dependencies. Only relevant categories appear. Four category recommendations are initially visible, with more available on request. Each has two or three alternatives, fit reasoning, cost/difficulty metadata, tradeoffs, comparison and explicit selection.
 
-The question engine runs locally and is labeled as guided discovery. It does not simulate a live model conversation. It recomputes relevant questions after answers: a portfolio or static landing page normally has five prompts, study projects cover content and progress, delivery covers participants/fulfillment/maps/payment, interview projects cover practice/evaluation, and feedback SaaS covers organizations, saved feedback and possible subscriptions. Free-text answers are always supported. Explicit decisions take precedence over recommendations; optional skipped/uncertain areas are labeled for recommendation in review.
+Review distinguishes answers, extracted facts and accepted recommendations. Individual answers and tools are editable before **Looks Good — Build My Project**. The request to Firebase AI Logic includes the approved requirements, selected tools and contracts. Model failure uses a clearly labeled deterministic blueprint. The final adapter preserves the approved requirements even when model output disagrees.
 
-## Creation and recovery
+## Workspace experience
 
-No cloud project is written during discovery. Confirmation uses the existing Firebase AI Logic client and the existing atomic `createProjectWithBlueprint` save. The production flow does not require a local Express server. A stable draft/project ID prevents retries, refreshes and repeated clicks from producing multiple project records. A failed save keeps the draft and, while mounted, the prepared blueprint. Both API requests and cloud-save waiting are bounded; an ambiguous delayed save is retried using the same ID.
+`src/components/playbook/` contains shared tool recommendations, the domain dashboard, progressive design direction and the Project Build Playbook. Existing specialist screens continue using the compatible Blueprint fields.
 
-Network errors, upstream errors and invalid AI output use a deterministic local blueprint, explicitly labeled as local generation. Authentication/rate-limit errors remain actionable failures. Tool recommendations explain the requirement they serve and their tradeoffs. Review exposes individual decisions and proposed data fields. The Firebase AI Logic request carries the approved proposal, and eight prompt categories include the actual brief and proposed contracts. A public static project does not receive an unnecessary database or authentication phase.
+The playbook has 18 navigable sections, with expandable page/feature/API contracts and a Quick View / Explain / Deep Dive design system. Guided Build Mode exposes one task, suggested files, implementation steps, an example, coding prompt, checks, troubleshooting and done criteria. There is a separate implementation task for every approved essential feature.
 
-Design, stack, deadline and detailed technical preferences remain available in the optional review panel. UI references are held in memory rather than browser draft storage; reattach after a refresh or leaving discovery.
+Education uses learning paths and practice/progress planning; commerce uses order transitions and catalog contracts; management uses task boards and workspace responsibilities; portfolios use content/conversion and launch checklists; research uses sources and evidence workflows. Role-specific panels reflect privileges. Operational panels explicitly state they have no connected live data; recorded build completion is the only progress represented. The original developer activity dashboard stays available.
+
+“I’m stuck” passes the active task, approved requirements, selected tools, skill and recorded completion to the existing project-scoped Mentor input. It does not automatically send a message.
+
+## Persistence and compatibility
+
+`Blueprint.productPlan` is optional and versioned. Both existing atomic Firestore create/update paths persist it with the authenticated owner. `normalizeProject` validates optional plans; malformed plans fall back to the saved blueprint. Old projects remain readable without rewriting their data.
+
+Tool changes regenerate the existing architecture/frontend/backend/database/auth/security/testing/deployment/roadmap/prompt fields together. Old custom roadmap work is preserved for review. Changed infrastructure invalidates stale generated-task completion claims. Marking a build task updates the same saved plan and roadmap entry; failed cloud writes leave the previous state active. The current guide step is stored per owner/project on the browser.
+
+Public discovery never writes a cloud project. Generation still uses a single stable ID and the existing atomic project/blueprint save, including retry after ambiguous network failure. Browser storage failures show a session-only notice. Image references remain in memory and must be reattached after refresh.
 
 ## Verification
 
-- `npm run lint`
-- `npm test` (includes `test:discovery`)
-- `npm run build`
-- `npm run test:browser`
+Required: `npm run lint`, `npm run test`, `npm run build:client`.
 
-Discovery unit checks cover the five requested ideas plus interview preparation, branching/overrides, skip/edit, corrupt drafts, existing project normalization, personalized prompts and stable IDs. The browser audit uses isolated Firebase/auth/Firebase AI Logic test doubles and verifies nine widths, four laptop viewport heights, hero composition, sphere removal, full discovery/review, edit/skip/restart, refresh/back, cloud-write failure/retry, network fallback, guest sign-in handoff and existing project/workspace behavior.
+The test suite includes `discoverySmoke.ts` and `productPlanSmoke.ts`: adaptive scope, rich briefs/exclusions, edits, saved skill, critical completeness, seven product profiles, five dashboard structures, relevant market choices, tool propagation, personalized prompts, legacy/malformed normalization, task completion and Firestore document budgets.
 
-These test doubles do not verify Google OAuth or a production Firestore project. In this environment those credentials are absent, and the local Firestore emulator download from `storage.googleapis.com` is blocked by network policy. Run `npm run test:firestore` against a local emulator and verify real sign-in/persistence after the required Firebase configuration is supplied. No Firestore rules were changed.
+`npm run test:browser` runs the existing isolated Chromium audit plus discovery/playbook interactions. `AUDIT_PRODUCT_ONLY=1 npm run test:browser` targets the playbook, then runs public landing/sign-in/storage checks. Coverage includes 18 sections, page actions/acceptance, progressive design disclosure, tool change/reload, save failure/retry, task/current-step refresh, Mentor context handoff, responsive tool comparisons and the full-viewport hero. Auth, Firestore and model services are controlled test doubles; these do not establish live Google OAuth, database-rule enforcement or real model quality.
+
+Publishing follows `AGENTS.md`: verified commit → GitHub main → existing Actions workflow → permanent Firebase URL. No direct Firebase deployment or new deployment token is required.

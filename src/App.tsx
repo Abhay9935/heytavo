@@ -494,7 +494,7 @@ function AppContent() {
       case 'settings':
         return <SettingsScreen />;
       case 'ai_tools':
-        return <AIToolsAdvisorScreen project={activeProject} />;
+        return <AIToolsAdvisorScreen project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_copilot':
         return <AICopilotScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_lab':
@@ -502,7 +502,7 @@ function AppContent() {
       case 'prompt_generator':
         return <PromptGeneratorScreen project={activeProject} />;
       case 'build_guide':
-        return <BuildGuideScreen project={activeProject} onNavigate={navigateTo} />;
+        return <BuildGuideScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'roadmap':
         return (
           <RoadmapScreen

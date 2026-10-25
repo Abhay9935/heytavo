@@ -1,3 +1,4 @@
+import type { ProductPlan } from './projectRequirements';
 export type ExperienceLevel = 'absolute_beginner' | 'junior_coder' | 'designer_switching' | 'intermediate';
 export type TargetPlatform = 'web_app' | 'mobile_first' | 'fullstack_saas' | 'api_backend';
 export type TechStackPreference = 'react_vite_tailwind' | 'nextjs_supabase' | 'mern_stack' | 'python_fastapi_react';
@@ -230,6 +231,8 @@ export interface DeploymentPlatform {
 }
 
 export interface Blueprint {
+  /** Optional, backwards-compatible product requirements and derived build plan. */
+  productPlan?: ProductPlan;
   overview: {
     tagline: string;
     summary: string;
@@ -265,7 +268,7 @@ export interface Blueprint {
     businessLogicServices: { name: string; responsibility: string }[];
   };
   database: {
-    databaseEngine: 'PostgreSQL (Supabase)' | 'SQLite' | 'MongoDB' | 'Firebase Firestore' | 'None';
+    databaseEngine: 'PostgreSQL (Supabase)' | 'SQLite' | 'MongoDB' | 'Firebase Firestore' | 'PostgreSQL (Neon)' | 'PostgreSQL' | 'None';
     databaseRationale: string;
     tables: DbTable[];
     relationships: DbRelationship[];

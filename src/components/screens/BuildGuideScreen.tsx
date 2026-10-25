@@ -1,3 +1,4 @@
+import { ProjectPlaybook, type UpdateProject } from '../playbook/ProjectPlaybook';
 import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import {
@@ -28,6 +29,7 @@ import { copyTextSafely } from '../../utils/copyText';
 interface Props {
   project: Project;
   onNavigate: (screen: ScreenId) => void;
+  onUpdateProject?: UpdateProject;
 }
 
 const phaseIcons: Partial<Record<BuildGuidancePhaseId, React.ComponentType<{ className?: string }>>> = {
@@ -65,7 +67,7 @@ const statusClass: Record<BuildGuidanceStatus, string> = {
   blocked: 'border-rose-400/20 bg-rose-500/8 text-rose-200',
 };
 
-export const BuildGuideScreen: React.FC<Props> = ({ project, onNavigate }) => {
+const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
   const guidance = useMemo(() => project.blueprint.buildGuidance || generateBuildGuidance(project), [project]);
   const visiblePhases = useMemo(() => guidance.phases.filter((phase) => phase.steps.length > 0), [guidance.phases]);
   const [activePhase, setActivePhase] = useState<BuildGuidancePhaseId>(visiblePhases[0]?.id || 'overview');
@@ -257,3 +259,5 @@ const Checklist = ({ title, items, accent }: { title: string; items: string[]; a
   const color = accent === 'emerald' ? 'text-emerald-300 border-emerald-400/10 bg-emerald-500/[.02]' : accent === 'cyan' ? 'text-cyan-300 border-cyan-400/10 bg-cyan-500/[.02]' : 'text-violet-300 border-violet-400/10 bg-violet-500/[.02]';
   return <section className={`rounded-2xl border p-4 ${color}`}><div className="text-[9px] font-semibold">{title}</div><div className="space-y-2 mt-3">{items.map((item) => <div key={item} className="flex gap-2 text-[9px] text-slate-500 leading-5"><Check className="w-3 h-3 mt-1 shrink-0"/><span>{item}</span></div>)}</div></section>;
 };
+
+export const BuildGuideScreen: React.FC<Props> = (props) => props.project.blueprint.productPlan ? <ProjectPlaybook {...props}/> : <><ProjectPlaybook {...props}/><details className="mt-6"><summary className="cursor-pointer text-sm text-slate-300">Original saved build guidance</summary><LegacyBuildGuide {...props}/></details></>;
