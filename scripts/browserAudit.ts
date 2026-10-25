@@ -66,9 +66,10 @@ const results: Array<{ mode: string; id: string; heading: string[]; widths: numb
 const errors: string[] = [];
 let featureAnswer = '{}';
 let labMode = 'success';
+let blueprintMode = 'success';
 const watch = (page: Page) => {
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error' && !message.text().includes('Audit: save denied')) errors.push(message.text()); });
+  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503) errors.push(text); });
 };
 async function ready(page: Page, screen: string) {
   await page.locator(`main[data-screen="${screen}"]`).waitFor();
@@ -225,6 +226,10 @@ try {
       if (mode === 'malformed') for (const [key, value] of Object.entries({ devmentor_sidebar_collapsed_groups: 'null', devmentor_ai_toolkit: 'null', devmentor_ai_recent: '{}', 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
     }, { fixtures, mode });
     await context.route('**/api/**', (route) => {
+      const url=route.request().url();
+      if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='unavailable'){
+        return route.fulfill({status:503,json:{success:false,error:'Mentor AI is temporarily unavailable.'}});
+      }
       const body=route.request().postData()||'';
       const payload=JSON.parse(body||'{}');const context=String(payload.contextPage||'');const message=String(payload.message||'');
       const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');
@@ -305,6 +310,23 @@ try {
       assert.equal(await page.locator('header select').inputValue(), 'audit-alpha');
       await page.reload();await ready(page,'projects');
       assert.equal(await page.getByRole('heading',{name:'Created in audit',exact:true}).count(),0,'Deleted project must stay deleted after refresh');
+
+      // A temporary Mentor AI outage must not block project creation. DevMentor
+      // should create and persist its deterministic fallback blueprint instead.
+      blueprintMode='unavailable';
+      await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
+      await page.getByPlaceholder('e.g. DevMentor AI').fill('Fallback in audit');
+      await page.getByPlaceholder('Example: I want a platform', { exact: false }).fill('Track study goals while Mentor AI is temporarily unavailable');
+      await page.getByRole('button', { name: 'Generate Complete Project with Mentor AI' }).click();
+      await ready(page,'build_guide');
+      await page.locator('[data-screen-link="projects"]').click(); await ready(page,'projects');
+      const fallbackCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Fallback in audit',exact:true})});
+      await fallbackCard.waitFor();
+      await fallbackCard.getByRole('button',{name:'Delete',exact:true}).click();
+      await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
+      await page.getByText('Project permanently deleted.',{exact:true}).waitFor();
+      blueprintMode='success';
+
       await page.locator('[data-screen-link="learn"]').click(); await ready(page, 'learn');
       await page.evaluate((target) => { localStorage.setItem('devmentor_academy_target',target); window.dispatchEvent(new CustomEvent('devmentor-content-target',{detail:{screen:'learn'}})); }, `${academyCourses[0].id}:${academyCourses[0].lessons[0].id}`);
       await page.getByRole('heading', { name: academyCourses[0].lessons[0].title, exact: true }).waitFor();
