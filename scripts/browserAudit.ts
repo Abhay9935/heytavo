@@ -2,6 +2,7 @@
  * server, never to npm run dev, the production build, or Firebase configuration. */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { createServer, loadConfigFromFile, mergeConfig } from 'vite';
 import { generateCustomBlueprint } from '../src/utils/blueprintGenerator';
@@ -50,7 +51,17 @@ const server = await createServer(mergeConfig(config.config, {
   } }],
 }));
 await server.listen();
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const browserCandidates = [
+  process.env.CHROMIUM_EXECUTABLE,
+  process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined,
+  process.platform === 'darwin' ? '/Applications/Chromium.app/Contents/MacOS/Chromium' : undefined,
+  process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined,
+  '/usr/bin/chromium',
+  '/usr/bin/google-chrome',
+].filter((value): value is string => Boolean(value));
+const browserExecutable = browserCandidates.find(existsSync);
+assert.ok(browserExecutable, `Chromium/Chrome executable not found. Set CHROMIUM_EXECUTABLE. Tried: ${browserCandidates.join(', ')}`);
+const browser = await chromium.launch({ executablePath: browserExecutable, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const results: Array<{ mode: string; id: string; heading: string[]; widths: number[] }> = [];
 const errors: string[] = [];
 let featureAnswer = '{}';

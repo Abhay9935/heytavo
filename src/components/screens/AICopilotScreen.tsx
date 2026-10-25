@@ -7,6 +7,7 @@ import { useAuth } from '../../firebase/authContext';
 import { DevMentorLogo, DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { recordActivity, recordErrorActivity } from '../../utils/activityStore';
 import { getAiConversation, saveAiConversation, type PersistedAiMessage } from '../../firebase/aiConversationService';
+import { buildMentorProjectEvidence } from '../../utils/mentorContext';
 
 type CopilotMode = 'guided' | 'normal' | 'expert';
 type ChatMessage = PersistedAiMessage;
@@ -78,6 +79,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
           body: JSON.stringify({
             message: text,
             project,
+            projectEvidence: buildMentorProjectEvidence(project, user?.uid),
             imageDataUrl: screenshot,
             copilotMode: mode,
             contextPage: 'AI Mentor · Conversation',
@@ -112,6 +114,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
     reader.readAsDataURL(file);
   };
 
+  const projectEvidence = buildMentorProjectEvidence(project, user?.uid);
   const contextFacts=[`Goal: ${project.appIdea}`,`Frontend: ${project.blueprint.overview.recommendedStack.frontend}`,`Backend: ${project.blueprint.overview.recommendedStack.backend}`,`Database: ${project.blueprint.overview.recommendedStack.database}`,`Auth: ${project.needsLogin?project.blueprint.overview.recommendedStack.auth:'Not required'}`,`AI feature: ${project.needsAI?'Required by project brief':'Optional / not required'}`];
   const goodQuestions=['What is the smallest next feature I should build and why?','Explain this error like I am a beginner, then give the smallest safe fix.','Review this component for loading, empty, error and mobile states.','Which file should own this logic: UI component, hook, API route or database layer?','What security check am I likely to miss before deploying this feature?','Turn this vague feature idea into acceptance criteria before writing code.'];
   const mentorMethod=['Understand the exact goal before generating code','Explain WHAT and WHY in beginner language','Identify the correct file/layer before changes','Make one scoped change instead of rewriting unrelated code','Give an expected result and verification step','Escalate to Security, QA or Release pages when the task belongs there'];
@@ -177,7 +180,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
             <button onClick={() => onNavigate('ai_lab')} className="mt-4 w-full px-3 py-2.5 rounded-xl border border-cyan-400/15 text-[10px] text-cyan-100 flex items-center justify-center gap-2"><Sparkles className="w-3.5 h-3.5"/> Open advanced AI tools</button>
           </section>
 
-          <section className="rounded-3xl border border-white/5 bg-black/15 p-4"><div className="flex items-center gap-2 text-xs font-bold text-white"><ListChecks className="w-4 h-4 text-cyan-300"/> Context Mentor AI receives</div><div className="space-y-1.5 mt-3">{contextFacts.map(x=><div key={x} className="text-[9px] text-slate-600">• {x}</div>)}</div></section>
+          <section className="rounded-3xl border border-white/5 bg-black/15 p-4"><div className="flex items-center gap-2 text-xs font-bold text-white"><ListChecks className="w-4 h-4 text-cyan-300"/> Project evidence supplied</div><div className="space-y-1.5 mt-3">{contextFacts.map(x=><div key={x} className="text-[9px] text-slate-600">• {x}</div>)}<div className="text-[9px] text-slate-600">• Repository: {projectEvidence.repository?`${projectEvidence.repository.score}/100 · ${projectEvidence.repository.findings.length} prioritized findings supplied`:'not scanned'}</div><div className="text-[9px] text-slate-600">• QA: {projectEvidence.qa.failed} failed · {projectEvidence.qa.passed} passed recorded checks</div><div className="text-[9px] text-slate-600">• Deployment: {projectEvidence.deployment.verified}/{projectEvidence.deployment.totalChecks} recorded checks verified</div><div className="text-[9px] text-slate-600">• Recent recorded errors: {projectEvidence.recentErrors.length}</div></div><p className="mt-3 text-[9px] leading-4 text-slate-700">Runtime evidence comes from project-owned caches hydrated from Firestore or explicit user actions. It may be stale and is not presented as live verification.</p></section>
+          <section className="rounded-3xl border border-violet-400/10 bg-violet-500/[.025] p-4"><div className="text-xs font-bold text-white">How to read Mentor AI answers</div><div className="mt-3 space-y-2 text-[9px] leading-4"><div><span className="font-semibold text-cyan-300">Project evidence</span><span className="text-slate-600"> — facts supplied from the saved project or recorded workspace evidence.</span></div><div><span className="font-semibold text-amber-300">AI inference</span><span className="text-slate-600"> — a reasoned interpretation that still needs verification.</span></div><div><span className="font-semibold text-violet-300">Recommendation</span><span className="text-slate-600"> — the next action Mentor AI suggests based on the available evidence.</span></div></div></section>
           <section className="rounded-3xl border border-amber-400/10 bg-amber-500/[.02] p-4"><div className="flex items-center gap-2 text-xs font-bold text-white"><Lightbulb className="w-4 h-4 text-amber-300"/> High-value beginner questions</div><div className="space-y-2 mt-3">{goodQuestions.map(x=><button key={x} onClick={()=>setQuestion(x)} className="w-full text-left rounded-lg border border-white/5 bg-black/20 p-2.5 text-[9px] text-slate-500 hover:text-white">{x}</button>)}</div></section>
           <section className="rounded-3xl border border-white/5 bg-black/15 p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-white"><ImageIcon className="w-4 h-4 text-violet-300"/> Screenshot review</div>

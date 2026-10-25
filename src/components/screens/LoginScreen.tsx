@@ -40,7 +40,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate, redirectNo
               <Sparkles className="w-3 h-3" /> SECURE DEVELOPER IDENTITY
             </div>
             <h2 className="text-3xl font-bold tracking-tight text-white mt-5 max-w-md">Enter your connected AI development workspace.</h2>
-            <p className="text-sm text-slate-400 leading-relaxed mt-3 max-w-md">Your blueprints, roadmap progress, project context, and AI workspace stay synced through Firebase while privileged Mentor AI calls remain on the server.</p>
+            <p className="text-sm text-slate-400 leading-relaxed mt-3 max-w-md">DevMentor uses Firebase for authenticated workspace persistence and keeps privileged Mentor AI calls on the server. Connection and sync status are verified after sign-in.</p>
           </div>
 
           <div className="relative z-10 flex-1 grid place-items-center py-4">
@@ -52,9 +52,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate, redirectNo
 
           <div className="relative z-10 grid grid-cols-3 gap-2">
             {[
-              { icon: ShieldCheck, label: 'Owner Rules', value: 'Protected' },
-              { icon: Database, label: 'Firestore', value: 'Synced' },
-              { icon: Cloud, label: 'Google Cloud', value: 'Connected' },
+              { icon: ShieldCheck, label: 'Owner Rules', value: isConfigured ? 'Configured' : 'Not verified' },
+              { icon: Database, label: 'Firestore', value: isConfigured ? 'Verify after sign-in' : 'Config required' },
+              { icon: Cloud, label: 'Google Cloud', value: isConfigured ? 'Config loaded' : 'Config required' },
             ].map(({ icon: Icon, label, value }) => (
               <div key={label} className="spatial-card rounded-xl p-3">
                 <Icon className="w-4 h-4 text-cyan-300" />
