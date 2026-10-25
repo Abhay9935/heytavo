@@ -158,7 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
       </nav>
 
       <div className="dm-sidebar-bottom">
-        <div className="dm-sidebar-core-status"><strong>DM CORE</strong><span className="dm-core-online"><i />ONLINE</span></div>
+        <div className="dm-sidebar-core-status"><strong>DM CORE</strong><span className="dm-core-online"><i />READY</span></div>
         <div className="dm-core-project"><span>{hasProject?activeProject.experienceLevel.replaceAll('_',' '):'no project'}</span><span title={stack}>{stack}</span></div>
       </div>
     </aside>

@@ -99,6 +99,36 @@ async function readJson(req: IncomingMessage): Promise<any> {
   }
 }
 
+
+function sanitizeProjectEvidence(value: unknown) {
+  const root = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
+  const repository = root.repository && typeof root.repository === 'object' && !Array.isArray(root.repository) ? root.repository as Record<string, any> : null;
+  const qa = root.qa && typeof root.qa === 'object' && !Array.isArray(root.qa) ? root.qa as Record<string, any> : {};
+  const deployment = root.deployment && typeof root.deployment === 'object' && !Array.isArray(root.deployment) ? root.deployment as Record<string, any> : {};
+  const number = (input: unknown) => Number.isFinite(Number(input)) ? Math.max(0, Math.min(10000, Number(input))) : 0;
+  const text = (input: unknown, max = 500) => typeof input === 'string' ? input.slice(0, max) : '';
+  return {
+    source: 'client-cache',
+    repository: repository ? {
+      score: number(repository.score),
+      securityScore: number(repository.securityScore),
+      testingScore: number(repository.testingScore),
+      deploymentReadiness: number(repository.deploymentReadiness),
+      findings: Array.isArray(repository.findings) ? repository.findings.slice(0, 8).map((finding: any) => ({
+        severity: text(finding?.severity, 40), title: text(finding?.title, 180), recommendation: text(finding?.recommendation, 500),
+      })) : [],
+    } : null,
+    qa: {
+      totalRecorded: number(qa.totalRecorded), passed: number(qa.passed), failed: number(qa.failed), todo: number(qa.todo),
+      failedIds: Array.isArray(qa.failedIds) ? qa.failedIds.slice(0, 12).map((item: unknown) => text(item, 120)).filter(Boolean) : [],
+    },
+    deployment: { totalChecks: number(deployment.totalChecks), verified: number(deployment.verified), pending: number(deployment.pending) },
+    recentErrors: Array.isArray(root.recentErrors) ? root.recentErrors.slice(0, 6).map((item: any) => ({
+      title: text(item?.title, 120), detail: text(item?.detail, 500), screen: text(item?.screen, 80), createdAt: text(item?.createdAt, 50),
+    })) : [],
+  };
+}
+
 export async function handleProjectAssistantRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -116,6 +146,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
     const body = await readJson(req);
     const message = String(body.message || '').trim();
     const project = normalizeProject(body.project);
+    const projectEvidence = sanitizeProjectEvidence(body.projectEvidence);
     if (!project) { res.statusCode = 400; res.end(JSON.stringify({ success: false, error: 'A valid project is required.' })); return; }
     const copilotMode = ['guided', 'normal', 'expert'].includes(String(body.copilotMode)) ? String(body.copilotMode) : 'normal';
     const contextPage = String(body.contextPage || 'Project workspace').slice(0, 120);
@@ -226,7 +257,8 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
         primary: bp.deployment?.primaryPlatform?.name,
         checklist: (bp.deployment?.preLaunchChecklist || []).slice(0, 8),
       },
-    }).slice(0, imageDataUrl ? 12000 : 14000);
+      runtimeEvidence: projectEvidence,
+    }).slice(0, imageDataUrl ? 14000 : 18000);
 
     const modeInstruction = copilotMode === 'guided'
       ? 'GUIDED MODE: assume the user may be a beginner. For implementation tasks use clear sections: GOAL, BEFORE STARTING, CURRENT STEP, WHY, DO THIS, CODE OR COMMAND (when needed), EXPECTED RESULT, CHECKPOINT, COMMON ERROR, FIX, NEXT STEP. Explain technical terms simply. For a Do It With Me request, give one actionable checkpoint at a time rather than dumping the whole workflow.'
@@ -249,7 +281,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
 
     const textPrompt = imageDataUrl
       ? `You are DevMentor Copilot, an experienced developer partner. ${modeInstruction}\nCurrent page: ${contextPage}\nAnalyze this UI screenshot for the project below. Give actionable findings under UX, accessibility, responsive layout, visual hierarchy, top fixes, and NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nUser note: ${message || 'Analyze this screenshot.'}`
-      : `You are DevMentor Copilot: an experienced developer, teacher, code reviewer, security engineer, and project mentor sitting beside the user. Do not stop at generic advice; help the user complete the task. Never claim an action happened unless it actually happened. ${modeInstruction}\nCurrent page: ${contextPage}\nWhen buildGuidance.requestedSteps is present, treat those project-specific WHAT/WHY/WHERE/HOW/tool/prompt/verification details as the source of truth instead of replacing them with generic advice. If the user asks for a prompt, return the supplied project-aware prompt and explain how to use and verify it. Prefer tools already appropriate to this project, while supporting Git/GitHub when repository work requires them. Always end with a concrete NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nQuestion: ${message}`;
+      : `You are DevMentor Copilot: an experienced developer, teacher, code reviewer, security engineer, and project mentor sitting beside the user. Do not stop at generic advice; help the user complete the task. Never claim an action happened unless it actually happened. ${modeInstruction}\nCurrent page: ${contextPage}\nWhen buildGuidance.requestedSteps is present, treat those project-specific WHAT/WHY/WHERE/HOW/tool/prompt/verification details as the source of truth instead of replacing them with generic advice. If the user asks for a prompt, return the supplied project-aware prompt and explain how to use and verify it. Prefer tools already appropriate to this project, while supporting Git/GitHub when repository work requires them. Runtime evidence is client-cached and may be stale; never present it as live verification. For project-specific recommendations, clearly distinguish PROJECT EVIDENCE (facts actually supplied), AI INFERENCE (reasoned interpretation), and RECOMMENDATION (what to do next) whenever that distinction helps the user verify your reasoning. Never label an assumption as evidence. Always end with a concrete NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nQuestion: ${message}`;
 
     const parts: any[] = [{ text: textPrompt }];
     if (imageDataUrl) {

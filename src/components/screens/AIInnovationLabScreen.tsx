@@ -9,6 +9,7 @@ import { Beaker, Braces, Bug, Code2, Copy, Play, Send, Sparkles, ListChecks, Shi
 import type { Project, ScreenId } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { useAuth } from '../../firebase/authContext';
+import { buildMentorProjectEvidence } from '../../utils/mentorContext';
 
 type Tab='experiments'|'workspace'|'json'|'prompt'|'error';
 type Draft={name:string;content:string};
@@ -32,7 +33,7 @@ export const AIInnovationLabScreen:React.FC<{project:Project;onNavigate:(screen:
     const controller=new AbortController();requestRef.current=controller;
     try{
       const token=user?await user.getIdToken():null;
-      const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({message,project,copilotMode:'expert',contextPage:context,conversation:[]}),signal:controller.signal});
+      const res=await fetch('/api/project-assistant',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({message,project,projectEvidence:buildMentorProjectEvidence(project,user?.uid),copilotMode:'expert',contextPage:context,conversation:[]}),signal:controller.signal});
       const data=await res.json();
       if(!res.ok||!data.success)throw new Error('AI request failed');
       if(typeof data.mode==='string'&&data.mode.includes('fallback')){setRequestError(data.mode==='no-key-fallback'?'Live experiments need a server-side Gemini key. Configure it and retry.':'Mentor AI is temporarily unavailable. Your draft is still here; retry shortly.');return;}

@@ -5,7 +5,7 @@ import { useAuth } from '../../firebase/authContext';
 import { DevMentorLogo } from '../brand/DevMentorLogo';
 
 const anchors = [
-  ['product','Product'],['architecture-preview','Architecture'],['mentor-demo','Mentor AI'],['growth','Learn'],['growth','Practice'],
+  ['workflow','How it works'],['product','Product'],['mentor-demo','Mentor AI'],['repository','Production'],
 ] as const;
 
 export const LandingNav: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = ({ onNavigate }) => {

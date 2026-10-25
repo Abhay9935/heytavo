@@ -20,6 +20,15 @@ export const ErrorCenterScreen:React.FC<{project:Project;onNavigate:(screen:Scre
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
   const [loadAttempt,setLoadAttempt]=useState(0);
+  useEffect(()=>{
+    if(!user?.uid)return;
+    const keys=[`devmentor_error_prefill:${user.uid}:${scopedProjectId||'global'}`,`devmentor_error_prefill:${user.uid}`];
+    const found=keys.find((key)=>storage.getItem(key));
+    if(!found)return;
+    const value=storage.getItem(found)||'';
+    storage.removeItem(found);
+    if(value.trim())setManual(value.slice(0,12000));
+  },[user?.uid,scopedProjectId]);
   useEffect(()=>{const refresh=()=>setTick(value=>value+1);window.addEventListener('devmentor-activity-changed',refresh);return()=>window.removeEventListener('devmentor-activity-changed',refresh);},[]);
   useEffect(()=>{
     let active=true;setStateError('');setLoading(true);setResolved(readResolved());

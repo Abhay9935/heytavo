@@ -66,6 +66,6 @@ export const DevMentorCore3D:React.FC = () => {
         <div className="dm-core-depth dm-core-depth-front" aria-hidden="true"/>
       </div>
     </div>
-    <div className="dm-core-status" aria-hidden="true"><span>DEVMENTOR CORE // ONLINE</span><b>SYS 01</b></div>
+    <div className="dm-core-status" aria-hidden="true"><span>DEVMENTOR CORE // READY</span><b>SYS 01</b></div>
   </div>;
 };

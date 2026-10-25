@@ -15,6 +15,7 @@ import { SpatialBackground } from './components/ui/SpatialBackground';
 import { DevMentorLogo } from './components/brand/DevMentorLogo';
 import { MobileBottomNav, PageNavigationBar, parentScreen } from './components/navigation/NavigationChrome';
 import { CopilotDock } from './components/copilot/CopilotDock';
+import { ProjectOnboardingGuide } from './components/onboarding/ProjectOnboardingGuide';
 import { hydrateActivitiesFromFirestore, recordActivity, recordErrorActivity } from './utils/activityStore';
 import { hydrateProjectWorkspaceState } from './firebase/projectWorkspaceStateService';
 import { hydrateRepositoryScan } from './firebase/repositoryScanService';
@@ -504,9 +505,9 @@ function AppContent() {
           />
         );
       case 'security':
-        return <SecurityScreen project={activeProject} />;
+        return <SecurityScreen project={activeProject} onNavigate={navigateTo} />;
       case 'testing':
-        return <TestingScreen project={activeProject} />;
+        return <TestingScreen project={activeProject} onNavigate={navigateTo} />;
       case 'deployment':
         return <DeploymentScreen project={activeProject} />;
       case 'repository_health':
@@ -579,6 +580,7 @@ function AppContent() {
           <main data-workspace-scroll data-screen={currentScreen} className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 overflow-y-auto">
             {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
             {hasActiveProject && activeProject.blueprintStatus === 'missing' && screenRegistry[currentScreen].requiresProject && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
+            {user?.uid && hasActiveProject && <ProjectOnboardingGuide userId={user.uid} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
             <PageNavigationBar currentScreen={currentScreen} canGoBack={canGoBack} onBack={goBack} onNavigate={navigateTo} />
             <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
               <Suspense fallback={<ScreenLoader />}>{renderActiveScreen()}</Suspense>
