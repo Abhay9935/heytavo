@@ -397,6 +397,12 @@ function AppContent() {
   const navigateTo = (screen: ScreenId) => {
     const target = resolveScreenId(screen);
     if (!target) return;
+    if (!user && target === 'login' && currentScreen === 'create_project') {
+      // Public discovery can begin before sign-in. Explicit sign-in hands this
+      // tab's guest draft to the authenticated account, then restores the route.
+      session.setItem('devmentor_discovery:sign-in-handoff', '1');
+      session.setItem('devmentor_post_login_screen', 'create_project');
+    }
     if (!user && !screenRegistry[target].public) {
       session.setItem('devmentor_post_login_screen', target);
       setRedirectNotice('Please sign in with Google to access this section.');
@@ -412,7 +418,7 @@ function AppContent() {
 
   // Keep protected workspaces behind authentication loading, but never block the public landing page.
   // The landing navigation updates automatically if/when Firebase resolves an existing session.
-  if ((authLoading && currentScreen !== 'landing') || (!user && !screenRegistry[currentScreen].public)) {
+  if ((authLoading && !['landing', 'create_project'].includes(currentScreen)) || (!user && !screenRegistry[currentScreen].public)) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
@@ -421,7 +427,7 @@ function AppContent() {
     );
   }
 
-  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && !['landing', 'login'].includes(currentScreen)) {
+  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && !['landing', 'login', 'create_project'].includes(currentScreen)) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
@@ -551,7 +557,7 @@ function AppContent() {
       {/* Main Workspace */}
       {isStandaloneScreen ? (
         <main data-screen={currentScreen} className="flex-1 w-full">
-          {currentScreen !== 'landing' && (
+          {!['landing', 'create_project'].includes(currentScreen) && (
             <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 pt-4">
               <PageNavigationBar
                 currentScreen={currentScreen}

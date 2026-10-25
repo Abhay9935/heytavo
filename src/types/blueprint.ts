@@ -265,7 +265,7 @@ export interface Blueprint {
     businessLogicServices: { name: string; responsibility: string }[];
   };
   database: {
-    databaseEngine: 'PostgreSQL (Supabase)' | 'SQLite' | 'MongoDB' | 'Firebase Firestore';
+    databaseEngine: 'PostgreSQL (Supabase)' | 'SQLite' | 'MongoDB' | 'Firebase Firestore' | 'None';
     databaseRationale: string;
     tables: DbTable[];
     relationships: DbRelationship[];

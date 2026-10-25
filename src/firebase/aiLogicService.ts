@@ -43,6 +43,8 @@ export type BlueprintRequest = {
   inspiration?: string;
   deadline?: string;
   uiReferenceImage?: string;
+  discoveryPlan?: Record<string, unknown>;
+  signal?: AbortSignal;
 };
 
 function requireAI() {
@@ -120,6 +122,8 @@ Must-have features: ${params.mustHaveFeatures || 'Not specified'}
 Data/content: ${params.dataRequirements || 'Not specified'}
 Frontend requirements: ${params.frontendRequirements || 'Not specified'}
 Backend requirements: ${params.backendRequirements || 'Not specified'}
+Approved discovery proposal: ${params.discoveryPlan ? JSON.stringify(params.discoveryPlan).slice(0, 24000) : 'Use the project brief.'}
+Preserve confirmed features, excluded capabilities and the relevant proposed entities/relationships. Distinguish planned contracts from implemented code.
 Database requirements: ${params.databaseRequirements || 'Not specified'}
 AI requirements: ${params.aiRequirements || 'Not specified'}
 Payment requirements: ${params.paymentRequirements || 'Not specified'}
@@ -141,7 +145,7 @@ If an image is attached, use it only as UI inspiration and do not copy branding 
   const parts: Array<string | Part> = [prompt];
   const image = imagePart(params.uiReferenceImage);
   if (image) parts.push(image);
-  const result = await runModel({ systemInstruction: BLUEPRINT_SYSTEM, parts, responseMimeType: 'application/json', maxOutputTokens: 7000, temperature: 0.1 });
+  const result = await runModel({ systemInstruction: BLUEPRINT_SYSTEM, parts, responseMimeType: 'application/json', maxOutputTokens: 7000, temperature: 0.1, signal: params.signal });
   const parsed = parseJson(result.text);
   if (params.title?.trim()) parsed.projectName = params.title.trim();
   return { blueprint: parsed, model: result.model };

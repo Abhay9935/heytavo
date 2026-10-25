@@ -148,6 +148,7 @@ export const BuildGuideScreen: React.FC<Props> = ({ project, onNavigate }) => {
         </div>
       </header>
 
+      {project.blueprint.geminiData?.discovery?.generation === 'local-fallback' && <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-500/5 p-4 text-xs text-amber-100 flex items-start gap-3"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/><div><strong>Blueprint created from your discovery using local generation</strong><p className="mt-1 text-amber-100/75 leading-6">Live AI enrichment was unavailable. Your requirements, proposed data model, tool decisions and build prompts are saved. Review the proposed contracts before implementation; this does not claim the application is already built or production-ready.</p></div></div>}
       <section className="grid xl:grid-cols-[1.15fr_.85fr] gap-4">
         <article className="rounded-3xl border border-cyan-400/14 bg-cyan-500/[.025] p-5 sm:p-6 min-w-0">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[.2em] text-cyan-300"><Sparkles className="w-4 h-4" /> BUILD THIS FIRST</div>

@@ -60,7 +60,7 @@ export type CanonicalScreenId = Exclude<ScreenId, keyof typeof screenAliases>;
 export const screenRegistry = {
   landing: { component: LandingScreen, title: 'Home', parent: 'landing', requiresProject: false, public: true },
   login: { component: LoginScreen, title: 'Sign In', parent: 'landing', requiresProject: false, public: true },
-  create_project: { component: CreateProjectScreen, title: 'Create Project', parent: 'landing', requiresProject: false, public: false },
+  create_project: { component: CreateProjectScreen, title: 'New Project', parent: 'landing', requiresProject: false, public: true },
   dashboard: { component: DashboardScreen, title: 'Dashboard', parent: 'landing', requiresProject: true, public: false },
   architecture_spec: { component: ArchitectureSpecScreen, title: 'Architecture Hub', parent: 'dashboard', requiresProject: true, public: false },
   specification: { component: SpecificationScreen, title: 'Specification', parent: 'dashboard', requiresProject: true, public: false },

@@ -116,6 +116,7 @@ export async function handleGenerateBlueprintRequest(
       dataRequirements: dataRequirements ? String(dataRequirements).slice(0, 1200) : undefined,
       frontendRequirements: frontendRequirements ? String(frontendRequirements).slice(0, 1500) : undefined,
       backendRequirements: backendRequirements ? String(backendRequirements).slice(0, 1500) : undefined,
+      discoveryPlan: body.discoveryPlan && typeof body.discoveryPlan === 'object' && !Array.isArray(body.discoveryPlan) ? JSON.stringify(body.discoveryPlan).slice(0, 24000) : undefined,
       databaseRequirements: databaseRequirements ? String(databaseRequirements).slice(0, 1500) : undefined,
       aiRequirements: aiRequirements ? String(aiRequirements).slice(0, 1500) : undefined,
       paymentRequirements: paymentRequirements ? String(paymentRequirements).slice(0, 1000) : undefined,

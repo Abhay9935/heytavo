@@ -20,19 +20,14 @@ const sizeClass: Record<LogoSize, string> = {
 const Mark: React.FC<{ flat?: boolean; decorative?: boolean }> = ({ flat = false, decorative = false }) => {
   const rawId = useId().replace(/:/g, '');
   const metal = `dm-metal-${rawId}`;
-  const core = `dm-core-${rawId}`;
-  const glow = `dm-glow-${rawId}`;
   return <svg className="dm-logo-svg" viewBox="0 0 128 128" role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : 'DevMentor AI'}>
     <defs>
       <linearGradient id={metal} x1="18" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#f8fafc"/><stop offset=".18" stopColor="#a5b4fc"/><stop offset=".5" stopColor="#8b5cf6"/><stop offset=".76" stopColor="#22d3ee"/><stop offset="1" stopColor="#60a5fa"/></linearGradient>
-      <radialGradient id={core}><stop stopColor="#fff"/><stop offset=".2" stopColor="#67e8f9"/><stop offset=".55" stopColor="#3b82f6"/><stop offset="1" stopColor="#8b5cf6" stopOpacity="0"/></radialGradient>
-      <filter id={glow} x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <rect x="8" y="8" width="112" height="112" rx="30" className="dm-logo-shell"/>
     <path d="M31 25h30c28 0 45 15 45 39s-17 39-45 39H31V25Z" fill="none" stroke={flat ? '#8b5cf6' : `url(#${metal})`} strokeWidth="10" strokeLinejoin="round"/>
     <path d="M43 88V43l21 24 21-24v45" fill="none" stroke={flat ? '#22d3ee' : `url(#${metal})`} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-    {!flat && <><circle cx="64" cy="66" r="18" fill={`url(#${core})`} className="dm-logo-core-field"/><circle cx="64" cy="66" r="4.2" fill="#a5f3fc" filter={`url(#${glow})`} className="dm-logo-core"/><path d="M22 64h10M96 64h10M64 16v9M64 103v9" className="dm-logo-circuit"/><circle cx="22" cy="64" r="2.5" fill="#22d3ee"/><circle cx="106" cy="64" r="2.5" fill="#8b5cf6"/></>}
-    {flat && <circle cx="64" cy="66" r="4" fill="#60a5fa"/>}
+    {!flat && <><path d="M22 64h10M96 64h10M64 16v9M64 103v9" className="dm-logo-circuit"/><circle cx="22" cy="64" r="2.5" fill="#22d3ee"/><circle cx="106" cy="64" r="2.5" fill="#8b5cf6"/></>}
   </svg>;
 };
 

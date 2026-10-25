@@ -305,6 +305,7 @@ export async function generateBlueprintWithGemini(params: {
   dataRequirements?: string;
   frontendRequirements?: string;
   backendRequirements?: string;
+  discoveryPlan?: string;
   databaseRequirements?: string;
   aiRequirements?: string;
   paymentRequirements?: string;
@@ -337,6 +338,8 @@ Must-Have Features: "${params.mustHaveFeatures || 'Not specified'}"
 Data / Content Requirements: "${params.dataRequirements || 'Not specified'}"
 Frontend Requirements: "${params.frontendRequirements || 'Not specified'}"
 Backend Requirements: "${params.backendRequirements || 'Not specified'}"
+Approved Discovery Proposal: ${params.discoveryPlan || 'No structured proposal supplied; use the project brief.'}
+Respect the confirmed features and excluded capabilities. Preserve relevant named entities and relationships from this proposal, refine their contracts, and explain assumptions. These are proposed contracts, not evidence of existing code or a production-ready application.
 Database Requirements: "${params.databaseRequirements || 'Not specified'}"
 AI Requirements: "${params.aiRequirements || 'Not specified'}"
 Payment Requirements: "${params.paymentRequirements || 'Not specified'}"

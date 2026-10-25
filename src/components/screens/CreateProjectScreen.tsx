@@ -1,328 +1,652 @@
-import { userFacingError } from '../../utils/userFacingError';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
-  CalendarClock,
-  Compass,
-  CreditCard,
-  Database,
+  ArrowLeft,
+  ArrowUp,
+  Check,
   ImagePlus,
-  Link,
-  ListChecks,
-  Lock,
-  Palette,
-  RefreshCw,
+  LoaderCircle,
+  RotateCcw,
   Sparkles,
-  Target,
-  Upload,
-  WandSparkles,
   X,
-  Zap,
 } from 'lucide-react';
-import { ExperienceLevel, Project, ScreenId, TargetPlatform, TechStackPreference } from '../../types/blueprint';
-import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
-import { generateCustomBlueprint, transformGeminiResponseToBlueprint } from '../../utils/blueprintGenerator';
-import { specializeProject } from '../../utils/projectSpecializer';
+import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
 import { generateBlueprintWithFirebaseAI } from '../../firebase/aiLogicService';
-import { createProjectId } from '../../utils/clientId';
+import { session } from '../../utils/browserStorage';
+import { userFacingError } from '../../utils/userFacingError';
+import {
+  acknowledgement,
+  answerQuestion,
+  discover,
+  discoveryQuestions,
+  isAnswered,
+  newDiscovery,
+  nextQuestion,
+  type DiscoveryDraft,
+  type DiscoveryQuestion,
+} from '../discovery/discoveryEngine';
+import {
+  ConversationMessage,
+  DiscoveryProgress,
+  ProjectReview,
+  ProjectUnderstanding,
+  QuickReplies,
+} from '../discovery/DiscoveryPanels';
+import {
+  clearDiscovery,
+  guestDraftKey,
+  handoffKey,
+  loadDiscovery,
+  saveDiscovery,
+} from '../discovery/discoveryStorage';
+import {
+  discoveryRequest,
+  projectFromDiscovery,
+  validGeneratedBlueprint,
+} from '../discovery/discoveryProject';
+import '../../styles/discovery.css';
 
 interface CreateProjectScreenProps {
   onNavigate: (screen: ScreenId) => void;
   onProjectCreated: (newProject: Project) => void;
 }
 
-const inputClass = 'w-full px-3.5 py-3 text-xs bg-black/20 border border-white/8 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-violet-400/50 focus:ring-2 focus:ring-violet-500/10 transition-all';
-const sectionClass = 'glass-panel rounded-3xl p-5 sm:p-6 border border-white/5';
+/** The sole create_project route. Draft answers are local; the existing atomic
+ * Firestore service is called only after explicit confirmation and authentication. */
+export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({
+  onNavigate,
+  onProjectCreated,
+}) => {
+  const { user, loading: authLoading } = useAuth();
+  const [draft, setDraft] = useState<DiscoveryDraft>(() => loadDiscovery(user?.uid));
+  const [input, setInput] = useState('');
+  const [editing, setEditing] = useState<DiscoveryQuestion | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [durable, setDurable] = useState(true);
+  const [restartOpen, setRestartOpen] = useState(false);
+  const [reference, setReference] = useState<{ data: string; name: string } | null>(null);
+  const [referenceBusy, setReferenceBusy] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const questionRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const generating = useRef(false);
+  const mounted = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const prepared = useRef<{ signature: string; project: Project } | null>(null);
+  const current = editing || nextQuestion(draft);
+  const review = !current;
+  const questions = discoveryQuestions(draft);
+  const d = discover(draft);
 
-export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavigate, onProjectCreated }) => {
-  const { user } = useAuth();
-  const imageInputRef = useRef<HTMLInputElement>(null);
-
-  const [title, setTitle] = useState('');
-  const [appIdea, setAppIdea] = useState('');
-  const [problemStatement, setProblemStatement] = useState('');
-  const [targetUsers, setTargetUsers] = useState('');
-  const [mustHaveFeatures, setMustHaveFeatures] = useState('');
-  const [dataRequirements, setDataRequirements] = useState('');
-  const [frontendRequirements, setFrontendRequirements] = useState('');
-  const [backendRequirements, setBackendRequirements] = useState('');
-  const [databaseRequirements, setDatabaseRequirements] = useState('');
-  const [aiRequirements, setAiRequirements] = useState('');
-  const [paymentRequirements, setPaymentRequirements] = useState('');
-  const [realtimeRequirements, setRealtimeRequirements] = useState('');
-  const [deploymentRequirements, setDeploymentRequirements] = useState('');
-  const [securityRequirements, setSecurityRequirements] = useState('');
-  const [designStyle, setDesignStyle] = useState('Futuristic 3D, premium dark UI, glassmorphism, easy to understand');
-  const [colorPreference, setColorPreference] = useState('Dark graphite with electric violet and cyan accents');
-  const [inspiration, setInspiration] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [uiReferenceImage, setUiReferenceImage] = useState<string | undefined>();
-  const [uiReferenceName, setUiReferenceName] = useState('');
-
-  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>('junior_coder');
-  const [targetPlatform, setTargetPlatform] = useState<TargetPlatform>('fullstack_saas');
-  const [techStack, setTechStack] = useState<TechStackPreference>('react_vite_tailwind');
-  const [needsLogin, setNeedsLogin] = useState(true);
-  const [needsAI, setNeedsAI] = useState(true);
-  const [needsPayments, setNeedsPayments] = useState(false);
-  const [needsRealtime, setNeedsRealtime] = useState(true);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [stepMessage, setStepMessage] = useState('');
-  const [generationError, setGenerationError] = useState<string | null>(null);
-
-
-  const completeness = useMemo(() => {
-    const values = [title, appIdea, problemStatement, targetUsers, mustHaveFeatures, dataRequirements, frontendRequirements, backendRequirements, databaseRequirements, securityRequirements, deploymentRequirements];
-    const filled = values.filter((value) => value.trim()).length;
-    return Math.round((filled / values.length) * 100);
-  }, [title, appIdea, problemStatement, targetUsers, mustHaveFeatures, dataRequirements, frontendRequirements, backendRequirements, databaseRequirements, securityRequirements, deploymentRequirements]);
-
-
-  const handleReferenceImage = (file?: File) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setGenerationError('Please upload a PNG, JPG, or WebP UI reference image.');
-      return;
-    }
-    if (file.size > 2.5 * 1024 * 1024) {
-      setGenerationError('UI reference image must be smaller than 2.5 MB.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setUiReferenceImage(String(reader.result));
-      setUiReferenceName(file.name);
-      setGenerationError(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      abortRef.current?.abort();
     };
-    reader.readAsDataURL(file);
-  };
+  }, []);
+  useEffect(() => {
+    setDurable(saveDiscovery(draft, user?.uid));
+    if (user?.uid && session.getItem(handoffKey) === '1') {
+      session.removeItem(handoffKey);
+      session.removeItem(guestDraftKey);
+    }
+  }, [draft, user?.uid]);
+  useEffect(() => {
+    if (transcriptRef.current) transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
+    if (Object.keys(draft.answers).length) inputRef.current?.focus({ preventScroll: true });
+  }, [current?.id, editing, review]);
 
-  const handleGenerate = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!appIdea.trim()) return;
-
-    setIsGenerating(true);
-    setGenerationError(null);
-    setStepMessage('1. Reading your project brief and UI requirements...');
-
+  function submit(answer = input, skip = false) {
+    if (!current || busy || (!skip && !answer.trim()) || (skip && !current.optional)) return;
+    setDraft((previous) => answerQuestion(previous, current.id, answer, skip));
+    prepared.current = null;
+    setEditing(null);
+    setInput('');
+    setError('');
+  }
+  function edit(question: DiscoveryQuestion) {
+    if (busy) return;
+    setEditing(question);
+    setInput(draft.answers[question.id] || d.facts[question.id] || '');
+    setError('');
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+  function changeDetails(key: keyof DiscoveryDraft['details'], value: string) {
+    prepared.current = null;
+    setDraft((previous) => ({ ...previous, details: { ...previous.details, [key]: value } }));
+  }
+  async function attach(file?: File) {
+    if (!file) return;
+    if (
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+      file.size > 2.5 * 1024 * 1024
+    ) {
+      setError('Choose a PNG, JPG or WebP image smaller than 2.5 MB.');
+      return;
+    }
+    setReferenceBusy(true);
     try {
-      setStepMessage('2. Sending the authenticated project brief to Mentor AI...');
-
-      const blueprintParams = {
-        idea: appIdea.trim(),
-        title: title.trim() || undefined,
-        experienceLevel,
-        targetPlatform,
-        techStack,
-        needsLogin,
-        needsAI,
-        needsPayments,
-        needsRealtime,
-        targetUsers: targetUsers.trim(),
-        problemStatement: problemStatement.trim(),
-        mustHaveFeatures: mustHaveFeatures.trim(),
-        dataRequirements: dataRequirements.trim(),
-        frontendRequirements: frontendRequirements.trim(),
-        backendRequirements: backendRequirements.trim(),
-        databaseRequirements: databaseRequirements.trim(),
-        aiRequirements: aiRequirements.trim(),
-        paymentRequirements: paymentRequirements.trim(),
-        realtimeRequirements: realtimeRequirements.trim(),
-        deploymentRequirements: deploymentRequirements.trim(),
-        securityRequirements: securityRequirements.trim(),
-        designStyle: designStyle.trim(),
-        colorPreference: colorPreference.trim(),
-        inspiration: inspiration.trim(),
-        deadline: deadline.trim(),
-        uiReferenceImage,
-      };
-
-      setStepMessage(uiReferenceImage ? '3. Mentor AI is generating the blueprint and analyzing the UI reference...' : '3. Mentor AI is generating the project-specific blueprint...');
-      let fullProject: Project;
-
-      try {
-        const data = await generateBlueprintWithFirebaseAI(blueprintParams);
-        setStepMessage('4. Validating the generated blueprint and preparing your guided workspace...');
-        const generatedBlueprint = transformGeminiResponseToBlueprint(data.blueprint, {
-          title: title.trim() || data.blueprint.projectName || 'My Application Blueprint',
-          idea: appIdea.trim(),
-          experienceLevel,
-          targetPlatform,
-          techStackPreference: techStack,
-        });
-
-        const rawProject: Project = {
-          id: createProjectId(),
-          ownerId: user?.uid || 'guest',
-          title: data.blueprint.projectName || title || 'My Application Blueprint',
-          appIdea: appIdea.trim(),
-          appType: targetPlatform,
-          skillLevel: experienceLevel,
-          needsLogin,
-          needsAI,
-          needsPayments,
-          needsRealtime,
-          experienceLevel,
-          targetPlatform,
-          techStackPreference: techStack,
-          createdAt: new Date().toISOString(),
-          blueprint: generatedBlueprint,
-        };
-        fullProject = specializeProject(rawProject);
-      } catch (aiError) {
-        console.warn('Firebase AI Logic blueprint generation unavailable; using deterministic project fallback:', aiError);
-        setStepMessage('4. Mentor AI is temporarily unavailable. Building a reliable DevMentor fallback blueprint...');
-        const fallback = generateCustomBlueprint(
-          title.trim() || 'My Application Blueprint',
-          appIdea.trim(),
-          experienceLevel,
-          targetPlatform,
-          techStack,
-        );
-        const brief = [problemStatement.trim(), mustHaveFeatures.trim()].filter(Boolean).join(' · ');
-        fallback.blueprint.overview = {
-          ...fallback.blueprint.overview,
-          summary: brief ? `${fallback.blueprint.overview.summary} Project brief: ${brief}` : fallback.blueprint.overview.summary,
-          mentorNoteForBeginner: `Live Mentor AI enrichment was temporarily unavailable when this project was created. DevMentor generated this structured fallback blueprint so you can keep building now. You can use Mentor AI later to review and improve individual sections. ${fallback.blueprint.overview.mentorNoteForBeginner || ''}`.trim(),
-        };
-        fullProject = specializeProject({
-          ...fallback,
-          id: createProjectId(),
-          ownerId: user?.uid || 'guest',
-          title: title.trim() || fallback.title,
-          appIdea: appIdea.trim(),
-          appType: targetPlatform,
-          skillLevel: experienceLevel,
-          needsLogin,
-          needsAI,
-          needsPayments,
-          needsRealtime,
-          experienceLevel,
-          targetPlatform,
-          techStackPreference: techStack,
-          createdAt: new Date().toISOString(),
-        });
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () =>
+          reject(new Error('The reference image could not be read. Try attaching it again.'));
+        reader.readAsDataURL(file);
+      });
+      if (mounted.current) {
+        setReference({ data, name: file.name });
+        prepared.current = null;
+        setError('');
       }
+    } catch (cause) {
+      if (mounted.current)
+        setError(userFacingError(cause, 'The reference image could not be read.'));
+    } finally {
+      if (mounted.current) setReferenceBusy(false);
+    }
+  }
 
-      if (user?.uid) {
-        setStepMessage('5. Saving your project securely to Cloud Firestore...');
-        await createProjectWithBlueprint(user.uid, fullProject);
-        // Notification creation is a trusted backend side effect. If it fails, the
-        // successfully-created project must still open normally.
+  async function generate() {
+    if (generating.current || !review || authLoading || referenceBusy) return;
+    if (!user?.uid) {
+      saveDiscovery(draft);
+      session.setItem(handoffKey, '1');
+      session.setItem('devmentor_post_login_screen', 'create_project');
+      onNavigate('login');
+      return;
+    }
+    generating.current = true;
+    setBusy(true);
+    setError('');
+    setStatus('Reading your discovery and preparing a project-specific blueprint…');
+    const signature = JSON.stringify([draft, reference?.data]);
+    try {
+      let fullProject = prepared.current?.signature === signature ? prepared.current.project : null;
+      if (!fullProject) {
+        const parameters = discoveryRequest(draft, reference?.data);
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const timeout = window.setTimeout(() => controller.abort(), 35000);
+        let raw: Record<string, unknown> | undefined;
+        setStatus('Enriching your blueprint with Firebase AI Logic. Your discovery stays safe if AI is unavailable…');
         try {
-          const token = await user.getIdToken();
-          await fetch('/api/notifications/project-created', {
-            method:'POST',
-            headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
-            body:JSON.stringify({projectId:fullProject.id}),
-          });
-        } catch (notificationError) {
-          console.warn('Project saved, but its optional notification could not be created:', notificationError);
+          const result = await generateBlueprintWithFirebaseAI({ ...parameters, idea: parameters.idea || '', signal: controller.signal });
+          if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
+        } catch {
+          // Firebase AI Logic runs independently of a local Express server.
+          // A failed or timed-out model call uses the reviewed local proposal.
+          if (!mounted.current) return;
+        } finally {
+          window.clearTimeout(timeout);
         }
+        if (!mounted.current) return;
+        fullProject = projectFromDiscovery(draft, user.uid, raw);
+        prepared.current = { signature, project: fullProject };
+        setStatus(
+          raw
+            ? 'Blueprint prepared. Saving it securely to your account…'
+            : 'AI enrichment is unavailable. Saving a local blueprint built from your actual requirements…',
+        );
+      } else setStatus('Retrying the save of your prepared blueprint…');
+      if (new TextEncoder().encode(JSON.stringify(fullProject.blueprint)).byteLength > 900_000) {
+        throw new Error(
+          'This blueprint is too large to save as one project. Shorten a few discovery answers or reduce the first-version scope, then generate again. Your answers are preserved.',
+        );
       }
-
+      // Stable draft ID + the existing atomic batch make retries target the same
+      // project/blueprint pair, including an ambiguous network acknowledgement.
+      let saveTimeout: number | undefined;
+      try {
+        await Promise.race([
+          createProjectWithBlueprint(user.uid, fullProject),
+          new Promise<never>((_, reject) => {
+            saveTimeout = window.setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    'Cloud saving is taking too long. Your discovery is preserved. Reconnect and retry; the same project ID will be reused.',
+                  ),
+                ),
+              25000,
+            );
+          }),
+        ]);
+      } finally {
+        window.clearTimeout(saveTimeout);
+      }
+      if (!mounted.current) return;
+      clearDiscovery(user.uid);
+      session.removeItem(handoffKey);
+      if (import.meta.env.DEV) void user
+        .getIdToken()
+        .then((token) =>
+          fetch('/api/notifications/project-created', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ projectId: fullProject.id }),
+          }),
+        )
+        .catch(() => {
+          /* Optional notification must not block the saved project. */
+        });
       onProjectCreated(fullProject);
       onNavigate('build_guide');
-    } catch (err: any) {
-      console.error('Mentor AI generation error:', err);
-      setGenerationError(userFacingError(err, 'Mentor AI could not create the project. Check the server AI configuration and retry.'));
+    } catch (cause) {
+      if (mounted.current)
+        setError(
+          userFacingError(
+            cause,
+            'Your blueprint could not be saved. Your discovery is still here. Check your connection and try again.',
+          ),
+        );
     } finally {
-      setIsGenerating(false);
+      generating.current = false;
+      if (mounted.current) {
+        setBusy(false);
+        setStatus('');
+      }
     }
-  };
+  }
 
-  const featureCards = [
-    [needsLogin, setNeedsLogin, Lock, 'User Accounts', 'Login, protected pages, user-owned data'],
-    [needsAI, setNeedsAI, DevMentorLogoIcon, 'Mentor AI', 'Copilot, generation, analysis, personalization'],
-    [needsRealtime, setNeedsRealtime, Zap, 'Real-Time Updates', 'Live dashboards, listeners, collaboration'],
-    [needsPayments, setNeedsPayments, CreditCard, 'Payments', 'Checkout, plans, billing, webhooks'],
-  ] as const;
-
+  const answered = questions.filter((q) => isAnswered(draft, q.id));
   return (
-    <div className="w-full min-h-[calc(100vh-3.5rem)] px-4 py-8 sm:px-6 md:px-10 relative overflow-hidden">
-      <div className="absolute -top-40 right-0 w-[520px] h-[520px] rounded-full bg-violet-600/10 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 -left-40 w-[420px] h-[420px] rounded-full bg-cyan-500/7 blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-6xl mx-auto relative z-10">
-        <header className="glass-panel rounded-3xl p-6 sm:p-8 mb-5 overflow-hidden relative">
-          <div className="absolute right-8 top-8 hidden md:grid w-24 h-24 rounded-3xl border border-violet-400/15 bg-violet-500/5 place-items-center rotate-6 shadow-[0_24px_70px_rgba(124,58,237,.16)]">
-            <WandSparkles className="w-10 h-10 text-violet-200" />
+    <div className="project-discovery">
+      <header className="discovery-heading">
+        <div>
+          <div className="discovery-panel-kicker">
+            <span className="discovery-signal" /> YOUR IDEA. A CLEAR WAY FORWARD.
           </div>
-          <div className="max-w-3xl">
-            <div className="holo-label rounded-full px-3 py-1.5 text-[10px] font-semibold w-fit"><Compass className="w-3.5 h-3.5" /> MENTOR AI PROJECT ARCHITECT</div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-4">Tell DevMentor what you want to <span className="gradient-text">build</span>.</h1>
-            <p className="text-sm text-slate-400 mt-3 leading-7 max-w-2xl">You do not need to know the technical architecture. Answer these questions in simple language. Mentor AI will turn your brief into pages, features, database structure, security guidance, UI direction, roadmap, testing, and deployment steps.</p>
-          </div>
-          <div className="mt-6 max-w-2xl">
-            <div className="flex items-center justify-between text-[10px] text-slate-500"><span>Project brief completeness</span><span className="font-mono text-violet-200">{completeness}%</span></div>
-            <div className="h-1.5 rounded-full bg-black/30 overflow-hidden mt-2"><div className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all" style={{ width: `${completeness}%` }} /></div>
-          </div>
-        </header>
-
-        <div className="grid lg:grid-cols-[1fr_310px] gap-5 items-start">
-          <form onSubmit={handleGenerate} className="space-y-5">
-            <section className={sectionClass}>
-              <div className="flex items-start gap-3 mb-5"><div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-400/15 grid place-items-center"><Target className="w-5 h-5 text-violet-200" /></div><div><div className="text-sm font-bold text-white">1. Project idea & problem</div><p className="text-[11px] text-slate-500 mt-1">Tell Mentor AI what you want to create and why it should exist.</p></div></div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <Field label="Project name" helper="A short memorable name"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. DevMentor AI" className={inputClass} /></Field>
-                <Field label="Who will use it?" helper="Be specific about your users"><input value={targetUsers} onChange={(e) => setTargetUsers(e.target.value)} placeholder="Students, developers, admins..." className={inputClass} /></Field>
-              </div>
-              <div className="mt-4"><Field label="What do you want to build? *" helper="Explain it like you would explain the idea to a teammate"><textarea required rows={4} value={appIdea} onChange={(e) => setAppIdea(e.target.value)} placeholder="Example: I want a platform that teaches coding, gives practice problems, helps build projects with AI, and checks GitHub repositories for security..." className={inputClass} /></Field></div>
-              <div className="mt-4"><Field label="What problem does it solve?" helper="Why would someone need this product?"><textarea rows={3} value={problemStatement} onChange={(e) => setProblemStatement(e.target.value)} placeholder="Example: Beginners receive technical answers but still do not know exactly what to click, type, or do next." className={inputClass} /></Field></div>
-            </section>
-
-            <section className={sectionClass}>
-              <div className="flex items-start gap-3 mb-5"><div className="w-10 h-10 rounded-xl bg-cyan-500/8 border border-cyan-400/15 grid place-items-center"><ListChecks className="w-5 h-5 text-cyan-200" /></div><div><div className="text-sm font-bold text-white">2. Features & data</div><p className="text-[11px] text-slate-500 mt-1">Tell Mentor AI what must work in the first useful version.</p></div></div>
-              <Field label="Must-have features" helper="Separate features with commas or write a short list"><textarea rows={4} value={mustHaveFeatures} onChange={(e) => setMustHaveFeatures(e.target.value)} placeholder="Login, dashboard, AI copilot, courses, coding editor, GitHub scan, notifications..." className={inputClass} /></Field>
-              <div className="mt-4"><Field label="What data or content will the app store?" helper="This helps Mentor AI design the database"><textarea rows={3} value={dataRequirements} onChange={(e) => setDataRequirements(e.target.value)} placeholder="Users, projects, progress, reports, uploads..." className={inputClass} /></Field></div>
-              <div className="grid sm:grid-cols-2 gap-4 mt-4">
-                <Field label="Frontend requirements" helper="Screens, interactions, responsive behavior"><textarea rows={3} value={frontendRequirements} onChange={(e)=>setFrontendRequirements(e.target.value)} placeholder="Dashboard, mobile navigation, forms, charts, accessibility..." className={inputClass}/></Field>
-                <Field label="Backend requirements" helper="Trusted logic, APIs, integrations"><textarea rows={3} value={backendRequirements} onChange={(e)=>setBackendRequirements(e.target.value)} placeholder="API routes, validation, scheduled jobs, third-party services..." className={inputClass}/></Field>
-                <Field label="Database requirements" helper="Entities, ownership, queries, files"><textarea rows={3} value={databaseRequirements} onChange={(e)=>setDatabaseRequirements(e.target.value)} placeholder="User-owned records, relations, search, uploads, retention..." className={inputClass}/></Field>
-                <Field label="Security requirements" helper="Authorization, privacy, sensitive operations"><textarea rows={3} value={securityRequirements} onChange={(e)=>setSecurityRequirements(e.target.value)} placeholder="Owner-only data, admin roles, rate limits, audit events..." className={inputClass}/></Field>
-                <Field label="AI requirements" helper="Only if the product needs AI"><textarea rows={3} value={aiRequirements} onChange={(e)=>setAiRequirements(e.target.value)} placeholder="Classification, mentor chat, summaries, duplicate detection..." className={inputClass}/></Field>
-                <Field label="Deployment requirements" helper="Hosting, domain, environments"><textarea rows={3} value={deploymentRequirements} onChange={(e)=>setDeploymentRequirements(e.target.value)} placeholder="Firebase Hosting, custom domain, preview environment, monitoring..." className={inputClass}/></Field>
-                <Field label="Payment requirements" helper="Only if payments are required"><textarea rows={2} value={paymentRequirements} onChange={(e)=>setPaymentRequirements(e.target.value)} placeholder="Plans, one-time checkout, invoices, webhooks..." className={inputClass}/></Field>
-                <Field label="Realtime requirements" helper="Only if live updates are required"><textarea rows={2} value={realtimeRequirements} onChange={(e)=>setRealtimeRequirements(e.target.value)} placeholder="Live issue status, chat, collaboration, presence..." className={inputClass}/></Field>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-2 mt-5">{featureCards.map(([enabled, setter, Icon, name, description]) => <label key={name} className={`p-4 rounded-2xl border cursor-pointer transition-all ${enabled ? 'bg-violet-500/8 border-violet-400/25 shadow-[inset_0_1px_0_rgba(255,255,255,.03)]' : 'bg-black/10 border-white/5 hover:border-white/10'}`}><div className="flex items-center justify-between gap-3"><div className="flex gap-3"><Icon className={`w-4 h-4 mt-0.5 ${enabled ? 'text-violet-200' : 'text-slate-600'}`} /><div><div className="text-xs font-semibold text-slate-200">{name}</div><div className="text-[10px] text-slate-600 mt-1">{description}</div></div></div><input type="checkbox" checked={enabled} onChange={(e) => setter(e.target.checked)} /></div></label>)}</div>
-            </section>
-
-            <section className={sectionClass}>
-              <div className="flex items-start gap-3 mb-5"><div className="w-10 h-10 rounded-xl bg-fuchsia-500/8 border border-fuchsia-400/15 grid place-items-center"><Palette className="w-5 h-5 text-fuchsia-200" /></div><div><div className="text-sm font-bold text-white">3. UI / UX requirements</div><p className="text-[11px] text-slate-500 mt-1">Describe how the product should feel—or upload a screenshot/mockup and Mentor AI Vision will study it.</p></div></div>
-              <div className="grid sm:grid-cols-2 gap-4"><Field label="Design style" helper="Visual mood and interaction style"><input value={designStyle} onChange={(e) => setDesignStyle(e.target.value)} className={inputClass} /></Field><Field label="Colors" helper="Brand or theme preference"><input value={colorPreference} onChange={(e) => setColorPreference(e.target.value)} className={inputClass} /></Field></div>
-              <div className="mt-4"><Field label="Design inspiration" helper="Apps, websites, layouts, or design ideas you like"><input value={inspiration} onChange={(e) => setInspiration(e.target.value)} placeholder="e.g. VS Code layout + Linear cleanliness + futuristic AI dashboard" className={inputClass} /></Field></div>
-
-              <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleReferenceImage(e.target.files?.[0])} />
-              <div className="mt-4 rounded-2xl border border-dashed border-violet-400/20 bg-violet-500/[.025] overflow-hidden">
-                {uiReferenceImage ? <div className="p-3"><div className="relative rounded-xl bg-black/25 overflow-hidden"><img src={uiReferenceImage} alt="UI design reference" className="w-full max-h-[320px] object-contain" /><button type="button" onClick={() => { setUiReferenceImage(undefined); setUiReferenceName(''); if (imageInputRef.current) imageInputRef.current.value = ''; }} className="absolute top-2 right-2 w-8 h-8 rounded-lg bg-black/70 border border-white/10 grid place-items-center text-slate-300"><X className="w-4 h-4" /></button></div><div className="flex items-center justify-between gap-3 mt-3"><div><div className="text-xs font-semibold text-white">{uiReferenceName}</div><div className="text-[10px] text-slate-500 mt-1">Mentor AI Vision will analyze layout, spacing, hierarchy, component style, and interactions.</div></div><button type="button" onClick={() => imageInputRef.current?.click()} className="px-3 py-2 rounded-xl border border-white/7 text-[10px] text-slate-300">Replace</button></div></div> : <button type="button" onClick={() => imageInputRef.current?.click()} className="w-full min-h-[170px] p-5 flex flex-col items-center justify-center text-center hover:bg-violet-500/[.035]"><div className="w-12 h-12 rounded-2xl bg-violet-500/10 border border-violet-400/15 grid place-items-center"><ImagePlus className="w-5 h-5 text-violet-200" /></div><div className="text-sm font-semibold text-white mt-3">Add a UI design reference image</div><p className="text-[10px] text-slate-500 mt-1 max-w-md">Upload a screenshot, wireframe, Figma export, or design you like. Mentor AI will use it as inspiration—not blindly copy it.</p><div className="mt-3 text-[9px] text-slate-600 flex items-center gap-1.5"><Upload className="w-3 h-3" /> PNG, JPG or WebP · max 2.5 MB</div></button>}
-              </div>
-            </section>
-
-            <section className={sectionClass}>
-              <div className="flex items-start gap-3 mb-5"><div className="w-10 h-10 rounded-xl bg-emerald-500/8 border border-emerald-400/15 grid place-items-center"><Database className="w-5 h-5 text-emerald-200" /></div><div><div className="text-sm font-bold text-white">4. Technical preferences</div><p className="text-[11px] text-slate-500 mt-1">You can leave these at the defaults—Mentor AI will still explain the architecture step by step.</p></div></div>
-              <div className="grid sm:grid-cols-2 gap-4"><Field label="Your coding level"><select value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)} className={inputClass}><option value="absolute_beginner">Absolute Beginner</option><option value="junior_coder">Junior Coder</option><option value="designer_switching">Designer transitioning to code</option><option value="intermediate">Intermediate</option></select></Field><Field label="Target product"><select value={targetPlatform} onChange={(e) => setTargetPlatform(e.target.value as TargetPlatform)} className={inputClass}><option value="fullstack_saas">Full-Stack SaaS</option><option value="web_app">Web App + Serverless</option><option value="mobile_first">Mobile-first Web App</option><option value="api_backend">API / Backend Service</option></select></Field></div>
-              <div className="grid sm:grid-cols-2 gap-3 mt-4">{[['react_vite_tailwind','React + Vite + Tailwind','Fast, flexible, beginner-friendly'],['nextjs_supabase','Next.js + Supabase','Full-stack SSR + PostgreSQL']].map(([value,name,description]) => <label key={value} className={`p-4 rounded-2xl border cursor-pointer ${techStack===value?'bg-violet-500/8 border-violet-400/25':'bg-black/10 border-white/5'}`}><div className="flex gap-3"><input type="radio" name="stack" checked={techStack===value} onChange={() => setTechStack(value as TechStackPreference)} /><div><div className="text-xs font-semibold text-white">{name}</div><div className="text-[10px] text-slate-500 mt-1">{description}</div></div></div></label>)}</div>
-              <div className="grid sm:grid-cols-2 gap-4 mt-4"><Field label="Target deadline" helper="Optional—helps Mentor AI prioritize the MVP"><input value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="e.g. Hackathon tomorrow / 2 weeks / no rush" className={inputClass} /></Field><div className="p-4 rounded-2xl bg-cyan-500/[.035] border border-cyan-400/10"><div className="text-[10px] text-cyan-200 font-semibold flex items-center gap-2"><CalendarClock className="w-3.5 h-3.5" /> Mentor AI will prioritize scope</div><p className="text-[10px] text-slate-500 mt-2 leading-5">A short deadline produces a smaller MVP-first roadmap. More time allows stronger testing, polish, and optional features.</p></div></div>
-            </section>
-
-            {generationError && <div className="p-4 bg-rose-950/30 border border-rose-800/50 rounded-2xl"><div className="flex gap-2.5 text-xs text-rose-200"><AlertCircle className="w-4 h-4 text-rose-400 shrink-0" /><div><div className="font-semibold">Project generation needs attention</div><p className="text-[11px] text-rose-300 mt-1">{generationError}</p></div></div><div className="flex gap-2 mt-3"><button type="button" onClick={() => handleGenerate()} className="px-3 py-2 rounded-xl bg-rose-600 text-xs font-semibold text-white flex items-center gap-1.5"><RefreshCw className="w-3.5 h-3.5" /> Retry</button><button type="button" onClick={() => setGenerationError(null)} className="px-3 py-2 text-xs text-rose-300">Dismiss</button></div></div>}
-
-            {isGenerating ? <div className="p-6 glass-panel rounded-3xl text-center"><Sparkles className="w-6 h-6 text-violet-300 animate-spin mx-auto" /><div className="text-sm font-bold text-white mt-3">Mentor AI is building your project blueprint</div><div className="text-[11px] text-violet-200 font-mono mt-2">{stepMessage}</div><div className="h-1.5 rounded-full bg-black/30 overflow-hidden mt-4 max-w-md mx-auto"><div className="h-full w-2/3 rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 animate-pulse" /></div></div> : <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-8"><button type="button" onClick={() => onNavigate('landing')} className="px-4 py-3 text-xs text-slate-500 hover:text-white">Cancel</button><button type="submit" disabled={!appIdea.trim()} className="min-h-12 px-6 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 border border-violet-300/20 shadow-[0_15px_45px_rgba(124,58,237,.25)] text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-40"><Sparkles className="w-4 h-4" /> Generate Complete Project with Mentor AI <ArrowRight className="w-4 h-4" /></button></div>}
-          </form>
-
-          <aside className="lg:sticky lg:top-20 space-y-4">
-            <section className="glass-panel rounded-3xl p-5"><div className="flex items-center gap-2 text-xs font-bold text-white"><Sparkles className="w-4 h-4 text-violet-300" /> What Mentor AI will create</div><div className="space-y-3 mt-4">{['Product summary & target users','Pages and user journeys','Frontend component plan','Backend APIs & data model','Authentication & security','Build With DevMentor execution guide','Frontend / backend / database copy prompts','Task-specific AI tool recommendations','Verification checkpoints & failure help','Roadmap, testing & deployment plan'].map((item,i)=><div key={item} className="flex gap-2.5 text-[10px] text-slate-400"><span className="w-5 h-5 rounded-md bg-violet-500/8 border border-violet-400/12 grid place-items-center text-violet-300 font-mono shrink-0">{i+1}</span><span className="pt-0.5">{item}</span></div>)}</div></section>
-            <section className="glass-panel rounded-3xl p-5"><div className="text-xs font-bold text-white flex items-center gap-2"><ListChecks className="w-4 h-4 text-cyan-300" /> Write your real requirements</div><p className="text-[10px] text-slate-500 mt-2 leading-5">Describe the actual product you want. Empty optional fields stay unknown instead of being replaced by a sample project.</p><div className="space-y-2 mt-4 text-[10px] text-slate-400">{['Who uses it and what problem do they have?','What must the first useful version do?','What data belongs to each user or role?','What must happen on the trusted backend?','What needs authentication, security, AI, realtime, payments, or deployment?'].map((item)=><div key={item} className="rounded-xl border border-white/5 bg-black/10 p-3">{item}</div>)}</div></section>
-            <section className="rounded-3xl p-5 bg-gradient-to-br from-violet-500/8 to-cyan-500/5 border border-violet-400/12"><div className="text-xs font-bold text-white flex items-center gap-2"><DevMentorLogoIcon className="w-4 h-4" /> You can write simply</div><p className="text-[10px] text-slate-400 mt-2 leading-5">You do not need technical words. Write what you want in normal language. DevMentor will choose the architecture, then open Build With DevMentor with the exact implementation order, prompts, tools, checks, and failure help.</p></section>
-          </aside>
+          <h1>
+            DevMentor <span>Project Discovery</span>
+          </h1>
+          <p>Think out loud. We’ll work out what to build, together.</p>
         </div>
+        <div className="discovery-session-actions">
+          <span>
+            {durable ? 'Draft saved on this browser' : 'Session only · browser storage unavailable'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setRestartOpen(true)}
+            disabled={busy}
+            className="discovery-quiet"
+          >
+            <RotateCcw size={14} /> Restart
+          </button>
+        </div>
+      </header>
+      {restartOpen && (
+        <div className="discovery-restart" role="alert">
+          <span>Start a new discovery? This replaces the saved conversation on this browser.</span>
+          <button
+            type="button"
+            className="discovery-secondary"
+            onClick={() => {
+              setDraft(newDiscovery());
+              setInput('');
+              setEditing(null);
+              setReference(null);
+              setError('');
+              prepared.current = null;
+              setRestartOpen(false);
+            }}
+          >
+            Start over
+          </button>
+          <button type="button" className="discovery-quiet" onClick={() => setRestartOpen(false)}>
+            Keep discovery
+          </button>
+        </div>
+      )}
+      <DiscoveryProgress draft={draft} stage={current?.stage || 'Review'} />
+      <div className="discovery-layout">
+        <section
+          className="discovery-conversation"
+          aria-label="Project discovery conversation"
+          aria-busy={busy}
+        >
+          <div className="discovery-conversation-bar">
+            <span>
+              <Sparkles size={14} /> Project architect
+            </span>
+            <span>Guided discovery · works offline</span>
+          </div>
+          <div
+            className="discovery-transcript"
+            ref={transcriptRef}
+            role="log"
+            aria-label="Discovery messages"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
+            {answered
+              .filter((q) => q.id !== editing?.id)
+              .map((question) => (
+                <React.Fragment key={question.id}>
+                  <ConversationMessage role="architect">{question.prompt}</ConversationMessage>
+                  <ConversationMessage
+                    role="user"
+                    label={question.label}
+                    onEdit={busy ? undefined : () => edit(question)}
+                  >
+                    {draft.skipped.includes(question.id)
+                      ? 'Recommend this for me'
+                      : draft.answers[question.id]}
+                  </ConversationMessage>
+                  {acknowledgement(draft, question.id) && (
+                    <ConversationMessage role="architect">
+                      {acknowledgement(draft, question.id)}
+                    </ConversationMessage>
+                  )}
+                </React.Fragment>
+              ))}
+            {current && (
+              <div
+                ref={questionRef}
+                key={`${current.id}:${editing ? 'edit' : 'next'}`}
+                className="discovery-current-question"
+              >
+                <ConversationMessage role="architect">
+                  {editing && (
+                    <span className="discovery-editing">
+                      Editing an earlier answer · other answers stay saved
+                    </span>
+                  )}
+                  {current.prompt}
+                </ConversationMessage>
+              </div>
+            )}
+            {review && (
+              <ConversationMessage role="architect">
+                We have enough to plan {d.title}. I’ve pulled your requirements and recommendations
+                together below. You can still edit any answer.
+              </ConversationMessage>
+            )}
+          </div>
+          {!review && current && (
+            <form
+              data-discovery-question={current.id}
+              className="discovery-composer"
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+              }}
+            >
+              <QuickReplies
+                choices={current.replies}
+                onChoose={(answer) => submit(answer)}
+                disabled={busy}
+              />
+              <label htmlFor="discovery-answer">
+                {editing
+                  ? `Edit ${current.label.toLowerCase()}`
+                  : current.id === 'idea'
+                    ? 'Describe your idea'
+                    : 'Your answer'}
+              </label>
+              <div className="discovery-input-wrap">
+                <textarea
+                  ref={inputRef}
+                  id="discovery-answer"
+                  rows={current.id === 'idea' ? 3 : 2}
+                  value={input}
+                  maxLength={4000}
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder={
+                    current.id === 'idea' ? 'Describe your idea…' : 'Tell me in your own words…'
+                  }
+                  disabled={busy}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      submit();
+                    }
+                  }}
+                />
+                <button
+                  type="submit"
+                  aria-label={editing ? 'Save answer' : 'Send answer'}
+                  disabled={busy || !input.trim()}
+                >
+                  <ArrowUp size={18} />
+                </button>
+              </div>
+              <div className="discovery-composer-footer">
+                <span>
+                  {current.hint}
+                  <small>Enter to send · Shift+Enter for a new line</small>
+                </span>
+                <div>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="discovery-quiet"
+                      onClick={() => {
+                        setEditing(null);
+                        setInput('');
+                      }}
+                    >
+                      Cancel edit
+                    </button>
+                  )}
+                  {current.optional && (
+                    <button
+                      type="button"
+                      className="discovery-quiet"
+                      onClick={() => submit('', true)}
+                    >
+                      Skip for now
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+          )}
+          <div className="discovery-conversation-footer">
+            {answered.length > 0 && (
+              <button
+                type="button"
+                className="discovery-quiet"
+                disabled={busy}
+                onClick={() => edit(answered[answered.length - 1])}
+              >
+                <ArrowLeft size={13} /> Previous answer
+              </button>
+            )}
+            <button
+              type="button"
+              className="discovery-quiet"
+              disabled={busy}
+              onClick={() => onNavigate(user ? 'projects' : 'landing')}
+            >
+              Continue later
+            </button>
+          </div>
+        </section>
+        <ProjectUnderstanding draft={draft} />
+        {review && (
+          <div className="discovery-review-area">
+            <fieldset disabled={busy || referenceBusy}>
+              <ProjectReview
+                draft={draft}
+                onEdit={edit}
+                onGenerate={() => void generate()}
+                busy={busy || referenceBusy || authLoading}
+                signedIn={Boolean(user)}
+              />
+              <details className="discovery-details">
+                <summary>
+                  Fine-tune the name, design & technical preferences <span>Optional</span>
+                </summary>
+                <div className="discovery-detail-fields">
+                  <label>
+                    Project name
+                    <input
+                      maxLength={120}
+                      value={draft.details.title}
+                      placeholder={d.title}
+                      onChange={(e) => changeDetails('title', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Design style
+                    <input
+                      maxLength={1000}
+                      value={draft.details.designStyle}
+                      placeholder="Describe the look and feel"
+                      onChange={(e) => changeDetails('designStyle', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Colors
+                    <input
+                      maxLength={1000}
+                      value={draft.details.colorPreference}
+                      placeholder="Your brand or preferred colors"
+                      onChange={(e) => changeDetails('colorPreference', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Inspiration
+                    <input
+                      maxLength={1000}
+                      value={draft.details.inspiration}
+                      placeholder="Design references or products you like"
+                      onChange={(e) => changeDetails('inspiration', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Target deadline
+                    <input
+                      maxLength={200}
+                      value={draft.details.deadline}
+                      placeholder="No rush, two weeks, a hackathon…"
+                      onChange={(e) => changeDetails('deadline', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Stack preference
+                    <select
+                      value={draft.details.techStack}
+                      onChange={(e) =>
+                        changeDetails('techStack', e.target.value as TechStackPreference)
+                      }
+                    >
+                      <option value="">Use the recommendation</option>
+                      <option value="react_vite_tailwind">React + Vite + Firebase</option>
+                      <option value="nextjs_supabase">Next.js + Supabase</option>
+                      <option value="mern_stack">React + Express + MongoDB</option>
+                      <option value="python_fastapi_react">React + Python FastAPI</option>
+                    </select>
+                  </label>
+                  {(
+                    [
+                      'frontendRequirements',
+                      'backendRequirements',
+                      'databaseRequirements',
+                      'securityRequirements',
+                    ] as const
+                  ).map((key) => (
+                    <label key={key}>
+                      {key.replace('Requirements', ' requirements')}
+                      <textarea
+                        rows={2}
+                        maxLength={4000}
+                        value={draft.details[key]}
+                        onChange={(e) => changeDetails(key, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                  <div className="discovery-reference">
+                    <label htmlFor="discovery-reference">
+                      UI reference image <span>(optional, not saved with the draft)</span>
+                    </label>
+                    <input
+                      ref={fileRef}
+                      id="discovery-reference"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => void attach(e.target.files?.[0])}
+                    />
+                    {reference ? (
+                      <div>
+                        <img src={reference.data} alt="Your UI design reference" />
+                        <span>{reference.name}</span>
+                        <button
+                          type="button"
+                          className="discovery-quiet"
+                          aria-label="Remove reference image"
+                          onClick={() => {
+                            setReference(null);
+                            prepared.current = null;
+                            if (fileRef.current) fileRef.current.value = '';
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <p>
+                        <ImagePlus size={14} /> PNG, JPG or WebP · up to 2.5 MB. Reattach after
+                        refresh or leaving discovery.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </details>
+            </fieldset>
+          </div>
+        )}
       </div>
+      {busy && (
+        <div className="discovery-generation" role="status">
+          <LoaderCircle size={19} className="discovery-spinner" />
+          <div>
+            <strong>Building your project blueprint</strong>
+            <p>{status}</p>
+          </div>
+        </div>
+      )}
+      {error && (
+        <div className="discovery-error" role="alert">
+          <AlertCircle size={18} />
+          <div>
+            <strong>Your discovery is safe</strong>
+            <p>{error}</p>
+            {review && (
+              <button
+                type="button"
+                className="discovery-secondary"
+                disabled={busy}
+                onClick={() => void generate()}
+              >
+                Retry project creation
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="discovery-quiet"
+            aria-label="Dismiss error"
+            onClick={() => setError('')}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      <footer className="discovery-bottom-note">
+        <Check size={13} /> Your idea stays yours. No project is created until you confirm.
+      </footer>
     </div>
   );
 };
-
-const Field: React.FC<{ label: string; helper?: string; children: React.ReactNode }> = ({ label, helper, children }) => <label className="block"><div className="flex items-end justify-between gap-3 mb-1.5"><span className="text-xs font-semibold text-slate-300">{label}</span>{helper && <span className="text-[9px] text-slate-600 text-right">{helper}</span>}</div>{children}</label>;

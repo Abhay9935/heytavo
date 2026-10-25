@@ -60,7 +60,6 @@ export const DevMentorCore3D:React.FC = () => {
             </g>
             <g fill="#a5f3fc"><circle cx="18" cy="80" r="2"/><circle cx="142" cy="80" r="2"/><circle cx="77" cy="12" r="2"/><circle cx="77" cy="147" r="2"/></g>
           </svg>
-          <div className="dm-core-nucleus"><span/><i/></div>
           <div className="dm-core-circuit" aria-hidden="true"><i/><i/><i/><i/></div>
         </div>
         <div className="dm-core-depth dm-core-depth-front" aria-hidden="true"/>

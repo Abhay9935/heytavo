@@ -1,6 +1,7 @@
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
 import assert from 'node:assert/strict';
+import { completeDiscovery, runDiscoveryChecks, runLandingChecks } from './discoveryBrowser';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
@@ -39,7 +40,7 @@ const server = await createServer(mergeConfig(config.config, {
       export async function saveAiExperiments(uid,pid,rows){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const map=new Map((await getAiExperiments(uid,pid)).map(row=>[row.id,row]));rows.forEach(row=>map.set(row.id,row));const next=[...map.values()].slice(0,10);localStorage.setItem(key(uid,pid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
-      export async function generateBlueprintWithFirebaseAI(params){if(window.__AUDIT_BLUEPRINT_MODE__==='unavailable')throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit'},model:'audit-model'};}
+      export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
       export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
       export function AuthProvider({children}){const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);return React.createElement(C.Provider,{value:{user,loading:false,authError:null,isConfigured:true,clearError(){},signInWithGoogle:async()=>setUser(account),signOut:async()=>setUser(null)}},children)}export const useAuth=()=>React.useContext(C);`;
@@ -47,7 +48,7 @@ const server = await createServer(mergeConfig(config.config, {
       export const syncUserToFirestore=async()=>{};
       const cloud=()=>{try{const saved=localStorage.getItem('__audit_cloud_projects');if(saved!==null)return JSON.parse(saved);}catch{}return window.__AUDIT_PROJECTS__||[];};
       export const getUserProjects=async()=>{if(window.__AUDIT_LOAD_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});return cloud();};
-      export const createProjectWithBlueprint=async(uid,project)=>{const owned={...project,ownerId:uid};localStorage.setItem('__audit_cloud_projects',JSON.stringify([owned,...cloud()]));return {project:owned,projectId:project.id};};
+      export const createProjectWithBlueprint=async(uid,project)=>{const attempts=JSON.parse(localStorage.getItem('__audit_create_attempts')||'[]');localStorage.setItem('__audit_create_attempts',JSON.stringify([...attempts,project.id]));if(window.__AUDIT_CREATE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const owned={...project,ownerId:uid};localStorage.setItem('__audit_cloud_projects',JSON.stringify([owned,...cloud()]));return {project:owned,projectId:project.id};};
       export const getProjectRoadmapProgress=async()=>({});export const recordRoadmapProgress=async()=>{};
       export const updateProjectWithBlueprint=async(uid,project)=>{if(window.__AUDIT_SAVE_ERROR__)throw new Error('Audit: save denied');localStorage.setItem('__audit_cloud_projects',JSON.stringify(cloud().map(row=>row.id===project.id?project:row)));};
       export const deleteProjectForUser=async(uid,pid)=>{if(window.__AUDIT_DELETE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});if(window.__AUDIT_HOLD_DELETE__)await new Promise(resolve=>{window.__AUDIT_FINISH_DELETE__=resolve;});localStorage.setItem('__audit_cloud_projects',JSON.stringify(cloud().filter(row=>row.id!==pid)));};export const getGeneratedPrompts=async()=>JSON.parse(localStorage.getItem('__audit_prompts')||'[]');export const recordGeneratedPrompt=async(uid,pid,prompt,category,targetTool,title)=>{if(window.__AUDIT_PROMPT_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const rows=await getGeneratedPrompts();localStorage.setItem('__audit_prompts',JSON.stringify([{id:String(Date.now()),prompt,category,targetTool,title},...rows]));};`;
@@ -72,7 +73,7 @@ let labMode = 'success';
 let blueprintMode = 'success';
 const watch = (page: Page) => {
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503) errors.push(text); });
+  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
 };
 async function ready(page: Page, screen: string) {
   await page.locator(`main[data-screen="${screen}"]`).waitFor();
@@ -228,13 +229,14 @@ try {
     }, { fixtures, mode });
     await context.route('**/api/**', (route) => {
       const url=route.request().url();
+      if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='network-failure')return route.abort('failed');
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='unavailable'){
         return route.fulfill({status:503,json:{success:false,error:'Mentor AI is temporarily unavailable.'}});
       }
       const body=route.request().postData()||'';
       const payload=JSON.parse(body||'{}');const context=String(payload.contextPage||'');const message=String(payload.message||'');
       const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');
-      return route.fulfill({json:{success:true,blueprint:{projectName:'Created in audit'},answer:context==='Feature Builder'?featureAnswer:message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response',mode:lab&&labMode==='no-key'?'no-key-fallback':lab&&labMode==='unavailable'?'gemini-unavailable-fallback':'test'}});
+      return route.fulfill({json:{success:true,blueprint:{projectName:'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},answer:context==='Feature Builder'?featureAnswer:message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response',mode:lab&&labMode==='no-key'?'no-key-fallback':lab&&labMode==='unavailable'?'gemini-unavailable-fallback':'test'}});
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
@@ -299,9 +301,8 @@ try {
       await page.getByText('Feature: Dark mode', { exact: true }).waitFor();
       // Creation is exercised with a controlled model response and cloud write.
       await page.goto(`${base}/?screen=create_project`); await ready(page, 'create_project');
-      await page.getByPlaceholder('e.g. DevMentor AI').fill('Created in audit');
-      await page.getByPlaceholder('Example: I want a platform', { exact: false }).fill('Track campus issues with owner-scoped tasks');
-      await page.getByRole('button', { name: 'Generate Complete Project with Mentor AI' }).click();
+      await completeDiscovery(page, 'Track campus issues with owner-scoped tasks', 'Created in audit');
+      await page.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
       await ready(page, 'build_guide');
       // Delete the selected project without falling back to an unrelated screen.
       await page.locator('[data-screen-link="projects"]').click(); await ready(page, 'projects');
@@ -316,11 +317,10 @@ try {
       // A temporary Mentor AI outage must not block project creation. DevMentor
       // should create and persist its deterministic fallback blueprint instead.
       blueprintMode='unavailable';
-      await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
-      await page.getByPlaceholder('e.g. DevMentor AI').fill('Fallback in audit');
-      await page.getByPlaceholder('Example: I want a platform', { exact: false }).fill('Track study goals while Mentor AI is temporarily unavailable');
-      await page.getByRole('button', { name: 'Generate Complete Project with Mentor AI' }).click();
+      await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
+      await completeDiscovery(page, 'Track study goals while Mentor AI is temporarily unavailable', 'Fallback in audit');
+      await page.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
       await ready(page,'build_guide');
       await page.locator('[data-screen-link="projects"]').click(); await ready(page,'projects');
       const fallbackCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Fallback in audit',exact:true})});
@@ -356,6 +356,7 @@ try {
       await page.getByRole('button', { name: 'Download', exact: true }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
+      await runDiscoveryChecks(page, base, async mode => { blueprintMode = mode; await page.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode); });
     }
     await context.close();
   }
@@ -368,6 +369,29 @@ try {
   await page.goto(`${base}/?screen=architecture_spec`); await ready(page, 'login');
   await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'architecture_spec');
   await context.close();
+  // The public CTA starts discovery immediately. Sign-in is deferred until save,
+  // and this tab's guest answers must survive the authentication handoff.
+  const guest = await browser.newContext();
+  await guest.addInitScript(() => { if (window.top === window.self) Object.assign(window, { __AUDIT_AUTH__: false, __AUDIT_PROJECTS__: [] }); });
+  await guest.route('**/api/**', route => route.fulfill({ json: { success: true } }));
+  await guest.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, route => route.fulfill({ body: '' }));
+  const guestPage = await guest.newPage(); watch(guestPage);
+  await runLandingChecks(guestPage, base);
+  await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
+  await guestPage.getByRole('region').getByRole('button', { name: 'Start Building', exact: true }).click();
+  await ready(guestPage, 'create_project');
+  await completeDiscovery(guestPage, 'Personal developer portfolio', undefined, { features: 'Public work, biography, contact links' });
+  assert.equal(await guestPage.evaluate(() => localStorage.getItem('__audit_cloud_projects')), null, 'Discovery does not write projects');
+  await guestPage.getByRole('button', { name: 'Sign in & generate blueprint', exact: true }).click();
+  await ready(guestPage, 'login');
+  await guestPage.getByRole('button', { name: /Google/ }).click();
+  await ready(guestPage, 'create_project');
+  await guestPage.getByRole('heading', { name: 'Here’s what I understand' }).waitFor();
+  assert.ok(await guestPage.getByText('Public work, biography, contact links', { exact: true }).count());
+  await guestPage.getByRole('button', { name: 'Generate My Project Blueprint', exact: true }).click();
+  await ready(guestPage, 'build_guide');
+  assert.equal(await guestPage.evaluate(() => JSON.parse(localStorage.getItem('__audit_cloud_projects') || '[]').length), 1);
+  await guest.close();
   const restricted = await browser.newContext();
   await restricted.addInitScript((fixtures) => { if (window.top !== window.self) return; Object.assign(window, { __AUDIT_PROJECTS__: fixtures }); Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Audit: storage blocked', 'SecurityError'); } }); }, fixtures);
   await restricted.route('**/api/**', (route) => route.fulfill({ json: { success: true } }));
