@@ -1,3 +1,4 @@
+import { userFacingError } from '../utils/userFacingError';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   User,
@@ -52,7 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }, (error) => {
       setUser(null);
-      setAuthError(error.message || 'Could not restore the Firebase session. Please sign in again.');
+      setAuthError(userFacingError(error, 'Could not restore the Firebase session. Please sign in again.'));
       setLoading(false);
     });
 
@@ -91,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (err.code === 'auth/cancelled-popup-request') {
         setAuthError('Sign-in request was superseded.');
       } else {
-        setAuthError(err.message || 'Failed to authenticate with Google.');
+        setAuthError(userFacingError(err, 'Failed to authenticate with Google.'));
       }
       throw err;
     } finally {
@@ -114,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
     } catch (err: any) {
       console.error('Sign-Out Error:', err);
-      setAuthError(err.message || 'Failed to sign out.');
+      setAuthError(userFacingError(err, 'Failed to sign out.'));
     } finally {
       setLoading(false);
     }

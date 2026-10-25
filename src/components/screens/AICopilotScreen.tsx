@@ -1,3 +1,4 @@
+import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, Sparkles, Upload, Image as ImageIcon, Bug, WandSparkles, ShieldCheck, BookOpen, Rocket, Paperclip, X, MessageSquareText, ListChecks, Lightbulb, Workflow } from 'lucide-react';
@@ -36,13 +37,13 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
     let active=true;
     if(!user?.uid){setMessages([]);setHistoryLoading(false);return;}
     setHistoryLoading(true);setHistoryError('');
-    getAiConversation(user.uid,project.id).then((items)=>{if(active)setMessages(items);}).catch((error)=>{if(active)setHistoryError(error?.message||'Could not load Mentor AI history.');}).finally(()=>{if(active)setHistoryLoading(false);});
+    getAiConversation(user.uid,project.id).then((items)=>{if(active)setMessages(items);}).catch((error)=>{if(active)setHistoryError(userFacingError(error, 'Could not load Mentor AI history.'));}).finally(()=>{if(active)setHistoryLoading(false);});
     return()=>{active=false;};
   },[user?.uid,project.id]);
 
   const persistMessages=(next:ChatMessage[])=>{
     if(!user?.uid)return;
-    saveAiConversation(user.uid,project.id,next.slice(-40)).catch((error)=>setHistoryError(error?.message||'Mentor AI history could not be saved.'));
+    saveAiConversation(user.uid,project.id,next.slice(-40)).catch((error)=>setHistoryError(userFacingError(error, 'Mentor AI history could not be saved.')));
   };
 
   useEffect(() => {
@@ -92,9 +93,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onNav
       setMessages((prev) => { const next=[...prev,assistantMessage]; persistMessages(next); return next; });
       if (user?.uid) recordActivity(user.uid, { type:'ai', title:'Mentor AI guidance received', detail:text.slice(0,180), projectId:project.id, screen:'ai_copilot', severity:'info' });
     } catch (error: any) {
-      const message = error?.message || 'I could not reach Mentor AI. Try again or open the Error Decoder.';
+      const message = userFacingError(error, 'Mentor AI could not answer. Please retry.');
       setHistoryError(message);
-      if (user?.uid) recordErrorActivity(user.uid, `Mentor AI API: ${message}`, 'ai_copilot', project.id);
+      if (user?.uid) recordErrorActivity(user.uid, `Mentor AI API: ${error instanceof Error ? error.message : String(error)}`, 'ai_copilot', project.id);
     } finally {
       setLoading(false);
     }

@@ -104,11 +104,11 @@ export const DatabasePlannerScreen: React.FC<{ project: Project }> = ({ project 
 
       {view === 'fields' && active && <section className="grid xl:grid-cols-[300px_1fr] gap-4">
         <aside className="rounded-3xl border border-white/6 bg-black/15 p-3 space-y-2">{tables.map((table) => <button key={table.id} onClick={() => setSelectedId(table.id)} className={`w-full rounded-xl border p-3 text-left ${active.id === table.id ? 'border-blue-400/25 bg-blue-500/8' : 'border-white/5 bg-slate-950/60'}`}><div className="text-xs font-semibold text-white">{table.name}</div><div className="text-[9px] text-slate-600 mt-1">{table.fields.length} fields</div></button>)}</aside>
-        <main className="rounded-3xl border border-white/6 bg-slate-950/65 overflow-hidden">
+        <div className="rounded-3xl border border-white/6 bg-slate-950/65 overflow-hidden">
           <div className="p-5 border-b border-white/5"><div className="text-[9px] uppercase text-blue-300">Selected entity</div><h2 className="text-xl font-bold text-white mt-1">{active.name}</h2><p className="text-[10px] text-slate-500 mt-2">{active.description}</p></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs"><thead className="bg-black/20 text-[9px] uppercase text-slate-600"><tr><th className="p-3 text-left">Field</th><th className="p-3 text-left">Type</th><th className="p-3 text-left">Key</th><th className="p-3 text-left">Nullable</th><th className="p-3 text-left">Purpose</th></tr></thead><tbody className="divide-y divide-white/5">{active.fields.map((field) => <tr key={field.name}><td className="p-3 font-mono text-white">{field.name}</td><td className="p-3 text-blue-200">{field.type}</td><td className="p-3">{field.isPrimary ? <span className="text-amber-300">PRIMARY</span> : field.isForeign ? <span className="text-cyan-300">FOREIGN</span> : <span className="text-slate-700">—</span>}</td><td className="p-3 text-slate-500">{field.isNullable ? 'Yes' : 'No'}</td><td className="p-3 text-slate-400">{field.description}</td></tr>)}</tbody></table></div>
           <div className="p-5 border-t border-white/5"><div className="text-[9px] uppercase text-slate-600">Sample record</div><pre className="mt-3 rounded-2xl border border-white/5 bg-[#050814] p-4 text-[10px] text-emerald-200 overflow-x-auto">{JSON.stringify(active.sampleRow, null, 2)}</pre></div>
-        </main>
+        </div>
       </section>}
 
       {view === 'relations' && <section className="rounded-3xl border border-white/6 bg-black/15 p-5">

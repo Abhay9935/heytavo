@@ -151,7 +151,7 @@ export const Header: React.FC<HeaderProps> = ({
       <header className="spatial-header sticky top-0 z-40 w-full h-14 px-3 md:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 shrink-0">
           {isProjectView && (
-            <button onClick={onToggleSidebarMobile} className="md:hidden p-1.5 text-slate-400 hover:text-white rounded-lg border border-transparent hover:border-violet-400/20" aria-label="Toggle navigation sidebar">
+            <button onClick={onToggleSidebarMobile} className="lg:hidden p-2.5 text-slate-400 hover:text-white rounded-lg border border-transparent hover:border-violet-400/20" aria-label="Toggle navigation sidebar">
               <Menu className="w-5 h-5" />
             </button>
           )}

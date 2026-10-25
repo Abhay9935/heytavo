@@ -11,6 +11,7 @@ assert.ok(host === '127.0.0.1' || host === 'localhost', 'Run these tests only ag
 const firestore = { host, port: Number(portText || 8080), rules: readFileSync('firestore.rules', 'utf8') };
 const testEnv = await initializeTestEnvironment({ projectId: 'demo-devmentor-project-loading', firestore });
 try {
+  await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, 'projects', 'healthy'), { ownerId: 'user-a', title: 'Healthy project', idea: 'Actual saved idea', createdAt: '2026-01-01T00:00:00Z' });
@@ -52,6 +53,7 @@ try {
 // correct collection. An empty new account must not query it at all.
 const restricted = await initializeTestEnvironment({ projectId: 'demo-devmentor-denied-blueprints', firestore: { ...firestore, rules: `rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { match /projects/{id} { allow read: if request.auth != null && resource.data.ownerId == request.auth.uid; } } }` } });
 try {
+  await restricted.clearFirestore();
   await restricted.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'projects', 'owned'), { ownerId: 'user-a', title: 'Owned' }));
   const db = restricted.authenticatedContext('user-a').firestore();
   await assert.rejects(loadOwnedProjects(db as unknown as Firestore, 'user-a'), (error: unknown) => error instanceof ProjectLoadError && error.code === 'permission-denied' && error.collectionName === 'blueprints');
@@ -63,6 +65,7 @@ try {
 const legacyRules = `rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { match /{collectionName}/{id} { allow read: if request.auth != null && resource.data.ownerId == request.auth.uid; } } }`;
 const legacy = await initializeTestEnvironment({ projectId: 'demo-devmentor-legacy-optional-state', firestore: { ...firestore, rules: legacyRules } });
 try {
+  await legacy.clearFirestore();
   await legacy.withSecurityRulesDisabled(async (context) => {
     for (const name of ['projectWorkspaceState','aiConversations','repositoryScans']) {
       await setDoc(doc(context.firestore(),name,'user-a_existing'),{ownerId:'user-a',projectId:'existing',marker:'saved-state'});

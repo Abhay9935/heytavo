@@ -1,3 +1,4 @@
+import { userFacingError } from '../../utils/userFacingError';
 import { Avatar } from '../ui/Avatar';
 import { storage } from '../../utils/browserStorage';
 import { useEffect, useMemo, useState } from 'react';
@@ -79,12 +80,15 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
   const [preferences,setPreferences]=useState<DeveloperPreferences>(defaultDeveloperPreferences);
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState('');
+  const [profileLoading,setProfileLoading]=useState(true);
+  const [loadFailed,setLoadFailed]=useState(false);
+  const [loadAttempt,setLoadAttempt]=useState(0);
   const [preview,setPreview]=useState(false);
   const skills=useMemo(()=>buildSkillInsights(courseProgress,practiceProgress).sort((a,b)=>b.score-a.score),[courseProgress,practiceProgress]);
   const topSkills=skills.filter((item)=>item.evidenceTotal>0).slice(0,6);
 
   useEffect(()=>{
-    let active=true;
+    let active=true;setProfileLoading(true);setLoadFailed(false);
     (async()=>{
       if(!user?.uid)return;
       try {
@@ -92,20 +96,20 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
         if(!active)return;
         setProfile({...profileData,fullName:profileData.fullName || user.displayName || '',photoUrl:profileData.photoUrl || user.photoURL || ''});
         setPreferences(prefs);
-      } catch(error){console.error('Profile load failed:',error);}
+      } catch(error){if(active){setLoadFailed(true);setNotice(userFacingError(error,'Profile could not be loaded. Retry before saving.'));}}finally{if(active)setProfileLoading(false);}
     })();
     return()=>{active=false;};
-  },[user?.uid,user?.displayName,user?.photoURL]);
+  },[user?.uid,user?.displayName,user?.photoURL,loadAttempt]);
 
   const save=async()=>{
-    if(!user?.uid)return;
+    if(!user?.uid||profileLoading||loadFailed||saving)return;
     setSaving(true);setNotice('');
     try{
       await Promise.all([saveDeveloperProfile(user.uid,profile),saveDeveloperPreferences(user.uid,preferences)]);
       storage.setItem('devmentor_private_profile',preferences.privateProfile?'on':'off');
       window.dispatchEvent(new Event('devmentor-preferences-changed'));
       setNotice('Profile saved to your Firebase account.');
-    }catch(error:any){setNotice(error?.message||'Profile could not be saved.');}
+    }catch(error:any){setNotice(userFacingError(error, 'Profile could not be saved.'));}
     finally{setSaving(false);}
   };
 
@@ -150,6 +154,8 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
   ].filter((item)=>safeUrl(item.value));
 
   return <div className="max-w-7xl mx-auto pb-16 space-y-6">
+    {profileLoading&&<p role="status" className="text-xs text-slate-400">Loading profile…</p>}
+    {loadFailed&&<div role="alert" className="text-xs text-amber-200">Profile could not be loaded. <button className="underline" onClick={()=>setLoadAttempt(value=>value+1)}>Retry profile</button></div>}
     <header className="rounded-[30px] p-6 sm:p-8 border border-violet-400/15 bg-gradient-to-r from-violet-950/55 via-slate-950 to-slate-950 relative overflow-hidden">
       <div className="absolute right-0 top-0 w-72 h-72 rounded-full bg-violet-500/8 blur-3xl"/>
       <div className="relative flex flex-col xl:flex-row xl:items-center gap-5">
@@ -180,7 +186,7 @@ export const ProfileScreen: React.FC<{ projects:Project[]; activeProject:Project
       <section className="glass-panel rounded-3xl p-5 sm:p-6"><div><h2 className="text-sm font-bold text-white">Portfolio & professional links</h2><p className="text-[10px] text-slate-500 mt-1">Add only links you want attached to your developer identity.</p></div><div className="grid gap-4 mt-5"><label><span className="text-[10px] text-slate-500">GitHub</span><input value={profile.githubUrl} onChange={(e)=>setProfile((prev)=>({...prev,githubUrl:e.target.value}))} placeholder="https://github.com/username" className={fieldClass}/></label><label><span className="text-[10px] text-slate-500">LinkedIn</span><input value={profile.linkedinUrl} onChange={(e)=>setProfile((prev)=>({...prev,linkedinUrl:e.target.value}))} placeholder="https://linkedin.com/in/..." className={fieldClass}/></label><label><span className="text-[10px] text-slate-500">Portfolio / website</span><input value={profile.portfolioUrl} onChange={(e)=>setProfile((prev)=>({...prev,portfolioUrl:e.target.value}))} placeholder="https://your-site.com" className={fieldClass}/></label><label><span className="text-[10px] text-slate-500">Resume link</span><input value={profile.resumeUrl} onChange={(e)=>setProfile((prev)=>({...prev,resumeUrl:e.target.value}))} placeholder="Google Drive, portfolio PDF, etc." className={fieldClass}/></label></div></section>
     </div>}
 
-    {!preview && <section className="glass-panel rounded-3xl p-5 sm:p-6"><div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><h2 className="text-sm font-bold text-white">Profile controls</h2><p className="text-[10px] text-slate-500 mt-1">Privacy status is stored with your account. DevMentor does not publish a profile automatically.</p></div><button type="button" onClick={()=>setPreferences((prev)=>({...prev,privateProfile:!prev.privateProfile}))} className={`px-4 py-2.5 rounded-xl border text-xs flex items-center gap-2 ${preferences.privateProfile?'border-amber-400/20 bg-amber-500/8 text-amber-100':'border-emerald-400/20 bg-emerald-500/8 text-emerald-100'}`}>{preferences.privateProfile?<Lock className="w-4 h-4"/>:<Globe className="w-4 h-4"/>}{preferences.privateProfile?'Private profile':'Public-ready profile'}</button></div><div className="flex flex-wrap items-center gap-3 mt-5"><button onClick={save} disabled={saving} className="px-4 py-2.5 rounded-xl bg-violet-600 text-xs font-semibold text-white flex items-center gap-2 disabled:opacity-50"><Save className="w-4 h-4"/>{saving?'Saving…':'Save profile'}</button><button onClick={()=>setPreview(true)} className="px-4 py-2.5 rounded-xl border border-white/7 text-xs text-slate-300">Preview portfolio</button>{notice&&<span className="text-[10px] text-cyan-200">{notice}</span>}</div></section>}
+    {!preview && <section className="glass-panel rounded-3xl p-5 sm:p-6"><div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><h2 className="text-sm font-bold text-white">Profile controls</h2><p className="text-[10px] text-slate-500 mt-1">Privacy status is stored with your account. DevMentor does not publish a profile automatically.</p></div><button type="button" onClick={()=>setPreferences((prev)=>({...prev,privateProfile:!prev.privateProfile}))} className={`px-4 py-2.5 rounded-xl border text-xs flex items-center gap-2 ${preferences.privateProfile?'border-amber-400/20 bg-amber-500/8 text-amber-100':'border-emerald-400/20 bg-emerald-500/8 text-emerald-100'}`}>{preferences.privateProfile?<Lock className="w-4 h-4"/>:<Globe className="w-4 h-4"/>}{preferences.privateProfile?'Private profile':'Public-ready profile'}</button></div><div className="flex flex-wrap items-center gap-3 mt-5"><button onClick={save} disabled={saving||profileLoading||loadFailed} className="px-4 py-2.5 rounded-xl bg-violet-600 text-xs font-semibold text-white flex items-center gap-2 disabled:opacity-50"><Save className="w-4 h-4"/>{saving?'Saving…':'Save profile'}</button><button onClick={()=>setPreview(true)} className="px-4 py-2.5 rounded-xl border border-white/7 text-xs text-slate-300">Preview portfolio</button>{notice&&<span className="text-[10px] text-cyan-200">{notice}</span>}</div></section>}
 
     <section className="glass-panel rounded-3xl p-5 sm:p-6"><div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><h2 className="text-sm font-bold text-white">Communication</h2><p className="text-[10px] text-slate-500 mt-1">Only your own verified account communication preferences are shown here.</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>onNavigate('whats_new')} className="px-3 py-2.5 rounded-xl border border-cyan-400/15 text-[10px] text-cyan-200">What's New</button><button onClick={()=>onNavigate('settings')} className="px-3 py-2.5 rounded-xl border border-violet-400/15 text-[10px] text-violet-200">Manage Notification Settings →</button></div></div><div className="grid sm:grid-cols-3 gap-3 mt-5"><div className="rounded-xl border border-white/5 bg-black/15 p-4"><div className="text-[9px] text-slate-600">Email</div><div className="text-xs text-slate-200 mt-1 break-all">{user?.email||'Not available'}</div></div><div className="rounded-xl border border-white/5 bg-black/15 p-4"><div className="text-[9px] text-slate-600">Important notices</div><div className={`text-xs font-semibold mt-1 ${preferences.notificationImportant&&preferences.emailImportant?'text-emerald-200':'text-amber-200'}`}>{preferences.notificationImportant?'In-app enabled':'In-app disabled'} · {preferences.emailImportant?'Email enabled':'Email disabled'}</div></div><div className="rounded-xl border border-white/5 bg-black/15 p-4"><div className="text-[9px] text-slate-600">Product updates</div><div className={`text-xs font-semibold mt-1 ${preferences.emailProductUpdates?'text-emerald-200':'text-slate-400'}`}>{preferences.notificationProductUpdates?'In-app enabled':'In-app disabled'} · {preferences.emailProductUpdates?'Email opted in':'Email off'}</div></div></div></section>
 

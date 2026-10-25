@@ -14,6 +14,11 @@ coverage/
 .env
 .env.*
 !.env.example
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
 
 # Firebase/local tooling
 .firebase/

@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where, type Firestore } from 'firebase/firestore';
+import { collection, getDocsFromServer, query, where, type Firestore } from 'firebase/firestore';
 import { EMPTY_PROJECT_ID } from '../data/emptyProject';
 
 type ProjectStateCollection = 'projectWorkspaceState' | 'aiConversations' | 'repositoryScans';
@@ -8,7 +8,7 @@ type ProjectStateCollection = 'projectWorkspaceState' | 'aiConversations' | 'rep
  * rules that reject a direct get of a nonexistent document. */
 export async function readOwnedProjectDocument(db: Firestore, name: ProjectStateCollection, userId: string, projectId: string) {
   if (!userId || !projectId || projectId === EMPTY_PROJECT_ID) return null;
-  const result = await getDocs(query(collection(db, name), where('ownerId', '==', userId), where('projectId', '==', projectId)));
+  const result = await getDocsFromServer(query(collection(db, name), where('ownerId', '==', userId), where('projectId', '==', projectId)));
   const canonical = result.docs.find((item) => item.id === `${userId}_${projectId}`) || result.docs[0];
   return canonical?.data() || null;
 }

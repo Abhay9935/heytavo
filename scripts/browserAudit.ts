@@ -1,7 +1,6 @@
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright-core';
 import { createServer, loadConfigFromFile, mergeConfig } from 'vite';
@@ -24,17 +23,30 @@ const server = await createServer(mergeConfig(config.config, {
   configFile: false, root, logLevel: 'warn',
   server: { port, host: '127.0.0.1', strictPort: true },
   plugins: [{ name: 'isolated-audit-services', enforce: 'pre', load(id: string) {
-    if (id === `${root}/src/firebase/projectWorkspaceStateService.ts`) return readFileSync(id, 'utf8').replace('  if (!userId', "  window.dispatchEvent(new CustomEvent('audit-project-state-read', {detail:{projectId}}));\n  if (!userId");
+    if (id === `${root}/src/firebase/projectWorkspaceStateService.ts`) return `
+      const key=(uid,pid)=>'__audit_workspace:'+uid+':'+pid;
+      export async function getProjectWorkspaceState(uid,pid){window.dispatchEvent(new CustomEvent('audit-project-state-read',{detail:{projectId:pid}}));return JSON.parse(localStorage.getItem(key(uid,pid))||'null')||{qaStatus:{},deploymentChecks:{},resolvedErrorIds:[]};}
+      export async function saveProjectWorkspaceState(uid,pid,patch){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});localStorage.setItem(key(uid,pid),JSON.stringify({...await getProjectWorkspaceState(uid,pid),...patch}));}
+      export const hydrateProjectWorkspaceState=async()=>({qaStatus:{},deploymentChecks:{},resolvedErrorIds:[]});`;
+    if (id === `${root}/src/firebase/errorCenterService.ts`) return `
+      const key=(uid,pid)=>'__audit_resolved:'+uid+':'+(pid||'global');
+      export const getResolvedErrors=async(uid,pid)=>JSON.parse(localStorage.getItem(key(uid,pid))||'[]');
+      export async function saveResolvedErrors(uid,ids,pid){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});localStorage.setItem(key(uid,pid),JSON.stringify(ids));}`;
+    if (id === `${root}/src/firebase/aiExperimentService.ts`) return `
+      const key=(uid,pid)=>'__audit_experiments:'+uid+':'+pid;
+      export const getAiExperiments=async(uid,pid)=>JSON.parse(localStorage.getItem(key(uid,pid))||'[]');
+      export async function saveAiExperiments(uid,pid,rows){if(window.__AUDIT_WORKSPACE_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const map=new Map((await getAiExperiments(uid,pid)).map(row=>[row.id,row]));rows.forEach(row=>map.set(row.id,row));const next=[...map.values()].slice(0,10);localStorage.setItem(key(uid,pid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
       export function AuthProvider({children}){const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);return React.createElement(C.Provider,{value:{user,loading:false,authError:null,isConfigured:true,clearError(){},signInWithGoogle:async()=>setUser(account),signOut:async()=>setUser(null)}},children)}export const useAuth=()=>React.useContext(C);`;
     if (id === `${root}/src/firebase/firestoreService.ts`) return `
       export const syncUserToFirestore=async()=>{};
-      export const getUserProjects=async()=>{if(window.__AUDIT_LOAD_ERROR__)throw new Error('Audit: offline');return window.__AUDIT_PROJECTS__||[]};
-      export const createProjectWithBlueprint=async(uid,project)=>({project:{...project,ownerId:uid},projectId:project.id});
+      const cloud=()=>{try{const saved=localStorage.getItem('__audit_cloud_projects');if(saved!==null)return JSON.parse(saved);}catch{}return window.__AUDIT_PROJECTS__||[];};
+      export const getUserProjects=async()=>{if(window.__AUDIT_LOAD_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});return cloud();};
+      export const createProjectWithBlueprint=async(uid,project)=>{const owned={...project,ownerId:uid};localStorage.setItem('__audit_cloud_projects',JSON.stringify([owned,...cloud()]));return {project:owned,projectId:project.id};};
       export const getProjectRoadmapProgress=async()=>({});export const recordRoadmapProgress=async()=>{};
-      export const updateProjectWithBlueprint=async()=>{if(window.__AUDIT_SAVE_ERROR__)throw new Error('Audit: save denied')};
-      export const deleteProjectForUser=async()=>{};export const recordGeneratedPrompt=async()=>{};`;
+      export const updateProjectWithBlueprint=async(uid,project)=>{if(window.__AUDIT_SAVE_ERROR__)throw new Error('Audit: save denied');localStorage.setItem('__audit_cloud_projects',JSON.stringify(cloud().map(row=>row.id===project.id?project:row)));};
+      export const deleteProjectForUser=async(uid,pid)=>{if(window.__AUDIT_DELETE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});if(window.__AUDIT_HOLD_DELETE__)await new Promise(resolve=>{window.__AUDIT_FINISH_DELETE__=resolve;});localStorage.setItem('__audit_cloud_projects',JSON.stringify(cloud().filter(row=>row.id!==pid)));};export const getGeneratedPrompts=async()=>JSON.parse(localStorage.getItem('__audit_prompts')||'[]');export const recordGeneratedPrompt=async(uid,pid,prompt,category,targetTool,title)=>{if(window.__AUDIT_PROMPT_SAVE_ERROR__)throw Object.assign(new Error('Missing or insufficient permissions.'),{code:'permission-denied'});const rows=await getGeneratedPrompts();localStorage.setItem('__audit_prompts',JSON.stringify([{id:String(Date.now()),prompt,category,targetTool,title},...rows]));};`;
   } }],
 }));
 await server.listen();
@@ -42,6 +54,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXE
 const results: Array<{ mode: string; id: string; heading: string[]; widths: number[] }> = [];
 const errors: string[] = [];
 let featureAnswer = '{}';
+let labMode = 'success';
 const watch = (page: Page) => {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error' && !message.text().includes('Audit: save denied')) errors.push(message.text()); });
@@ -52,9 +65,146 @@ async function ready(page: Page, screen: string) {
   assert.equal(await page.getByText(/hit an unexpected error|could not finish loading/).count(), 0, `${screen} crashed`);
 }
 
+
+async function qualityFlows(page: Page) {
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.getByLabel('Experiment name',{exact:true}).fill('Owner access experiment');
+  await page.getByLabel('Goal',{exact:true}).fill('Validate project ownership in a safe review');
+  await page.getByLabel('Expected output',{exact:true}).fill('An ownership review and verification plan');
+  await page.getByLabel('Constraints',{exact:true}).fill('Preserve working features');
+  await page.getByLabel('Test input',{exact:true}).fill('Account A must not access B');
+  await page.getByLabel('Prompt A',{exact:true}).fill('Review ownerId checks');
+  await page.getByRole('button',{name:'Improve with Mentor AI',exact:true}).click();
+  await page.getByText('Prompt improved. Review it before running.').waitFor();
+  assert.equal(await page.getByLabel('Prompt A',{exact:true}).inputValue(),'Audit improved prompt with project constraints');
+  await page.getByRole('checkbox',{name:'Compare Prompt A and Prompt B'}).check();
+  await page.getByLabel('Prompt B',{exact:true}).fill('Review request.auth.uid authorization');
+  await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
+  await page.getByText('Output A saved to cloud history.').waitFor();
+  await page.getByRole('button',{name:'Run Prompt B',exact:true}).click();
+  await page.getByText('Output B saved to cloud history.').waitFor();
+  await page.getByLabel('Correctness A',{exact:true}).selectOption('4');
+  await page.getByLabel('Safety B',{exact:true}).selectOption('5');
+  await page.getByLabel('Experiment notes',{exact:true}).fill('Review before production');
+  await page.getByRole('button',{name:'Save experiment',exact:true}).click();
+  await page.getByText('Experiment saved to cloud history.',{exact:true}).waitFor();
+  await page.reload();await ready(page,'ai_lab');
+  assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'Owner access experiment');
+  assert.equal(await page.getByLabel('Correctness A',{exact:true}).inputValue(),'4');
+  await page.getByRole('button',{name:'History (1)',exact:true}).click();
+  await page.getByRole('heading',{name:'AI Experiment History'}).waitFor();
+  await page.getByRole('button').filter({hasText:'Owner access experiment'}).click();
+  await page.locator('header select').selectOption('audit-beta');await ready(page,'ai_lab');
+  assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'','Experiments cannot leak across projects');
+  await page.locator('header select').selectOption('audit-alpha');await ready(page,'ai_lab');
+  assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'Owner access experiment');
+  await page.getByRole('button',{name:'Apply to project',exact:true}).first().click();
+  await page.getByText('Saved to the project’s Prompt Studio for review.').waitFor();
+  await page.getByRole('button',{name:'Convert to Roadmap Task',exact:true}).first().click();
+  await page.getByText('Added to Development Roadmap for review.').waitFor();
+  await page.locator('[data-screen-link="prompt_generator"]').click();await ready(page,'prompt_generator');
+  await page.getByRole('button').filter({hasText:'Owner access experiment · A'}).click();
+  await page.getByText('Reviewed experiment result:',{exact:false}).waitFor();
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_PROMPT_SAVE_ERROR__:true}));
+  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Saved',exact:true}).count(),0);
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_PROMPT_SAVE_ERROR__:false}));
+  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Saved',exact:true}).waitFor();
+  await page.reload();await ready(page,'prompt_generator');await page.getByRole('heading',{name:'Saved prompt contracts'}).waitFor();
+  assert.ok(await page.getByRole('button').filter({hasText:'Code / refactor: Improve one feature'}).count());
+  await page.locator('[data-screen-link="roadmap"]').click();await ready(page,'roadmap');
+  await page.getByText('Owner access experiment',{exact:true}).waitFor();
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.getByRole('button',{name:'Send to Mentor AI Chat',exact:true}).first().click();await ready(page,'ai_copilot');
+  assert.ok(await page.getByPlaceholder('Tell Mentor AI what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
+  assert.ok((await page.locator('main textarea').first().inputValue()).includes('Audit output A'));
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
+  await page.getByRole('button',{name:'Save experiment',exact:true}).click();
+  await page.getByRole('status').filter({hasText:'sign in again'}).waitFor();
+  assert.equal(await page.getByText('Missing or insufficient permissions.',{exact:true}).count(),0);
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
+  labMode='no-key';
+  await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
+  await page.getByText('Live experiments need a server-side Gemini key.',{exact:false}).waitFor();
+  assert.equal(await page.getByLabel('Output A',{exact:true}).innerText(),'Audit output A','No-key fallback must not replace a genuine result');
+  labMode='unavailable';
+  await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
+  await page.getByText('Mentor AI is temporarily unavailable.',{exact:false}).waitFor();
+  assert.equal(await page.getByLabel('Output A',{exact:true}).innerText(),'Audit output A');
+  labMode='success';
+  await page.getByRole('button',{name:'Draft Workspace',exact:true}).click();
+  await page.getByLabel('Experimental draft code').fill('// retained legacy draft tools');
+  await page.getByRole('button',{name:'Explain',exact:true}).click();
+  await page.getByText('Audit output A',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Copy',exact:true}).click();
+  await page.getByText('Copied.',{exact:true}).waitFor();
+
+  await page.goto(`${base}/?screen=error_center`);await ready(page,'error_center');
+  const evidence='Audit manual error evidence for project Alpha';
+  await page.getByLabel('Error details').fill(evidence);
+  await page.getByRole('button',{name:'Add to Error Center',exact:true}).click();
+  let article=page.locator('article').filter({hasText:evidence});await article.waitFor();
+  await page.reload();await ready(page,'error_center');
+  article=page.locator('article').filter({hasText:evidence});await article.waitFor();
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
+  await article.getByRole('button',{name:'Mark resolved',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();
+  assert.equal(await article.count(),1,'Failed cloud save must keep the error active');
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
+  await article.getByRole('button',{name:'Mark resolved',exact:true}).click();await article.waitFor({state:'detached'});
+  await page.reload();await ready(page,'error_center');assert.equal(await page.locator('article').filter({hasText:evidence}).count(),0);
+
+  await page.goto(`${base}/?screen=testing`);await ready(page,'testing');
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
+  await page.getByRole('button',{name:'Mark Passed',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('__audit_workspace:audit-user:audit-alpha')||'{}').qaStatus),undefined);
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
+  await page.getByRole('button',{name:'Mark Passed',exact:true}).click();
+  await page.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('__audit_workspace:audit-user:audit-alpha')||'{}').qaStatus||{}).includes('passed'));
+  await page.goto(`${base}/?screen=deployment`);await ready(page,'deployment');
+  const gate=page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true});
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));await gate.click();
+  await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();assert.equal(await gate.locator('.line-through').count(),0);
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));await gate.click();await gate.locator('.line-through').waitFor();
+  await page.reload();await ready(page,'deployment');await page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true}).locator('.line-through').waitFor();
+
+  await page.goto(`${base}/?screen=projects`);await ready(page,'projects');
+  let alpha=page.locator('article').filter({has:page.getByRole('heading',{name:'Audit Alpha',exact:true})});
+  await alpha.getByRole('button',{name:'Delete',exact:true}).click();
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_DELETE_ERROR__:true}));
+  await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
+  await page.getByRole('dialog').getByRole('alert').filter({hasText:'sign in again'}).waitFor();
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await alpha.count(),1);
+  await page.evaluate(()=>Object.assign(window,{__AUDIT_DELETE_ERROR__:false,__AUDIT_HOLD_DELETE__:true}));
+  for(const name of ['Audit Alpha','Audit Beta']){
+    const card=page.locator('article').filter({has:page.getByRole('heading',{name,exact:true})});
+    await card.getByRole('button',{name:'Delete',exact:true}).click();
+    await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
+    await page.getByRole('button',{name:'Deleting…',exact:true}).waitFor();
+    assert.ok(await page.locator('article').getByRole('button',{name:'Delete',exact:true}).evaluateAll(nodes=>nodes.every(node=>(node as HTMLButtonElement).disabled)),'Other project deletions stay disabled until the cloud commit finishes');
+    await page.evaluate(()=>{const finish=Reflect.get(window,'__AUDIT_FINISH_DELETE__');if(typeof finish==='function')finish();});
+    await card.waitFor({state:'detached'});
+    await page.getByRole('dialog').waitFor({state:'detached'});
+  }
+  await page.getByRole('heading',{name:'No projects yet',exact:true}).waitFor();
+  await page.reload();await ready(page,'projects');await page.getByRole('heading',{name:'No projects yet',exact:true}).waitFor();
+  await page.evaluate((fixtures)=>localStorage.setItem('devmentor_local_projects:audit-user',JSON.stringify(fixtures)),fixtures);
+  await page.addInitScript(()=>Object.assign(window,{__AUDIT_LOAD_ERROR__:true}));
+  await page.reload();await ready(page,'projects');await page.getByRole('heading',{name:'No projects yet',exact:true}).waitFor();
+  await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();
+  assert.equal(await page.getByText('Missing or insufficient permissions.',{exact:true}).count(),0,'Cloud errors must be translated');
+}
+
 try {
-  const ids = Object.keys(screenRegistry) as CanonicalScreenId[];
-  for (const mode of ['populated', 'empty', 'malformed']) {
+  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1';
+  const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
+  for (const mode of onlyFlows ? ['populated'] : ['populated', 'empty', 'malformed']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await context.addInitScript(({ fixtures, mode }) => {
       if (window.top !== window.self) return;
@@ -63,7 +213,12 @@ try {
       Object.assign(window, { __AUDIT_PROJECTS__: mode === 'empty' ? [] : mode === 'malformed' ? [{ id: 'audit-alpha', ownerId: 'audit-user', title: 'Legacy project', blueprint: { overview: { recommendedStack: null }, pages: [null, {}], frontend: { componentTree: [null, {}] }, backend: { endpoints: null }, database: { tables: [{}] }, roadmap: [{}, null], uiux: null, deployment: { primaryPlatform: null } } }] : fixtures });
       if (mode === 'malformed') for (const [key, value] of Object.entries({ devmentor_sidebar_collapsed_groups: 'null', devmentor_ai_toolkit: 'null', devmentor_ai_recent: '{}', 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
     }, { fixtures, mode });
-    await context.route('**/api/**', (route) => route.fulfill({ json: { success: true, blueprint: { projectName: 'Created in audit' }, answer: route.request().postData()?.includes('Feature Builder') ? featureAnswer : 'Audit assistant response', mode: 'test' } }));
+    await context.route('**/api/**', (route) => {
+      const body=route.request().postData()||'';
+      const payload=JSON.parse(body||'{}');const context=String(payload.contextPage||'');const message=String(payload.message||'');
+      const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');
+      return route.fulfill({json:{success:true,blueprint:{projectName:'Created in audit'},answer:context==='Feature Builder'?featureAnswer:message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response',mode:lab&&labMode==='no-key'?'no-key-fallback':lab&&labMode==='unavailable'?'gemini-unavailable-fallback':'test'}});
+    });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
     for (const id of ids) {
@@ -74,6 +229,7 @@ try {
       for (const width of widths) {
         await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${mode}/${id} overflows at ${width}px`);
+        if(mode==='populated'&&['landing','dashboard','ai_lab','error_center','architecture_spec','build_guide','profile','settings'].includes(id)&&[360,1440].includes(width)) {await mkdir('.debug/screenshots',{recursive:true});await page.screenshot({path:`.debug/screenshots/${id}-${width}.png`,animations:'disabled'});}
       }
       results.push({ mode, id, heading: await page.locator('main h1').allTextContents(), widths });
     }
@@ -111,7 +267,7 @@ try {
       await page.goto(`${base}/?screen=roadmap`); await ready(page, 'roadmap');
       await page.evaluate(() => Object.assign(window, { __AUDIT_SAVE_ERROR__: true }));
       const task = page.getByRole('button', { name: /^Mark .* as completed$/ }).first(); const label = await task.getAttribute('aria-label');
-      await task.click(); await page.getByRole('alert').filter({ hasText: 'Audit: save denied' }).waitFor();
+      await task.click(); await page.getByRole('alert').filter({ hasText: 'Could not save the roadmap. Please retry.' }).waitFor();
       assert.equal(await task.getAttribute('aria-label'), label);
       await page.evaluate(() => Object.assign(window, { __AUDIT_SAVE_ERROR__: false }));
       await task.click(); await page.getByRole('button', { name: label!.replace('as completed', 'as incomplete') }).waitFor();
@@ -136,6 +292,8 @@ try {
       await page.getByRole('button', { name: 'Delete permanently' }).click();
       await page.getByText('Project permanently deleted.', { exact: true }).waitFor();
       assert.equal(await page.locator('header select').inputValue(), 'audit-alpha');
+      await page.reload();await ready(page,'projects');
+      assert.equal(await page.getByRole('heading',{name:'Created in audit',exact:true}).count(),0,'Deleted project must stay deleted after refresh');
       await page.locator('[data-screen-link="learn"]').click(); await ready(page, 'learn');
       await page.evaluate((target) => { localStorage.setItem('devmentor_academy_target',target); window.dispatchEvent(new CustomEvent('devmentor-content-target',{detail:{screen:'learn'}})); }, `${academyCourses[0].id}:${academyCourses[0].lessons[0].id}`);
       await page.getByRole('heading', { name: academyCourses[0].lessons[0].title, exact: true }).waitFor();
@@ -144,7 +302,15 @@ try {
       // Phone drawer, notification popover and export controls remain reachable.
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.setViewportSize({ width: 360, height: 640 });
-      await page.getByRole('button', { name: 'Toggle navigation sidebar' }).click();
+      const menu=page.getByRole('button',{name:'Toggle navigation sidebar'});
+      await menu.click();
+      assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+      for(let i=0;i<45;i++)await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(()=>Boolean(document.querySelector('.dm-sidebar')?.contains(document.activeElement))),'Drawer must contain keyboard focus');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+      assert.ok(await menu.evaluate(node=>node===document.activeElement),'Focus returns to the menu button');
+      await menu.click();
       await page.locator('[data-screen-link="projects"]').click(); await ready(page, 'projects');
       await page.getByRole('button', { name: 'Notifications', exact: true }).click();
       await page.getByRole('dialog', { name: 'Notifications' }).waitFor();
@@ -152,7 +318,7 @@ try {
       await page.getByTitle('Export Blueprint').click();
       await page.getByRole('button', { name: 'Download', exact: true }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-
+      await qualityFlows(page);
     }
     await context.close();
   }
@@ -176,8 +342,8 @@ try {
   assert.equal(new Set(distinctScreens.map((row) => row.heading.join('|'))).size, distinctScreens.length, 'Unrelated screens rendered identical headings');
   assert.deepEqual(errors, [], 'Unexpected browser errors');
   await mkdir('.debug', { recursive: true });
-  await writeFile('.debug/application-audit.json', JSON.stringify({ testedAt: new Date().toISOString(), screens: ids.length, results, errors, note: 'Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration.' }, null, 2));
-  console.log(`Browser audit passed: ${ids.length} screens, 3 project-data modes, 8 viewport widths, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
+  await writeFile(onlyFlows ? '.debug/workspace-interactions.json' : '.debug/application-audit.json', JSON.stringify({ testedAt: new Date().toISOString(), screens: ids.length, results, errors, note: 'Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration.' }, null, 2));
+  console.log(`Browser audit passed: ${onlyFlows ? 'focused interaction checks' : `${ids.length} screens, 3 project-data modes, 8 viewport widths`}, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
 } finally {
   await browser.close(); await server.close();
 }

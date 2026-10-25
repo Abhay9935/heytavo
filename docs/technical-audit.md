@@ -4,6 +4,8 @@ Audit date: 2026-10-25 (Asia/Kolkata). Changes were made in `/workspace/devmento
 
 The React/Vite, custom screen navigation, Express, Firebase, existing screens and visual system are retained. No features were removed, and no placeholder pages or authentication bypasses were added to the application.
 
+The latest Firebase/deletion/Lab/landing follow-up, screen statuses, changed files and deployment instructions are in [workspace-quality-audit.md](workspace-quality-audit.md). The evidence below also documents the preceding navigation audit.
+
 ## Results and limits
 
 ```text

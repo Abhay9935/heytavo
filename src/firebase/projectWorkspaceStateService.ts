@@ -20,7 +20,7 @@ const cleanQa = (value: unknown): Record<string, QaStatus> => {
 
 const cleanChecks = (value: unknown): Record<string, boolean> => {
   if (!value || typeof value !== 'object') return {};
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, checked]) => [key, Boolean(checked)]));
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'));
 };
 
 export async function getProjectWorkspaceState(userId: string, projectId: string): Promise<ProjectWorkspaceState> {

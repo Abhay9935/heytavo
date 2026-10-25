@@ -1,3 +1,4 @@
+import { userFacingError } from '../../utils/userFacingError';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -203,7 +204,7 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({ onNavi
       onNavigate('build_guide');
     } catch (err: any) {
       console.error('Mentor AI generation error:', err);
-      setGenerationError(err.message || 'Failed to generate blueprint with Mentor AI.');
+      setGenerationError(userFacingError(err, 'Mentor AI could not create the project. Check the server AI configuration and retry.'));
     } finally {
       setIsGenerating(false);
     }

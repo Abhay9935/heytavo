@@ -23,6 +23,8 @@ import { screenRegistry, screenLabels, resolveScreenId } from './navigation/scre
 import { useScreenNavigation } from './navigation/useScreenNavigation';
 import { storage, session } from './utils/browserStorage';
 import { normalizeProjects } from './utils/normalizeProject';
+import { clearDeletedProjectCache, deletedProjectIds } from './utils/projectCache';
+import { userFacingError } from './utils/userFacingError';
 const LandingScreen = screenRegistry.landing.component;
 const LoginScreen = screenRegistry.login.component;
 const CreateProjectScreen = screenRegistry.create_project.component;
@@ -135,7 +137,7 @@ const localProjectsKey = (userId: string) => `devmentor_local_projects:${userId}
 function readLocalProjects(userId: string): Project[] {
   try {
     const value = JSON.parse(storage.getItem(localProjectsKey(userId)) || '[]');
-    return normalizeProjects(value, userId);
+    return normalizeProjects(value, userId).filter((project) => !deletedProjectIds(userId).includes(project.id));
   } catch {
     return [];
   }
@@ -143,7 +145,7 @@ function readLocalProjects(userId: string): Project[] {
 
 function saveLocalProjects(userId: string, projects: Project[]) {
   try {
-    const owned = projects.slice(0, 25);
+    const owned = projects.filter((project) => !deletedProjectIds(userId).includes(project.id)).slice(0, 25);
     storage.setItem(localProjectsKey(userId), JSON.stringify(owned));
   } catch {
     // Local recovery cache is best-effort only.
@@ -151,7 +153,7 @@ function saveLocalProjects(userId: string, projects: Project[]) {
 }
 
 function AppContent() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, signOut } = useAuth();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -227,7 +229,7 @@ function AppContent() {
 
         // Firestore is canonical whenever it can be reached. Local project data is
         // only a recovery cache and must never resurrect a deleted/unsaved project.
-        const canonicalProjects = normalizeProjects(firestoreProjects, user.uid);
+        const canonicalProjects = normalizeProjects(firestoreProjects, user.uid).filter((project) => !deletedProjectIds(user.uid).includes(project.id));
 
         if (canonicalProjects.length > 0) {
           setAllProjects(canonicalProjects);
@@ -246,7 +248,8 @@ function AppContent() {
       } catch (err) {
         console.warn('Failed to load user projects from Firestore:', err);
         if (!isMounted) return;
-        setProjectLoadError(`${err instanceof Error ? err.message : 'Cloud projects could not be loaded.'} Any cached projects remain available on this device.`);
+        recordErrorActivity(user.uid, `Project loading failed: ${err instanceof Error ? err.message : String(err)}`, 'projects');
+        setProjectLoadError(`${userFacingError(err, 'Cloud projects could not be loaded. Please retry.')} Any cached projects remain available on this device.`);
         if (cachedProjects.length > 0) {
           setAllProjects(cachedProjects);
           const savedActiveId = storage.getItem(activeProjectStorageKey);
@@ -264,6 +267,19 @@ function AppContent() {
     loadUserProjects();
     return () => { isMounted = false; };
   }, [user?.uid, loadAttempt]);
+
+  // Other tabs must drop confirmed deletions too, including offline recovery caches.
+  useEffect(() => {
+    if (!user?.uid) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== `devmentor_deleted_projects:${user.uid}`) return;
+      const deleted = deletedProjectIds(user.uid);
+      setAllProjects((rows) => rows.filter((row) => !deleted.includes(row.id)));
+      setActiveProjectId((id) => deleted.includes(id) ? '' : id);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [user?.uid]);
 
   // Resolve authentication before mounting private screens. Keep the requested URL
   // in session storage so a deep link survives sign-in without a race with LoginScreen.
@@ -360,6 +376,7 @@ function AppContent() {
   const handleDeleteProject = async (project: Project) => {
     if (!user?.uid || !isRealProject(project)) return;
     await deleteProjectForUser(user.uid, project.id);
+    clearDeletedProjectCache(user.uid, project.id);
     if (accountRef.current !== user.uid) return;
     const remaining = userProjects.filter((item) => item.id !== project.id);
     setAllProjects((prev) => {
@@ -373,7 +390,6 @@ function AppContent() {
       if (replacement) storage.setItem(`devmentor_active_project_id:${user.uid}`, replacement.id);
       else storage.removeItem(`devmentor_active_project_id:${user.uid}`);
     }
-    storage.keys().filter((key) => key.startsWith('devmentor_') && (key.endsWith(`:${user.uid}:${project.id}`) || key.endsWith(`_${user.uid}_${project.id}`))).forEach((key) => storage.removeItem(key));
     recordActivity(user.uid, { type:'project', title:'Project deleted', detail:`Deleted ${project.title}.`, screen:'projects', severity:'info' });
   };
 
@@ -475,7 +491,7 @@ function AppContent() {
       case 'ai_copilot':
         return <AICopilotScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_lab':
-        return <AIInnovationLabScreen project={activeProject} />;
+        return <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'prompt_generator':
         return <PromptGeneratorScreen project={activeProject} />;
       case 'build_guide':
@@ -561,7 +577,7 @@ function AppContent() {
 
           {/* Sub-planner Viewport */}
           <main data-workspace-scroll data-screen={currentScreen} className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 overflow-y-auto">
-            {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button></div>}
+            {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
             {hasActiveProject && activeProject.blueprintStatus === 'missing' && screenRegistry[currentScreen].requiresProject && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
             <PageNavigationBar currentScreen={currentScreen} canGoBack={canGoBack} onBack={goBack} onNavigate={navigateTo} />
             <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
@@ -571,7 +587,7 @@ function AppContent() {
         </div>
       )}
 
-      {user && <MobileBottomNav currentScreen={currentScreen} onNavigate={navigateTo} />}
+      {user && !isStandaloneScreen && <MobileBottomNav currentScreen={currentScreen} onNavigate={navigateTo} />}
       {user && hasActiveProject && !isStandaloneScreen && <CopilotDock key={`copilot:${user.uid}:${activeProject.id}`} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
 
       {/* Export Modal */}

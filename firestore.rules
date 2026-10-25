@@ -11,6 +11,16 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Validate the referenced project too; an ownerId alone must not permit
+    // attaching private state to somebody else's project or resurrecting it.
+    // getAfter supports atomic creation of a project and its blueprint.
+    function ownsWrittenProject() {
+      return isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.projectId is string
+        && getAfter(/databases/$(database)/documents/projects/$(request.resource.data.projectId)).data.ownerId == request.auth.uid;
+    }
+
     // 1. Users collection: users/{uid}
     match /users/{uid} {
       allow read, write: if isOwner(uid);
@@ -49,7 +59,9 @@ service cloud.firestore {
 
     // 3. Projects collection: projects/{projectId}
     match /projects/{projectId} {
-      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      // Missing metadata is safe to acknowledge, enabling idempotent deletion.
+      allow get: if isAuthenticated() && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
@@ -58,24 +70,24 @@ service cloud.firestore {
     // 3. Blueprints collection: blueprints/{blueprintId}
     match /blueprints/{blueprintId} {
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
     // 4. Roadmap progress collection: roadmapProgress/{progressId}
     match /roadmapProgress/{progressId} {
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
     // 5. Generated prompts collection: generatedPrompts/{promptId}
     match /generatedPrompts/{promptId} {
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
@@ -110,8 +122,8 @@ service cloud.firestore {
         resource.data.ownerId == request.auth.uid
       );
       allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
@@ -122,8 +134,8 @@ service cloud.firestore {
         resource.data.ownerId == request.auth.uid
       );
       allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
@@ -134,8 +146,8 @@ service cloud.firestore {
         resource.data.ownerId == request.auth.uid
       );
       allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == request.auth.uid;
+      allow create: if ownsWrittenProject();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && ownsWrittenProject();
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
   }

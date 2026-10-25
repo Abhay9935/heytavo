@@ -1,3 +1,4 @@
+import { userFacingError } from '../../utils/userFacingError';
 import React, { useMemo, useState } from 'react';
 import {
   MapPin,
@@ -55,7 +56,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
       : [...project.blueprint.roadmap, { id:phaseId, phaseNumber:Math.max(0,...project.blueprint.roadmap.map((phase)=>phase.phaseNumber))+1, phaseName:'Adaptive Project Work', summary:'Evidence-backed tasks explicitly accepted from repository or QA signals.', estimatedHoursTotal:task.estimatedHours, tasks:[task] }];
     await onUpdateProject({ ...project, blueprint:{...project.blueprint, roadmap} });
     if(user?.uid)recordActivity(user.uid,{type:'roadmap',title:'Adaptive task accepted',detail:`${task.source}: ${task.title}`,projectId:project.id,screen:'roadmap',severity:'warning'});
-    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not save the roadmap.'); }
+    } catch (error) { setSaveError(userFacingError(error, 'Could not save the roadmap. Please retry.')); }
     finally { setSaving(false); }
   };
 
@@ -99,7 +100,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
         severity: nextCompleted ? 'success' : 'info',
       });
     }
-    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not save the roadmap.'); }
+    } catch (error) { setSaveError(userFacingError(error, 'Could not save the roadmap. Please retry.')); }
     finally { setSaving(false); }
   };
 

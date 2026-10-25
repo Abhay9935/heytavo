@@ -179,6 +179,9 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
       needsLogin: project?.needsLogin,
       needsAI: project?.needsAI,
       needsRealtime: project?.needsRealtime,
+      needsPayments: project?.needsPayments,
+      frontend: { framework: bp.frontend.recommendedFramework, stateManagement: bp.frontend.stateManagementTool, folderStructure: bp.frontend.folderStructure.slice(0, 15), componentTree: bp.frontend.componentTree.slice(0, 8) },
+      backend: { framework: bp.backend.backendFramework, architecture: bp.backend.architectureType, services: bp.backend.businessLogicServices.slice(0, 10), authStrategy: bp.backend.authStrategy },
       overview: {
         targetUser: bp.overview?.targetUser,
         complexityScore: bp.overview?.complexityScore,
@@ -232,6 +235,8 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
         : 'NORMAL MODE: give concise project-specific implementation guidance, enough explanation to act safely, exact files/commands where useful, verification, and a clear next step.';
 
     const structuredFeature = contextPage === 'Feature Builder';
+    const structuredJsonLab = contextPage === 'AI Lab · Structured JSON';
+    const labRequest = contextPage === 'Mentor AI Lab' || contextPage.startsWith('AI Lab');
     const featureSchema = { type: 'object', properties: Object.fromEntries([
       ...['feature','why','securityImpact','databaseImpact','definitionOfDone'].map((key) => [key, { type: 'string' }]),
       ...['affectedAreas','likelyFiles','implementationSteps','testing','verification'].map((key) => [key, { type: 'array', items: { type: 'string' } }]),
@@ -270,7 +275,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
           const response = await ai.models.generateContent({
             model,
             contents: [{ role: 'user', parts }],
-            config: { temperature: 0.25, maxOutputTokens: structuredFeature ? 4000 : imageDataUrl ? 900 : 1600, ...(structuredFeature ? { responseMimeType: 'application/json', responseJsonSchema: featureSchema } : {}), abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
+            config: { temperature: 0.25, maxOutputTokens: structuredFeature ? 4000 : imageDataUrl ? 900 : labRequest ? 2400 : 1600, ...(structuredFeature ? { responseMimeType: 'application/json', responseJsonSchema: featureSchema } : structuredJsonLab ? { responseMimeType: 'application/json' } : {}), abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
           });
           if (response.text) {
             console.info(`[ProjectAssistant] Mentor AI success model=${model} attempt=${attempt}`);

@@ -451,3 +451,12 @@ html[data-devmentor-theme="light"] .dm-logo-wordmark small { color:#64748b; }
 @media (max-width:768px) { .dm-logo-xl { width:min(310px,76vw); height:min(310px,76vw); }.dm-logo-orbit-labels span { font-size:8px; }.dm-logo-hero .dm-logo-mark { transform:translateZ(0) !important; }.dm-logo.is-animated.dm-logo-hero { animation-duration:6.8s; }.dm-logo-hero .dm-logo-ring { animation:none !important; } }
 @media (prefers-reduced-motion:reduce) { .dm-logo,.dm-logo * { animation:none !important; transition-duration:.001ms !important; }.dm-logo-hero,.dm-logo-hero .dm-logo-mark { transform:none !important; }.dm-logo-hero-glow{opacity:.6}.dm-particle{display:none} }
 .manual-reduced-motion .dm-logo,.manual-reduced-motion .dm-logo * { animation:none !important; transition-duration:.001ms !important; }.manual-reduced-motion .dm-logo-hero,.manual-reduced-motion .dm-logo-hero .dm-logo-mark { transform:none !important; }.manual-reduced-motion .dm-particle{display:none}
+
+/* Shared workspace controls and accessible experiment panels. */
+.lab-result-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;max-width:100%;padding:.6rem .8rem;border:1px solid rgba(167,139,250,.22);border-radius:.75rem;color:#ddd6fe;background:rgba(139,92,246,.06);font-size:.75rem;line-height:1.4;white-space:normal}
+.lab-result-actions button:hover{background:rgba(139,92,246,.14)}
+.lab-result-actions button:disabled{opacity:.45;cursor:wait}
+.lab-result-actions button[aria-pressed="true"]{border-color:#a78bfa;background:rgba(139,92,246,.18)}
+:where(button,a,input,textarea,select,[tabindex]):focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+.lab-experiments fieldset:disabled{opacity:.7}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}

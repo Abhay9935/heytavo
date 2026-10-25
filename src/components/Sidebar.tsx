@@ -1,5 +1,6 @@
 import { storage } from '../utils/browserStorage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useModalFocus } from '../hooks/useModalFocus';
 import {
   LayoutDashboard, FileCode, Layers, Server, Database, Palette, Bot, Terminal,
   MapPin, ShieldCheck, CheckCircle2, Rocket, X, Sparkles, Lock, BookOpen, Code2,
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { Project, ScreenId } from '../types/blueprint';
 import { isRealProject } from '../data/emptyProject';
-import { DevMentorLogo, DevMentorLogoIcon } from './brand/DevMentorLogo';
+import { DevMentorLogoIcon } from './brand/DevMentorLogo';
 import '../styles/sidebar.css';
 
 interface SidebarProps {
@@ -34,6 +35,18 @@ const badgeClass = (badge?: string) => {
 };
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, activeProject, isOpenMobile, onCloseMobile }) => {
+  const asideRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onCloseMobile);
+  closeRef.current = onCloseMobile;
+  const closeDrawer = useCallback(() => closeRef.current(), []);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width:1023px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width:1023px)');
+    const update = () => { setMobile(media.matches); if (!media.matches) closeRef.current(); };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useModalFocus(asideRef, mobile && isOpenMobile, closeDrawer);
   const hasProject=isRealProject(activeProject);
   const sections = useMemo<NavSection[]>(() => [
     { title:'Overview', items:[{ id:'dashboard', label:'Project Overview', icon:LayoutDashboard }] },
@@ -107,18 +120,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
   };
 
   return <>
-    {isOpenMobile && <div onClick={onCloseMobile} className="fixed inset-0 bg-black/65 backdrop-blur-sm z-40 md:hidden" aria-hidden="true" />}
-    <aside className={`dm-sidebar ${isOpenMobile ? 'is-open' : ''}`} aria-label="DevMentor workspace navigation">
+    {isOpenMobile && <div onClick={onCloseMobile} className="fixed inset-0 bg-black/65 backdrop-blur-sm z-40 lg:hidden" aria-hidden="true" />}
+    <aside ref={asideRef} className={`dm-sidebar ${isOpenMobile ? 'is-open' : ''}`} role={mobile && isOpenMobile ? 'dialog' : undefined} aria-modal={mobile && isOpenMobile || undefined} inert={mobile && !isOpenMobile || undefined} tabIndex={-1} aria-label="DevMentor workspace navigation">
       <div className="dm-sidebar-circuit" aria-hidden="true" />
       <div className="dm-sidebar-top">
-        <div className="dm-sidebar-brand-row">
-          <div className="dm-sidebar-brand">
-            <DevMentorLogo variant="icon" size="sm" decorative />
-            <div className="dm-sidebar-brand-copy"><div className="dm-sidebar-brand-title">DevMentor Workspace</div><div className="dm-sidebar-brand-kicker">Developer OS</div></div>
-          </div>
-          <button onClick={onCloseMobile} className="dm-sidebar-close md:hidden" aria-label="Close sidebar"><X className="w-4 h-4" /></button>
+        <div className="flex items-center gap-2">
+          <button className="dm-sidebar-search" onClick={openCommandSearch} aria-label="Search DevMentor tools using command palette"><Search className="w-3.5 h-3.5" /><span>Search tools</span><kbd>⌘K</kbd></button>
+          <button onClick={onCloseMobile} className="dm-sidebar-close lg:hidden" aria-label="Close sidebar"><X className="w-4 h-4" /></button>
         </div>
-        <button className="dm-sidebar-search" onClick={openCommandSearch} aria-label="Search DevMentor tools using command palette"><Search className="w-3.5 h-3.5" /><span>Search tools</span><kbd>⌘K</kbd></button>
         <button className="dm-project-card" onClick={() => navigate('dashboard')} aria-label={`Open active project ${activeProject.title}`}>
           <div className="dm-project-meta"><span><Sparkles className="w-3 h-3" />Active Project</span><span>Context</span></div>
           <div className="dm-project-title" title={activeProject.title}>{activeProject.title}</div>
@@ -149,7 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentScreen, onNavigate, act
       </nav>
 
       <div className="dm-sidebar-bottom">
-        <div className="dm-core-status"><strong>DM CORE</strong><span className="dm-core-online"><i />ONLINE</span></div>
+        <div className="dm-sidebar-core-status"><strong>DM CORE</strong><span className="dm-core-online"><i />ONLINE</span></div>
         <div className="dm-core-project"><span>{hasProject?activeProject.experienceLevel.replaceAll('_',' '):'no project'}</span><span title={stack}>{stack}</span></div>
       </div>
     </aside>

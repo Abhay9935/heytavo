@@ -12,7 +12,7 @@ export const HeroSection:React.FC<{onNavigate:(screen:ScreenId)=>void}>=({onNavi
       <div className="landing-hero-copy">
         <div className="landing-eyebrow landing-hero-eyebrow">AI LABORATORY · DEVELOPER OS · COMMAND CENTER</div>
         <h1 id="landing-hero-title"><span className="landing-hero-line">Build software</span><span className="landing-hero-line">with an AI</span><span className="landing-hero-line landing-hero-gradient">engineer.</span></h1>
-        <p>Turn an idea into architecture, implementation, security, testing, deployment, and developer growth—all inside one intelligent workspace.</p>
+        <p>For developers and learners: turn your idea into a project architecture, guided implementation, and a tested launch plan. Build with project-aware AI in one workspace.</p>
         <div className="landing-pipeline" aria-label="DevMentor development pipeline">{pipeline.map((item,i)=><React.Fragment key={item}><span>{item}</span>{i<pipeline.length-1&&<b aria-hidden="true">→</b>}</React.Fragment>)}</div>
         <div className="landing-hero-actions">
           <MagneticButton onClick={()=>onNavigate('create_project')}>Start Building</MagneticButton>

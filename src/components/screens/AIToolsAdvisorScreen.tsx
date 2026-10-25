@@ -1,3 +1,4 @@
+import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
 import React, { useMemo, useState } from 'react';
 import {
@@ -188,7 +189,7 @@ export const AIToolsAdvisorScreen: React.FC<AIToolsAdvisorScreenProps> = ({ proj
       const data=await response.json();
       if(!response.ok||!data.success) throw new Error(data.error||'Recommendation request failed.');
       setStackAnswer(data.answer||'No recommendation returned.');
-    } catch(error:any){ setStackAnswer(error?.message||'Could not reach Mentor AI.'); }
+    } catch(error:any){ setStackAnswer(userFacingError(error,'Mentor AI could not provide recommendations. Please retry.')); }
     finally{ setStackLoading(false); }
   };
 

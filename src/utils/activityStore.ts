@@ -100,3 +100,14 @@ export function recordErrorActivity(userId: string | null | undefined, message: 
     severity: 'critical',
   });
 }
+
+/** For actions that promise durable storage, wait for Firestore before reporting success. */
+export async function recordActivityDurably(userId: string, input: Omit<DevMentorActivity, 'id' | 'createdAt' | 'severity'> & { severity?: ActivitySeverity }): Promise<void> {
+  const event: DevMentorActivity = { ...input, id: `activity_${createClientUuid()}`, createdAt: new Date().toISOString(), severity: input.severity || 'info' };
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, 'users', userId, 'activities', event.id), {
+      ...Object.fromEntries(Object.entries(event).filter(([, value]) => value !== undefined)), ownerId: userId, createdAtServer: serverTimestamp(),
+    });
+  }
+  mergeLocalActivities(userId, [event]);
+}

@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where, Timestamp, type Firestore } from 'firebase/firestore';
+import { collection, getDocsFromServer, query, where, Timestamp, type Firestore } from 'firebase/firestore';
 import type { Project } from '../types/blueprint';
 import { createEmptyBlueprint } from '../data/emptyProject';
 import { normalizeProject } from '../utils/normalizeProject';
@@ -25,7 +25,7 @@ const record = (value: unknown): Record<string, unknown> =>
 const dateString = (value: unknown) => value instanceof Timestamp ? value.toDate().toISOString() : typeof value === 'string' ? value : '';
 
 async function ownedDocuments(db: Firestore, name: ProjectCollection, userId: string) {
-  try { return await getDocs(query(collection(db, name), where('ownerId', '==', userId))); }
+  try { return await getDocsFromServer(query(collection(db, name), where('ownerId', '==', userId))); }
   catch (error) { throw new ProjectLoadError(name, error); }
 }
 

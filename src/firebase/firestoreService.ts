@@ -7,18 +7,22 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   updateDoc,
-  deleteDoc,
   writeBatch,
   query,
   where,
+  orderBy,
+  limit,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { Project } from '../types/blueprint';
 import { loadOwnedProjects } from './projectLoader';
+import { deleteOwnedProject } from './projectDeletion';
+import { createClientUuid } from '../utils/clientId';
 
 /**
  * Firestore rejects `undefined` anywhere inside a document. Mentor AI-generated
@@ -306,23 +310,7 @@ export async function updateProjectWithBlueprint(userId: string, project: Projec
 /** Delete a user-owned project and its primary dependent documents. */
 export async function deleteProjectForUser(userId: string, projectId: string): Promise<void> {
   if (!isFirebaseConfigured || !db) throw new Error('Firebase is not configured.');
-  const projectRef = doc(db, 'projects', projectId);
-  const existing = await getDoc(projectRef);
-  if (!existing.exists() || existing.data()?.ownerId !== userId) throw new Error('Project not found or access denied.');
-
-  const [roadmapSnap, promptSnap] = await Promise.all([
-    getDocs(query(collection(db, 'roadmapProgress'), where('ownerId', '==', userId), where('projectId', '==', projectId))),
-    getDocs(query(collection(db, 'generatedPrompts'), where('ownerId', '==', userId), where('projectId', '==', projectId))),
-  ]);
-  const batch = writeBatch(db);
-  batch.delete(projectRef);
-  batch.delete(doc(db, 'blueprints', `bp_${projectId}`));
-  batch.delete(doc(db, 'projectWorkspaceState', `${userId}_${projectId}`));
-  batch.delete(doc(db, 'repositoryScans', `${userId}_${projectId}`));
-  batch.delete(doc(db, 'aiConversations', `${userId}_${projectId}`));
-  roadmapSnap.docs.forEach((item) => batch.delete(item.ref));
-  promptSnap.docs.forEach((item) => batch.delete(item.ref));
-  await batch.commit();
+  await deleteOwnedProject(db, userId, projectId);
 }
 
 /**
@@ -333,12 +321,13 @@ export async function recordGeneratedPrompt(
   projectId: string,
   prompt: string,
   category: string,
-  targetTool: string
+  targetTool: string,
+  title = 'Saved prompt contract',
 ): Promise<void> {
-  if (!isFirebaseConfigured || !db) return;
+  if (!isFirebaseConfigured || !db) throw new Error('Sign in with Firebase to save prompts.');
 
   try {
-    const promptId = `${userId}_${Date.now()}`;
+    const promptId = `${userId}_${createClientUuid()}`;
     const promptRef = doc(db, 'generatedPrompts', promptId);
     await setDoc(promptRef, {
       projectId,
@@ -346,9 +335,21 @@ export async function recordGeneratedPrompt(
       prompt,
       category,
       targetTool,
+      title,
       createdAt: serverTimestamp(),
     });
   } catch (err) {
-    console.error('Error saving generated prompt to Firestore:', err);
+    console.warn('Error saving generated prompt to Firestore:', err);
+    throw err;
   }
+}
+
+export interface SavedPromptContract { id: string; prompt: string; title: string; category: string; targetTool: string; }
+export async function getGeneratedPrompts(userId: string, projectId: string): Promise<SavedPromptContract[]> {
+  if (!isFirebaseConfigured || !db) return [];
+  const result = await getDocsFromServer(query(collection(db, 'generatedPrompts'), where('ownerId', '==', userId), where('projectId', '==', projectId), orderBy('createdAt', 'desc'), limit(30)));
+  return result.docs.flatMap((item) => {
+    const row = item.data();
+    return typeof row.prompt === 'string' ? [{ id: item.id, prompt: row.prompt, title: typeof row.title === 'string' ? row.title : row.prompt.split('\n')[0].slice(0, 100), category: String(row.category || ''), targetTool: String(row.targetTool || 'Mentor AI') }] : [];
+  });
 }

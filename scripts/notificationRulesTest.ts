@@ -6,8 +6,10 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 const host=(process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8080').split(':');
 const testEnv=await initializeTestEnvironment({projectId:'devmentor-notification-rules-test',firestore:{host:host[0],port:Number(host[1]||8080),rules:readFileSync('firestore.rules','utf8')}});
 try{
+  await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async context=>{
     const db=context.firestore();
+    await setDoc(doc(db,'projects','existing-project'),{ownerId:'user-a'});
     await setDoc(doc(db,'notifications','notice-a'),{userId:'user-a',title:'A',message:'Own notice',category:'project',priority:'normal',channel:'in_app',inAppVisible:true,read:false,emailSent:false,emailStatus:'not_required',emailAttempts:0,createdAt:Timestamp.now(),expiresAt:null});
     await setDoc(doc(db,'notifications','notice-b'),{userId:'user-b',title:'B',message:'Other notice',category:'security',priority:'high',channel:'in_app',inAppVisible:true,read:false,emailSent:false,emailStatus:'pending',emailAttempts:0,createdAt:Timestamp.now(),expiresAt:null});
     await setDoc(doc(db,'productUpdates','release-1'),{title:'Release',summary:'Summary',description:'Description',category:'feature',published:true,publishedAt:Timestamp.now()});

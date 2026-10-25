@@ -101,3 +101,16 @@
 @media(hover:none),(pointer:coarse){.landing-glow-card{transform:none!important}.landing-button{transform:none!important}.dm-core-tilt{transform:none!important}.dm-core-network path{animation:none}.landing-core-stage{touch-action:pan-y}}
 @media(prefers-reduced-motion:reduce){.landing-reveal{opacity:1!important;transform:none!important}.landing-architecture-lines path,.landing-terminal-cursor,.landing-scroll-line i,.dm-core-network path,.dm-core-float,.dm-core-orbit,.dm-core-particle,.dm-core-nucleus,.dm-core-monogram::after{animation:none!important}.landing-glow-card,.landing-button,.dm-core-tilt{transform:none!important;transition:none!important}.landing-scroll-cue{display:none}.dm-core-particle{display:none}}
 .manual-reduced-motion .devmentor-landing .landing-reveal{opacity:1!important;transform:none!important}.manual-reduced-motion .devmentor-landing .landing-architecture-lines path,.manual-reduced-motion .devmentor-landing .landing-terminal-cursor,.manual-reduced-motion .devmentor-landing .landing-scroll-line i,.manual-reduced-motion .devmentor-landing .dm-core-network path,.manual-reduced-motion .devmentor-landing .dm-core-float,.manual-reduced-motion .devmentor-landing .dm-core-orbit,.manual-reduced-motion .devmentor-landing .dm-core-particle,.manual-reduced-motion .devmentor-landing .dm-core-nucleus,.manual-reduced-motion .devmentor-landing .dm-core-monogram::after{animation:none!important}.manual-reduced-motion .devmentor-landing .landing-glow-card,.manual-reduced-motion .devmentor-landing .landing-button,.manual-reduced-motion .devmentor-landing .dm-core-tilt{transform:none!important;transition:none!important}
+
+/* Hero-specific metal monogram; shared application branding stays compact. */
+.dm-core-hero-mark{position:relative;z-index:3;width:92%;height:92%;filter:drop-shadow(0 7px 1px rgba(0,0,0,.48)) drop-shadow(0 18px 22px rgba(0,0,0,.36))}
+.dm-core-system .dm-core-monogram{width:71%;border-radius:29%;border-color:rgba(185,209,245,.36);background:linear-gradient(135deg,rgba(51,65,85,.78),rgba(10,16,29,.97) 34%,rgba(19,17,39,.96) 69%,rgba(34,75,89,.6));box-shadow:inset 2px 2px 2px rgba(226,232,240,.19),inset -3px -4px 6px rgba(0,0,0,.8),inset 0 0 32px rgba(167,139,250,.07),0 20px 0 -8px #080d1c,0 24px 0 -9px rgba(103,232,249,.2),0 36px 62px rgba(0,0,0,.5),0 0 45px rgba(124,58,237,.13)}
+.dm-core-system .dm-core-nucleus{left:48%;top:53%;width:25px;height:25px;box-shadow:0 0 16px rgba(103,232,249,.6),0 0 32px rgba(124,58,237,.3);animation-duration:4s}
+.dm-core-system .dm-core-nucleus span{inset:8px}.dm-core-system .dm-core-nucleus i{inset:-9px}
+.dm-core-system[data-active="false"] *,.dm-core-system[data-active="false"] *::after{animation-play-state:paused!important}
+.landing-nav-center button[aria-current="location"]{color:#cffafe;background:rgba(34,211,238,.065)}
+@media(max-width:760px){.dm-core-system .dm-core-node-ai,.dm-core-system .dm-core-node-deploy{display:flex}.dm-core-node-ai{left:5%;top:14%}.dm-core-node-deploy{right:3%;bottom:13%}.dm-core-node-architecture{top:1%}.dm-core-node-security{bottom:0}.dm-core-network{opacity:.65}}
+
+/* Keep the seven-stage pipeline legible when it wraps on a phone. */
+.landing-pipeline span{font-size:10px;letter-spacing:.06em}
+@media(max-width:760px){.landing-pipeline span{font-size:9px;padding:6px 8px}}
