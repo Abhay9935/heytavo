@@ -676,3 +676,13 @@ html[data-devmentor-theme="light"] .code-toolbar {
     -webkit-text-fill-color: CanvasText !important;
   }
 }
+
+.token-function {color:#91d7ff;}
+.token-variable {color:inherit;}
+.token-operator {color:#efc5ff;}
+html[data-devmentor-theme="light"] .code-workbench .token-function {color:#075985;}
+html[data-devmentor-theme="light"] .code-workbench .token-operator {color:#86198f;}
+.c-quick-help {margin-block:14px;}
+.c-quick-help dd {margin:4px 0 12px;overflow-wrap:anywhere;}
+.c-quick-help dt {font-weight:650;}
+.c-quick-help code {white-space:pre-wrap;}

@@ -82,7 +82,7 @@ assert.equal(practiceProblems.length, 2382);
 assert.equal(nativePracticeProblems.length, 32);
 for (const p of nativePracticeProblems) {
   assert.ok(p.stdinTests!.length >= 2);
-  assert.equal(p.hiddenTestCount, 0);
+  assert.equal(p.hiddenTestCount, 4);
   assert.deepEqual(p.runnableLanguages, []);
   assert.ok(p.supportedLanguages.every((l) => !!p.starterCode[l]));
 }

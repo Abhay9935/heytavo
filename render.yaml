@@ -1,0 +1,20 @@
+# Deploy only after reviewing the managed Judge0 plan and isolation controls.
+# This is an optional backend; Firebase Hosting remains the permanent website.
+services:
+  - type: web
+    name: devmentor-code-runner
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/execution/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: FIREBASE_PROJECT_ID
+        value: devblueprint-ai-abk-1022
+      - key: ALLOWED_ORIGINS
+        value: https://devblueprint-ai-abk-1022.web.app
+      - key: JUDGE0_API_URL
+        sync: false
+      - key: JUDGE0_RAPIDAPI_KEY
+        sync: false
+      - key: JUDGE0_ISOLATION_CONFIRMED
+        sync: false

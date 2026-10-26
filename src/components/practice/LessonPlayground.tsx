@@ -1,6 +1,7 @@
 import type { PracticeLanguage } from "../../data/academy/types";
 import { nativeStarters } from "../../services/codeExecution";
 import React, { useEffect, useState } from "react";
+import { practiceHandoffKey } from "../../utils/learningHandoff";
 import type { PracticeHandoff } from "../../utils/learningHandoff";
 import { PracticeCodingWorkspace } from "./PracticeCodingWorkspace";
 import { useAuth } from "../../firebase/authContext";
@@ -23,6 +24,12 @@ export function LessonPlayground({
         "",
     ),
     [notice, setNotice] = useState("");
+  useEffect(() => {
+    storage.setItem(
+      `${practiceHandoffKey(user?.uid)}:active`,
+      JSON.stringify(handoff),
+    );
+  }, [user?.uid, handoff.lessonTitle]);
   const key = `devmentor_lesson_draft:${user?.uid || "guest"}:${handoff.lessonTitle}:${language}`;
   useEffect(() => {
     const timer = setTimeout(() => storage.setItem(key, code), 500);
@@ -31,14 +38,18 @@ export function LessonPlayground({
   function changeLanguage(next: PracticeLanguage) {
     storage.setItem(key, code);
     setLanguage(next);
-    setCode(
+    const nextCode =
       storage.getItem(
         `devmentor_lesson_draft:${user?.uid || "guest"}:${handoff.lessonTitle}:${next}`,
       ) ??
-        (next === handoff.language
-          ? handoff.code
-          : nativeStarters[next as "c" | "cpp"]) ??
-        "",
+      (next === handoff.language
+        ? handoff.code
+        : nativeStarters[next as "c" | "cpp"]) ??
+      "";
+    setCode(nextCode);
+    storage.setItem(
+      `${practiceHandoffKey(user?.uid)}:active`,
+      JSON.stringify({ ...handoff, language: next, code: nextCode }),
     );
   }
   return (
@@ -50,8 +61,8 @@ export function LessonPlayground({
         <span className="studio-kicker">TRY IT YOURSELF</span>
         <h1>{handoff.lessonTitle || "Native code playground"}</h1>
         <p>
-          Your lesson example is editable here. A local draft can be saved;
-          execution is requested only through the separate sandbox boundary.
+          Edit this example, add Program Input, and run it with the selected
+          compiler. Your changes are saved as a local draft for this account.
         </p>
       </header>
       {notice && <p role="status">{notice}</p>}

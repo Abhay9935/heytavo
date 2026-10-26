@@ -16,7 +16,7 @@
     "dev:server": "tsx server/index.ts",
     "test:regression": "tsx scripts/regressionSmoke.ts",
     "test:notifications": "tsx scripts/notificationSmoke.ts",
-    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai",
+    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
     "test:workspace": "tsx scripts/workspaceSmoke.ts",
@@ -27,7 +27,12 @@
     "release:prepare": "node scripts/prepareFirebaseRelease.mjs",
     "test:learning": "tsx scripts/learningStudioSmoke.ts",
     "test:native-examples": "tsx scripts/nativeLessonExamples.ts",
-    "test:ai": "tsx scripts/aiRecoverySmoke.ts"
+    "test:ai": "tsx scripts/aiRecoverySmoke.ts",
+    "build:runner": "esbuild server/native/gateway.ts --bundle --platform=node --format=esm --packages=external --outfile=build/runner.js",
+    "start:runner": "node build/runner.js",
+    "test:native": "tsx scripts/nativeRunnerSmoke.ts",
+    "test:native:docker": "docker build -t devmentor-native-smoke:local scripts/fixtures/native-runner && tsx scripts/nativeRunnerDocker.ts",
+    "test:native:gateway:docker": "docker build -f infra/execution/Dockerfile -t devmentor-execution-gateway:local . && tsx scripts/nativeGatewayDocker.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

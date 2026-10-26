@@ -1,14 +1,15 @@
+import {chooseEditorLanguage,editorLanguageKey,nativeStarters} from '../../utils/nativeEditor';
 import {PracticeCodingWorkspace} from '../practice/PracticeCodingWorkspace';
 import {LessonPlayground} from '../practice/LessonPlayground';
 import {readPracticeHandoff} from '../../utils/learningHandoff';
 import { storage } from '../../utils/browserStorage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, CheckCircle2, CircleAlert, Code2, Dice5, Flame, Lightbulb, Play, Search, Send, Sparkles, Target, Trophy } from 'lucide-react';
 import type { ScreenId } from '../../types/blueprint';
 import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { practiceLanguages, practiceProblems, practiceTopics } from '../../data/academy/practiceCatalog';
 import type { PracticeDifficulty, PracticeLanguage, PracticeProblem } from '../../data/academy/types';
-import { getPracticeProgress, recordPracticeSubmission, savePracticeProgress, type PracticeProgressRecord } from '../../firebase/academyService';
+import { getPracticeProgress, recordNativePracticeResult, recordPracticeSubmission, savePracticeProgress, type PracticeProgressRecord } from '../../firebase/academyService';
 import { useAuth } from '../../firebase/authContext';
 import { runJavaScriptSampleTests, type BrowserJudgeResult } from '../../utils/browserJudge';
 
@@ -17,6 +18,7 @@ const prettyLanguage = (lang:string) => ({javascript:'JavaScript',python:'Python
 
 export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = ({ onNavigate }) => {
   const { user } = useAuth();
+  const accountScope=useRef(user?.uid);accountScope.current=user?.uid;
   const draftKey = (problemId: string, lang: PracticeLanguage) => `devmentor_draft_${user?.uid || 'anonymous'}_${problemId}_${lang}`;
   const initialParams = new URLSearchParams(window.location.search);
   const [query,setQuery] = useState(initialParams.get('q') || '');
@@ -69,24 +71,24 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
 
   useEffect(()=>{
     if(!selected)return;
-    const runnable = selected.supportedLanguages.includes(language as PracticeLanguage) ? language as PracticeLanguage : selected.runnableLanguages[0] || selected.supportedLanguages[0];
+    const runnable = chooseEditorLanguage(selected.supportedLanguages,language,storage.getItem(editorLanguageKey(user?.uid)));
     setSelectedLanguage(runnable);
     const initialDraftKey=draftKey(selected.id,runnable);
-    setCode(storage.getItem(initialDraftKey) || selected.starterCode[runnable] || `// ${prettyLanguage(runnable)} starter code is not yet available.`);
+    setCode(storage.getItem(initialDraftKey) ?? selected.starterCode[runnable] ?? `// ${prettyLanguage(runnable)} starter code is not yet available.`);
     setRunResult(null);setRunError('');setHintLevel(0);setShowSolution(false);
   },[selected?.id,user?.uid]);
 
   useEffect(()=>{
-    if(!selected || loadingProgress || !user?.uid)return;
+    if(!selected || selected.executionMode==='stdio' || loadingProgress || !user?.uid)return;
     const current=progress[selected.id] || {problemId:selected.id,status:'unseen' as const,bookmarked:false,attempts:0};
     if(current.status!=='unseen')return;
-    const runnable = selected.supportedLanguages.includes(language as PracticeLanguage) ? language as PracticeLanguage : selected.runnableLanguages[0] || selected.supportedLanguages[0];
+    const runnable = chooseEditorLanguage(selected.supportedLanguages,language,storage.getItem(editorLanguageKey(user?.uid)));
     const next={...current,status:'attempted' as const,attempts:current.attempts+1,language:runnable};
     setProgress((p)=>({...p,[selected.id]:next}));
     savePracticeProgress(user.uid,next).catch(()=>setNotice('Opened problem, but progress sync failed.'));
   },[selected?.id, loadingProgress, user?.uid, progress[selected?.id || '']?.status]);
 
-  useEffect(()=>{if(!selected||!code)return;const timer=setTimeout(()=>storage.setItem(draftKey(selected.id,selectedLanguage),code),500);return()=>clearTimeout(timer);},[selected?.id,selectedLanguage,user?.uid,code]);
+  useEffect(()=>{if(!selected)return;const timer=setTimeout(()=>storage.setItem(draftKey(selected.id,selectedLanguage),code),500);return()=>clearTimeout(timer);},[selected?.id,selectedLanguage,user?.uid,code]);
 
   const filtered = useMemo(()=>practiceProblems.filter((p)=>{
     const text=`${p.id} ${p.title} ${p.description} ${p.topics.join(' ')} ${p.supportedLanguages.map(prettyLanguage).join(' ')}`.toLowerCase();
@@ -107,7 +109,7 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     if(!selected)return;
     storage.setItem(draftKey(selected.id,selectedLanguage),code);
     const existing=storage.getItem(draftKey(selected.id,lang));
-    setSelectedLanguage(lang);setCode(existing || selected.starterCode[lang] || `// ${prettyLanguage(lang)} starter template is not published for this problem yet.`);setRunResult(null);setRunError('');
+    setSelectedLanguage(lang);setCode(existing ?? selected.starterCode[lang] ?? `// ${prettyLanguage(lang)} starter template is not published for this problem yet.`);setRunResult(null);setRunError('');
   };
   const saveDraft=()=>{if(!selected)return;const saved=storage.setItem(draftKey(selected.id,selectedLanguage),code);setNotice(saved?'Draft saved for your account on this device.':'Browser storage is unavailable. Copy your draft before closing this session.');};
 
@@ -137,7 +139,7 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
         <div className="space-y-4"><section className="glass-panel rounded-2xl p-5"><h2 className="text-sm font-bold text-white">Problem Description</h2><p className="text-sm text-slate-300 leading-7 mt-3">{selected.description}</p><p className="text-xs text-slate-500 mt-3">{selected.explanation}</p><h3 className="text-xs font-bold text-white mt-5">Input</h3><p className="text-xs text-slate-400 mt-2">{selected.inputFormat}</p><h3 className="text-xs font-bold text-white mt-4">Output</h3><p className="text-xs text-slate-400 mt-2">{selected.outputFormat}</p><h3 className="text-xs font-bold text-white mt-4">Constraints</h3><ul className="mt-2 space-y-1">{selected.constraints.map((x)=><li key={x} className="text-xs font-mono text-slate-500">• {x}</li>)}</ul></section>
         <section className="glass-panel rounded-2xl p-5"><h2 className="text-sm font-bold text-white">Examples</h2>{selected.examples.map((ex,i)=><div key={i} className="mt-3 p-3 rounded-xl bg-black/20 border border-white/5"><div className="grid sm:grid-cols-2 gap-3 text-xs"><div><div className="text-[9px] uppercase text-slate-600">Input</div><pre className="mt-1 text-cyan-100 whitespace-pre-wrap">{ex.input}</pre></div><div><div className="text-[9px] uppercase text-slate-600">Output</div><pre className="mt-1 text-emerald-100 whitespace-pre-wrap">{ex.output}</pre></div></div><p className="text-[10px] text-slate-500 mt-2">{ex.explanation}</p></div>)}</section>
         <section className="glass-panel rounded-2xl p-5"><div className="flex items-center justify-between"><h2 className="text-sm font-bold text-white">Hint Ladder</h2><span className="text-[9px] text-slate-600">solution only when requested</span></div><div className="space-y-2 mt-3">{selected.hints.map((hint,i)=><div key={hint}><button onClick={()=>setHintLevel(Math.max(hintLevel,i+1))} className="text-xs text-amber-200 flex items-center gap-2"><Lightbulb className="w-3.5 h-3.5"/> Hint {i+1}</button>{hintLevel>=i+1 && <p className="text-xs text-slate-500 mt-2 pl-5">{hint}</p>}</div>)}</div><button onClick={()=>setShowSolution((v)=>!v)} className="mt-4 text-xs text-violet-200">{showSolution?'Hide':'Show'} solution explanation</button>{showSolution && <div className="mt-3 p-3 rounded-xl bg-violet-500/5 border border-violet-400/10 text-xs text-slate-400 leading-6"><p>{selected.solutionExplanation}</p><div className="grid grid-cols-2 gap-3 mt-3"><div><span className="text-slate-600">Time</span><div className="text-white font-mono mt-1">{selected.timeComplexity}</div></div><div><span className="text-slate-600">Space</span><div className="text-white font-mono mt-1">{selected.spaceComplexity}</div></div></div></div>}</section></div>
-        <div className="space-y-4"><PracticeCodingWorkspace problem={selected} code={code} onCode={setCode} language={selectedLanguage} onLanguage={changeLanguage} onSave={saveDraft} onRunSamples={()=>void runSamples()} sampleResult={runResult} sampleError={runError} sampleRunning={running} onJudged={async()=>{if(!user)return;const next={...(progress[selected.id]||{problemId:selected.id,bookmarked:false,attempts:1}),status:'solved' as const,language:selectedLanguage};try{await savePracticeProgress(user.uid,next);setProgress(p=>({...p,[selected.id]:next}));}catch{setNotice('Judged result received, but progress could not sync.');}}}/>
+        <div className="space-y-4"><PracticeCodingWorkspace problem={selected} code={code} onCode={setCode} language={selectedLanguage} onLanguage={changeLanguage} onSave={saveDraft} onRunSamples={()=>void runSamples()} sampleResult={runResult} sampleError={runError} sampleRunning={running} onExecuted={async(result)=>{if(!user||!['c','cpp'].includes(selectedLanguage))return;const uid=user.uid;const next=await recordNativePracticeResult(uid,selected.id,selectedLanguage as 'c'|'cpp',result.mode==='submit'&&result.verdict==='Accepted');if(accountScope.current===uid)setProgress(p=>({...p,[selected.id]:next}));}}/>
         <section className="glass-panel rounded-2xl p-5"><h2 className="text-sm font-bold text-white">Next Recommended</h2><div className="grid sm:grid-cols-2 gap-2 mt-3">{selected.relatedProblems.map((id)=>{const p=practiceProblems.find((x)=>x.id===id);return p?<button key={id} onClick={()=>openProblem(p)} className="spatial-card rounded-xl p-3 text-left"><div className="text-[9px] text-violet-300">{p.id} · {p.difficulty}</div><div className="text-xs font-semibold text-white mt-1">{p.title}</div></button>:null;})}</div></section></div>
       </div>
     </div>;
@@ -151,6 +153,7 @@ export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = 
     <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{visible.map((problem)=>{const p=progress[problem.id];return <article key={problem.id} className="spatial-card rounded-2xl p-5"><div className="flex items-start justify-between gap-3"><div><div className="text-[9px] text-violet-300 font-mono">{problem.id}</div><button onClick={()=>openProblem(problem)} className="text-left"><h2 className="text-sm font-bold text-white mt-2 hover:text-cyan-100">{problem.title}</h2></button></div><button onClick={()=>toggleBookmark(problem)} aria-label={`Bookmark ${problem.title}`} className={p?.bookmarked?'text-violet-300':'text-slate-700'}><Bookmark className="w-4 h-4" fill={p?.bookmarked?'currentColor':'none'}/></button></div><p className="text-[11px] text-slate-500 mt-2 line-clamp-2 min-h-[34px]">{problem.description}</p><div className="flex flex-wrap gap-1.5 mt-3">{problem.topics.slice(0,3).map((t)=><span key={t} className="px-2 py-1 rounded text-[9px] border border-white/5 text-slate-500">{t}</span>)}</div><div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between"><div className="flex items-center gap-2"><span className={`text-[9px] ${problem.difficulty==='Easy'?'text-emerald-300':problem.difficulty==='Medium'?'text-amber-300':'text-rose-300'}`}>{problem.difficulty}</span>{p?.status==='attempted'&&<span className="text-[9px] text-cyan-300">Attempted</span>}{p?.status==='solved'&&<CheckCircle2 className="w-3.5 h-3.5 text-emerald-300"/>}</div><button onClick={()=>openProblem(problem)} className="text-[10px] text-violet-200 flex items-center gap-1">Solve <ArrowRight className="w-3 h-3"/></button></div></article>})}</section>
     {visible.length===0 && <div className="glass-panel rounded-2xl p-10 text-center"><Target className="w-7 h-7 text-violet-300 mx-auto"/><div className="text-sm font-bold text-white mt-3">No problems match these filters</div><p className="text-xs text-slate-500 mt-1">Clear a filter or ask Copilot for a recommended practice path.</p></div>}
     <footer className="flex items-center justify-between"><button disabled={page<=1} onClick={()=>setPage((p)=>p-1)} className="px-3 py-2 rounded-xl border border-white/5 text-xs text-slate-400 disabled:opacity-30">← Previous</button><span className="text-[10px] text-slate-600">Page {page} / {pageCount}</span><button disabled={page>=pageCount} onClick={()=>setPage((p)=>p+1)} className="px-3 py-2 rounded-xl border border-white/5 text-xs text-slate-400 disabled:opacity-30">Next →</button></footer>
-    <section className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><div><div className="text-xs font-bold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-300"/> Published practice bank: {practiceProblems.length.toLocaleString()} problems</div><p className="text-[10px] text-slate-500 mt-1 max-w-3xl">Problems are organized into reusable learning patterns with unique parameterized variants, visible samples, progressive hints, complexity notes, drafts, bookmarks and progress tracking. JavaScript sample execution is available in the browser worker; hidden-test submission remains disabled until a secure judge is connected.</p></div><button onClick={()=>{storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,'Recommend my next coding practice problem based on my current project and what I have attempted.');onNavigate('ai_copilot');}} className="px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-400/20 text-xs text-violet-100 flex items-center gap-2"><Sparkles className="w-4 h-4"/> Smart Recommendation</button></section>
+    <section className="learning-studio studio-panel"><h2>Write a program</h2><p>Open a C or C++ playground with separate saved drafts, program input, compiler output and Mentor AI.</p><button type="button" onClick={()=>{const saved=storage.getItem(editorLanguageKey(user?.uid));const next=saved==='cpp'?'cpp':'c';setPlayground({mode:'playground',language:next,lessonTitle:'Native code playground',code:nativeStarters[next]});}}>Open code playground</button></section>
+    <section className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"><div><div className="text-xs font-bold text-white flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-300"/> Published practice bank: {practiceProblems.length.toLocaleString()} problems</div><p className="text-[10px] text-slate-500 mt-1 max-w-3xl">Problems are organized into reusable learning patterns with unique parameterized variants, visible samples, progressive hints, complexity notes, drafts, bookmarks and progress tracking. JavaScript samples run in the browser worker. C/C++ compilation and judged submissions use the configured secure runner; drafts remain available while it is offline.</p></div><button onClick={()=>{storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,'Recommend my next coding practice problem based on my current project and what I have attempted.');onNavigate('ai_copilot');}} className="px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-400/20 text-xs text-violet-100 flex items-center gap-2"><Sparkles className="w-4 h-4"/> Smart Recommendation</button></section>
   </div>;
 };

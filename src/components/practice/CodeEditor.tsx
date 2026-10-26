@@ -1,7 +1,6 @@
+import { tokenizeCode } from "../../utils/codeTokens";
 import React, { useRef, useState } from "react";
 import { copyTextSafely } from "../../utils/copyText";
-const tokenPattern =
-  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|^\s*#[^\n]*|\b(?:int|long|short|unsigned|signed|char|double|float|bool|void|const|auto|struct|class|public|private|return|if|else|for|while|do|break|continue|switch|case|default|new|delete|template|typename|try|catch|throw|using|namespace|nullptr|true|false|def|function|let|var|import|from|SELECT|WHERE|FROM)\b|\b\d+(?:\.\d+)?\b)/gm;
 export function CodeEditor({
   code,
   onChange,
@@ -20,7 +19,7 @@ export function CodeEditor({
     [notice, setNotice] = useState(""),
     [bracket, setBracket] = useState(""),
     [indentTab, setIndentTab] = useState(true);
-  const parts = code.split(tokenPattern);
+  const parts = tokenizeCode(code);
   function insert(value: string, selectionOffset = value.length) {
     const node = input.current;
     if (!node) return;
@@ -111,25 +110,8 @@ export function CodeEditor({
         <div className="code-layer">
           <pre ref={highlight} className="code-highlight" aria-hidden="true">
             {parts.map((part, i) => (
-              <span
-                key={i}
-                className={
-                  /^\/\//.test(part) || /^\/\*/.test(part)
-                    ? "token-comment"
-                    : /^["']/.test(part)
-                      ? "token-string"
-                      : /^\s*#/.test(part)
-                        ? "token-directive"
-                        : /^\d/.test(part)
-                          ? "token-number"
-                          : /^(int|long|short|unsigned|signed|char|double|float|bool|void|const|auto|struct|class|public|private|return|if|else|for|while|do|break|continue|switch|case|default|new|delete|template|typename|try|catch|throw|using|namespace|nullptr|true|false|def|function|let|var|import|from|SELECT|WHERE|FROM)$/.test(
-                                part,
-                              )
-                            ? "token-keyword"
-                            : ""
-                }
-              >
-                {part}
+              <span key={i} className={part.className}>
+                {part.text}
               </span>
             ))}
             {"\n"}

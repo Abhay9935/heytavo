@@ -1,12 +1,12 @@
-import { getApps, initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import type { IncomingMessage } from 'http';
+import { getApps, initializeApp, applicationDefault } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import type { IncomingMessage } from "http";
 
 const firebaseConfigProjectId = (() => {
   try {
-    return JSON.parse(process.env.FIREBASE_CONFIG || '{}')?.projectId || '';
+    return JSON.parse(process.env.FIREBASE_CONFIG || "{}")?.projectId || "";
   } catch {
-    return '';
+    return "";
   }
 })();
 
@@ -16,8 +16,8 @@ const projectId =
   process.env.GCLOUD_PROJECT ||
   process.env.GOOGLE_CLOUD_PROJECT ||
   firebaseConfigProjectId ||
-  '';
-const isProduction = process.env.NODE_ENV === 'production';
+  "";
+const isProduction = process.env.NODE_ENV === "production";
 
 if (projectId && getApps().length === 0) {
   // ID token verification only needs the Firebase project identity. On Cloud Run/Firebase,
@@ -33,17 +33,21 @@ export interface VerifiedRequestUser {
   email?: string;
 }
 
-export async function verifyFirebaseRequest(req: IncomingMessage): Promise<VerifiedRequestUser | null> {
+export async function verifyFirebaseRequest(
+  req: IncomingMessage,
+): Promise<VerifiedRequestUser | null> {
   if (!projectId) {
-    const error = new Error('Server Firebase project configuration is missing.');
+    const error = new Error(
+      "Server Firebase project configuration is missing.",
+    );
     (error as any).statusCode = 503;
     throw error;
   }
 
-  const header = req.headers.authorization || '';
+  const header = req.headers.authorization || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) {
-    const error = new Error('Authentication required.');
+    const error = new Error("Authentication required.");
     (error as any).statusCode = 401;
     throw error;
   }
@@ -55,23 +59,42 @@ export async function verifyFirebaseRequest(req: IncomingMessage): Promise<Verif
     const decoded = await getAuth().verifyIdToken(match[1], isProduction);
     return { uid: decoded.uid, email: decoded.email };
   } catch (cause) {
-    console.error('[Firebase Auth] ID token verification failed:', cause);
-    const error = new Error('Invalid or expired authentication token. Please sign in again.');
+    console.error("[Firebase Auth] ID token verification failed:", cause);
+    const error = new Error(
+      "Invalid or expired authentication token. Please sign in again.",
+    );
     (error as any).statusCode = 401;
     throw error;
   }
 }
 
 const windows = new Map<string, { count: number; resetAt: number }>();
+let lastWindowSweep = 0;
+const MAX_RATE_LIMIT_KEYS = 10000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 12;
 
 export function enforceRateLimit(req: IncomingMessage): void {
-  const forwarded = req.headers['x-forwarded-for'];
-  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0])?.trim()
-    || req.socket.remoteAddress
-    || 'unknown';
+  const forwarded = req.headers["x-forwarded-for"];
+  const ip = (
+    (Array.isArray(forwarded)
+      ? forwarded[0]
+      : forwarded?.split(",")[0]
+    )?.trim() ||
+    req.socket.remoteAddress ||
+    "unknown"
+  ).slice(0, 128);
   const now = Date.now();
+  if (now - lastWindowSweep >= 10000) {
+    for (const [key, value] of windows)
+      if (value.resetAt <= now) windows.delete(key);
+    lastWindowSweep = now;
+  }
+  if (!windows.has(ip) && windows.size >= MAX_RATE_LIMIT_KEYS)
+    throw Object.assign(
+      new Error("The request limit is busy. Please retry in a minute."),
+      { statusCode: 429 },
+    );
   const current = windows.get(ip);
 
   if (!current || current.resetAt <= now) {
@@ -80,7 +103,9 @@ export function enforceRateLimit(req: IncomingMessage): void {
   }
 
   if (current.count >= RATE_LIMIT_MAX) {
-    const error = new Error('Too many blueprint requests. Please retry in a minute.');
+    const error = new Error(
+      "Too many blueprint requests. Please retry in a minute.",
+    );
     (error as any).statusCode = 429;
     throw error;
   }

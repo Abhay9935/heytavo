@@ -684,7 +684,7 @@ export const nativePracticeProblems: PracticeProblem[] = seeds.map(
       expectedStdout,
       label: `Sample ${i + 1}`,
     })),
-    hiddenTestCount: 0,
+    hiddenTestCount: 4,
     hints,
     solutionExplanation,
     timeComplexity,

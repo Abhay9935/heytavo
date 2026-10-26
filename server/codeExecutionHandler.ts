@@ -1,3 +1,9 @@
+import { createJudge0Runner, readJudge0Config } from "./native/judge0.ts";
+import {
+  validateExecutionRequest,
+  validateExecutionResult,
+} from "../src/services/executionTypes.ts";
+export { validateExecutionResult } from "../src/services/executionTypes.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { enforceRateLimit, verifyFirebaseRequest } from "./security.ts";
 import { nativePracticeProblems } from "../src/data/academy/native/practice.ts";
@@ -16,6 +22,7 @@ export const nativeSandboxLimits = Object.freeze({
   cleanup: "always",
 });
 const maxResponse = 256000;
+const inFlight = new Set<string>();
 const userWindows = new Map<string, { count: number; until: number }>();
 export function enforceNativeUserLimit(uid: string, now = Date.now()) {
   for (const [key, value] of userWindows)
@@ -51,77 +58,12 @@ async function readBounded(response: Response) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-export function validateExecutionResult(
-  value: unknown,
-  mode: "run" | "submit",
-): ExecutionResult {
-  const v = value as Partial<ExecutionResult>;
-  if (
-    !v ||
-    v.status !== "completed" ||
-    v.mode !== mode ||
-    !["stdout", "stderr", "compilerOutput"].every(
-      (k) => typeof (v as any)[k] === "string" && (v as any)[k].length <= 64000,
-    ) ||
-    !(v.exitCode === null || Number.isInteger(v.exitCode))
-  )
-    throw new Error("Invalid sandbox response.");
-  const statuses = [
-    "Accepted",
-    "Wrong Answer",
-    "Compilation Error",
-    "Runtime Error",
-    "Time Limit Exceeded",
-  ];
-  if (mode === "submit") {
-    if (
-      !statuses.includes(v.verdict || "") ||
-      !Number.isInteger(v.testsTotal) ||
-      v.testsTotal! < 1 ||
-      !Number.isInteger(v.testsPassed) ||
-      v.testsPassed! < 0 ||
-      v.testsPassed! > v.testsTotal!
-    )
-      throw new Error("Invalid judge result.");
-    if (
-      v.verdict === "Accepted" &&
-      (v.testsPassed !== v.testsTotal || v.exitCode !== 0)
-    )
-      throw new Error("An inconsistent Accepted verdict was rejected.");
-  } else if (
-    v.verdict &&
-    !["Compilation Error", "Runtime Error", "Time Limit Exceeded"].includes(
-      v.verdict,
-    )
-  )
-    throw new Error("A custom run must not claim a judged verdict.");
-  return {
-    status: "completed",
-    mode,
-    ...(mode === "run" && v.verdict ? { verdict: v.verdict } : {}),
-    stdout: v.stdout!,
-    stderr: v.stderr!,
-    compilerOutput: v.compilerOutput!,
-    exitCode: v.exitCode!,
-    ...(mode === "submit"
-      ? {
-          verdict: v.verdict,
-          testsPassed: v.testsPassed,
-          testsTotal: v.testsTotal,
-        }
-      : {}),
-    ...(typeof v.runtimeMs === "number" &&
-    Number.isFinite(v.runtimeMs) &&
-    v.runtimeMs >= 0
-      ? { runtimeMs: v.runtimeMs }
-      : {}),
-  };
-}
 /** This handler never compiles/spawns user code. Only a separately isolated,
  * trusted HTTPS provider can execute it, after its isolation contract is enabled. */
 export async function handleCodeExecutionRequest(
   req: IncomingMessage,
   res: ServerResponse,
+  options: { authenticate?: typeof verifyFirebaseRequest } = {},
 ) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -134,14 +76,22 @@ export async function handleCodeExecutionRequest(
     send(405, { error: "Use POST." });
     return;
   }
+  let activeUid: string | undefined;
   try {
     enforceRateLimit(req);
-    const actor = await verifyFirebaseRequest(req);
+    const actor = await (options.authenticate || verifyFirebaseRequest)(req);
     if (!actor)
       throw Object.assign(new Error("Authentication required."), {
         statusCode: 401,
       });
     enforceNativeUserLimit(actor.uid);
+    if (inFlight.has(actor.uid))
+      throw Object.assign(
+        new Error("Another execution is still active for this account."),
+        { statusCode: 429 },
+      );
+    inFlight.add(actor.uid);
+    activeUid = actor.uid;
     const chunks: Buffer[] = [];
     let bytes = 0;
     for await (const chunk of req) {
@@ -158,32 +108,43 @@ export async function handleCodeExecutionRequest(
     } catch {
       throw Object.assign(new Error("Malformed JSON."), { statusCode: 400 });
     }
-    if (
-      !body ||
-      !["c", "cpp"].includes(body.language) ||
-      typeof body.source !== "string" ||
-      body.source.length > 64000 ||
-      typeof body.stdin !== "string" ||
-      body.stdin.length > 16000 ||
-      !["run", "submit"].includes(body.mode)
-    )
-      throw Object.assign(
-        new Error("Invalid language, source, stdin or execution mode."),
-        { statusCode: 400 },
-      );
+    try {
+      body = validateExecutionRequest(body);
+    } catch (error) {
+      throw Object.assign(error as Error, { statusCode: 400 });
+    }
     const problem =
-      body.mode === "submit"
+      body.mode === "submit" || body.runPublicTests
         ? nativePracticeProblems.find(
             (p) =>
               p.id === body.problemId &&
               p.supportedLanguages.includes(body.language),
           )
         : undefined;
-    if (body.mode === "submit" && !problem)
+    if ((body.mode === "submit" || body.runPublicTests) && !problem)
       throw Object.assign(
         new Error("This problem has no configured native judge suite."),
         { statusCode: 400 },
       );
+    const judge0 = readJudge0Config();
+    if (judge0) {
+      const abort = new AbortController();
+      const onClose = () => {
+        if (!res.writableEnded) abort.abort();
+      };
+      res.on("close", onClose);
+      try {
+        const result = await createJudge0Runner(judge0)(
+          body,
+          problem,
+          abort.signal,
+        );
+        send(200, { result: validateExecutionResult(result, body.mode) });
+      } finally {
+        res.off("close", onClose);
+      }
+      return;
+    }
     const endpoint = process.env.CODE_EXECUTION_PROVIDER_URL,
       token = process.env.CODE_EXECUTION_PROVIDER_TOKEN;
     if (
@@ -221,7 +182,8 @@ export async function handleCodeExecutionRequest(
           ? {
               suiteId: problem.id,
               publicCases: problem.stdinTests,
-              requireAuthoritativeSuite: true,
+              requireAuthoritativeSuite: body.mode === "submit",
+              runPublicTests: Boolean(body.runPublicTests),
             }
           : {}),
         limits: nativeSandboxLimits,
@@ -240,5 +202,7 @@ export async function handleCodeExecutionRequest(
           ? "The sandbox service failed or returned an invalid result. Your code was not marked successful."
           : (error as Error).message,
     });
+  } finally {
+    if (activeUid) inFlight.delete(activeUid);
   }
 }

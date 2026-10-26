@@ -47,6 +47,8 @@ const server = await createServer(mergeConfig(config.config, {
       export const getDesignWorkspace=async uid=>parseDesignWorkspace(JSON.parse(localStorage.getItem(key(uid))||'null'));
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if(id===`${root}/src/firebase/academyService.ts`)return `
+      import {nextNativePracticeProgress} from '/src/utils/practiceProgress.ts';
+      export async function recordNativePracticeResult(uid,problemId,language,accepted){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');const all=read('practice',uid);const next=nextNativePracticeProgress(all[problemId],problemId,language,accepted);write('practice',uid,{...all,[problemId]:next});return next;}
       const read=(kind,uid)=>JSON.parse(localStorage.getItem('__audit_academy:'+kind+':'+uid)||'{}');
       const write=(kind,uid,value)=>localStorage.setItem('__audit_academy:'+kind+':'+uid,JSON.stringify(value));
       export const getCourseProgress=async uid=>read('courses',uid);

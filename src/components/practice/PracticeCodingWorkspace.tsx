@@ -1,3 +1,6 @@
+import { CEditorHelp } from "./CEditorHelp";
+import { editorLanguages, editorLanguageKey } from "../../utils/nativeEditor";
+import { Modal } from "../ui/Modal";
 import React, { useEffect, useRef, useState } from "react";
 import type {
   PracticeLanguage,
@@ -45,6 +48,7 @@ export function PracticeCodingWorkspace({
   currentLesson,
   initialStdin,
   onJudged,
+  onExecuted,
 }: {
   problem?: PracticeProblem;
   code: string;
@@ -59,6 +63,7 @@ export function PracticeCodingWorkspace({
   currentLesson?: string;
   initialStdin?: string;
   onJudged?: (result: ExecutionResult) => void;
+  onExecuted?: (result: ExecutionResult) => Promise<void>;
 }) {
   const { user } = useAuth(),
     stdinKey = `devmentor_stdin:${user?.uid || "guest"}:${problem?.id || currentLesson || "playground"}:${language}`;
@@ -67,13 +72,17 @@ export function PracticeCodingWorkspace({
     [error, setError] = useState(""),
     [pending, setPending] = useState(false),
     [tutor, setTutor] = useState(false),
-    [tutorPrompt, setTutorPrompt] = useState("");
+    [tutorPrompt, setTutorPrompt] = useState(""),
+    [resetOpen, setResetOpen] = useState(false),
+    [lastRunCode, setLastRunCode] = useState("");
   const request = useRef<AbortController | null>(null),
-    activeScope = useRef(stdinKey);
+    activeScope = useRef(stdinKey),
+    busy = useRef(false);
   useEffect(() => {
     activeScope.current = stdinKey;
     request.current?.abort();
     setPending(false);
+    busy.current = false;
     setResult(null);
     setError("");
     setStdin(
@@ -85,19 +94,27 @@ export function PracticeCodingWorkspace({
     return () => request.current?.abort();
   }, [stdinKey]);
   const native = language === "c" || language === "cpp";
-  async function run(mode: "run" | "submit" = "run") {
-    if (pending) return;
+  async function run(mode: "run" | "submit" = "run", runPublicTests = false) {
+    if (busy.current || pending) return;
     if (!native) {
       onRunSamples?.();
       return;
     }
+    if (!code.trim()) {
+      setError(
+        "Write a C/C++ program before running it. Your draft is unchanged.",
+      );
+      return;
+    }
+    busy.current = true;
+    setLastRunCode(code);
     const controller = new AbortController();
     request.current = controller;
     const scope = stdinKey;
     setPending(true);
     setError("");
     setResult(null);
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 100000);
     try {
       storage.setItem(stdinKey, stdin);
       const response = await executeNative(
@@ -106,7 +123,10 @@ export function PracticeCodingWorkspace({
           source: code,
           stdin,
           mode,
-          ...(mode === "submit" ? { problemId: problem?.id } : {}),
+          ...(mode === "submit" || runPublicTests
+            ? { problemId: problem?.id }
+            : {}),
+          ...(runPublicTests ? { runPublicTests: true } : {}),
         },
         user,
         controller.signal,
@@ -118,7 +138,7 @@ export function PracticeCodingWorkspace({
           problemId: problem?.id || "lesson-playground",
           language,
           sourceCode: code,
-          status: mode === "submit" ? response.verdict! : "Not Judged",
+          status: response.verdict || "Not Judged",
           testsPassed: response.testsPassed || 0,
           testsTotal: response.testsTotal || 0,
           runtimeMs: response.runtimeMs,
@@ -127,42 +147,70 @@ export function PracticeCodingWorkspace({
             "Execution completed, but saving its history failed. Your result and code are still available.",
           ),
         );
-        if (response.verdict === "Accepted" && problem) onJudged?.(response);
+        if (activeScope.current === scope && !controller.signal.aborted) {
+          if (onExecuted)
+            await onExecuted(response).catch(() =>
+              setError(
+                "Execution completed, but progress could not sync. Your code and result are preserved.",
+              ),
+            );
+          else if (response.verdict === "Accepted" && problem)
+            onJudged?.(response);
+        }
       }
     } catch (cause) {
       if (activeScope.current === scope)
         setError(
-          userFacingError(
-            cause,
-            "The execution request failed. No successful result was recorded.",
-          ),
+          controller.signal.aborted
+            ? "Execution request cancelled or timed out. Your code and input are preserved. The sandbox’s automatic limits still apply."
+            : userFacingError(
+                cause,
+                "The execution request failed. No successful result was recorded. Your code and input are preserved.",
+              ),
         );
     } finally {
       clearTimeout(timeout);
-      if (activeScope.current === scope) setPending(false);
+      if (activeScope.current === scope) {
+        setPending(false);
+        busy.current = false;
+      }
     }
   }
   const context = {
     language: labels[language],
     problemTitle: problem?.title || currentLesson || "Lesson playground",
-    problemStatement:
-      problem?.description || "Explore the current lesson example",
+    problemStatement: (
+      problem?.description || "Explore the current lesson example"
+    ).slice(0, 1500),
     difficulty: problem?.difficulty || "Lesson example",
     topic: problem?.topics || [currentLesson],
     starterCode: (
       problem?.starterCode[language] ||
       nativeStarters[language as "c" | "cpp"] ||
       ""
-    ).slice(0, 4000),
-    userCode: code.slice(0, 12000),
+    ).slice(0, 2000),
+    userCode: code.slice(0, 10000),
+    userCodeTruncated: code.length > 10000,
     compilerError: (
       result?.compilerOutput ||
       result?.stderr ||
       error ||
       sampleError ||
       ""
-    ).slice(0, 4000),
+    ).slice(0, 2000),
     failedTest:
+      (() => {
+        const test = result?.publicCases?.find((t) => !t.passed);
+        return test
+          ? {
+              index: test.index,
+              label: test.label,
+              stdout: test.stdout.slice(0, 1500),
+              expectedStdout: test.expectedStdout.slice(0, 1500),
+              passed: false,
+            }
+          : null;
+      })() ||
       sampleResult?.cases.find((r) => !r.passed) ||
       (result?.verdict === "Wrong Answer"
         ? { verdict: result.verdict, samples: problem?.stdinTests }
@@ -170,17 +218,32 @@ export function PracticeCodingWorkspace({
     currentLesson,
     stdin: stdin.slice(0, 1500),
     executionStatus: result?.status || "Not run",
+    lastRunCode: code !== lastRunCode ? lastRunCode.slice(0, 3000) : undefined,
+    runtimeOutput: result?.stdout.slice(0, 2000) || "",
+    runtimeError: result?.stderr.slice(0, 2000) || "",
+    exitCode: result?.exitCode,
+    verdict: result?.verdict,
   };
   return (
     <div className="practice-coding-workspace">
       <section className="studio-panel">
         <header className="studio-split-heading">
-          <h2>Code Editor</h2>
+          <h2>
+            Code Editor{" "}
+            <span className="studio-note">
+              {editorLanguages.find((l) => l.id === language)?.extension}
+            </span>
+          </h2>
           <label>
             Language
             <select
+              aria-label="Language"
+              disabled={pending || sampleRunning}
               value={language}
-              onChange={(e) => onLanguage(e.target.value as PracticeLanguage)}
+              onChange={(e) => {
+                storage.setItem(editorLanguageKey(user?.uid), e.target.value);
+                onLanguage(e.target.value as PracticeLanguage);
+              }}
             >
               {(
                 problem?.supportedLanguages ||
@@ -199,10 +262,13 @@ export function PracticeCodingWorkspace({
           language={language}
           onRun={() => void run()}
         />
+        {language === "c" && (
+          <CEditorHelp code={code} onCode={onCode} disabled={pending} />
+        )}
         <label className="studio-field">
-          Standard input (stdin)
+          Program Input (stdin)
           <textarea
-            aria-label="Standard input (stdin)"
+            aria-label="Program Input (stdin)"
             value={stdin}
             maxLength={16000}
             rows={3}
@@ -219,8 +285,26 @@ export function PracticeCodingWorkspace({
             disabled={pending || sampleRunning}
             onClick={() => void run()}
           >
-            {pending ? "Running…" : native ? "Run code" : "Run Samples"}
+            {pending
+              ? "Compiling / running…"
+              : native
+                ? "Run code"
+                : "Run Samples"}
           </button>
+          {native && !!problem?.stdinTests?.length && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void run("run", true)}
+            >
+              Run Public Tests
+            </button>
+          )}
+          {pending && (
+            <button type="button" onClick={() => request.current?.abort()}>
+              Cancel request
+            </button>
+          )}
           <button
             type="button"
             disabled={pending || !native || !problem?.executionMode}
@@ -235,16 +319,43 @@ export function PracticeCodingWorkspace({
           </button>
           <button
             type="button"
-            onClick={() =>
-              onCode(
-                problem?.starterCode[language] ||
-                  nativeStarters[language as "c" | "cpp"] ||
-                  "",
-              )
-            }
+            disabled={pending}
+            onClick={() => setResetOpen(true)}
           >
             Reset code
           </button>
+          {resetOpen && (
+            <Modal
+              label="Reset editor code?"
+              onClose={() => setResetOpen(false)}
+            >
+              <h2 className="text-white text-lg font-semibold">
+                Reset editor code?
+              </h2>
+              <p className="text-slate-300 my-4">
+                This replaces the current draft with the starter for this
+                language. Copy your code first if needed.
+              </p>
+              <div className="studio-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCode(
+                      problem?.starterCode[language] ||
+                        nativeStarters[language as "c" | "cpp"] ||
+                        "",
+                    );
+                    setResetOpen(false);
+                  }}
+                >
+                  Reset current code
+                </button>
+                <button type="button" onClick={() => setResetOpen(false)}>
+                  Cancel
+                </button>
+              </div>
+            </Modal>
+          )}
           <button type="button" onClick={onSave}>
             Save Draft
           </button>
@@ -271,27 +382,48 @@ export function PracticeCodingWorkspace({
         </div>
         <p className="studio-note">
           {native
-            ? "C uses gcc -std=c17; C++ uses g++ -std=c++17 in a separately isolated provider. A disconnected runner never returns fabricated output or Accepted."
+            ? "C uses gcc (C17); C++ uses g++ (C++17). Code and input are sent to the configured sandbox service. Provider retention rules apply. Runtime limits stop unsafe or endless programs."
             : "JavaScript Run executes visible samples in the existing isolated browser worker. Other languages retain editing support; no hidden judge is claimed."}
         </p>
       </section>
       <section className="studio-panel" aria-label="Run results">
         <h2>Run Results</h2>
+        {pending && (
+          <p role="status" aria-live="polite">
+            Compiling and running {labels[language]} in the secure runner…
+          </p>
+        )}
         {error && (
           <div className="studio-error" role="alert">
             {error}
           </div>
         )}
         {result?.status === "unavailable" && (
-          <p className="studio-empty" role="status">
-            {result.message}
-          </p>
+          <div className="studio-empty" role="status">
+            <p>{result.message}</p>
+            <a
+              href="https://github.com/Abhay9935/devmentor-ai/blob/main/docs/c-runner-hosting.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Runner setup guide (project owner)
+            </a>
+          </div>
         )}
         {result?.status === "completed" && (
           <>
+            {lastRunCode !== code && (
+              <p className="studio-note">
+                These results belong to the code submitted before your latest
+                edits.
+              </p>
+            )}
             <div className="studio-actions">
               <strong>
-                {result.verdict || `Program exited ${result.exitCode}`}
+                {result.verdict ||
+                  (result.exitCode === 0
+                    ? "Program finished successfully."
+                    : "Program exited unexpectedly.")}
               </strong>
               {result.testsTotal !== undefined && (
                 <span>
@@ -299,21 +431,63 @@ export function PracticeCodingWorkspace({
                 </span>
               )}
             </div>
-            <h3>stdout</h3>
+            {result.runtimeMs !== undefined && (
+              <p>Execution time: {result.runtimeMs.toFixed(1)} ms</p>
+            )}
+            {result.testsExecuted !== undefined &&
+              result.testsExecuted !== result.testsTotal && (
+                <p>
+                  {result.testsExecuted} of {result.testsTotal} tests executed;
+                  compilation stopped the suite.
+                </p>
+              )}
+            <h3>Program Output (stdout)</h3>
             <pre>{result.stdout || "(empty stdout)"}</pre>
             {result.compilerOutput && (
               <>
-                <h3>Compiler diagnostics</h3>
+                <h3>Compiler Output</h3>
                 <pre>{result.compilerOutput}</pre>
               </>
             )}
             {result.stderr && (
               <>
-                <h3>stderr</h3>
+                <h3>Runtime Output (stderr)</h3>
                 <pre>{result.stderr}</pre>
               </>
             )}
           </>
+        )}
+        {(result?.compilerOutput || result?.stderr || result?.verdict) && (
+          <button
+            type="button"
+            onClick={() => {
+              setTutor(true);
+              setTutorPrompt(
+                `Explain this ${labels[language]} compiler/runtime error using the supplied actual diagnostics. Explain the smallest fix without changing my code automatically.`,
+              );
+            }}
+          >
+            Explain Error
+          </button>
+        )}
+        {result?.publicCases && (
+          <section aria-label="Public test results">
+            <h3>Public test results</h3>
+            {result.publicCases.map((test) => (
+              <details key={test.index}>
+                <summary>
+                  {test.label} {test.passed ? "✓ Passed" : "✗ Failed"}
+                </summary>
+                <pre>
+                  Expected: {test.expectedStdout}
+                  {"\n"}Your output: {test.stdout}
+                </pre>
+              </details>
+            ))}
+            {result.mode === "submit" && (
+              <p>Hidden case inputs and expected answers remain private.</p>
+            )}
+          </section>
         )}
         {!native && (
           <>

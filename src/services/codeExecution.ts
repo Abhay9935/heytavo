@@ -1,34 +1,18 @@
 import type { User } from "firebase/auth";
-export type ExecutionVerdict =
-  | "Accepted"
-  | "Wrong Answer"
-  | "Compilation Error"
-  | "Runtime Error"
-  | "Time Limit Exceeded";
-export interface ExecutionResult {
-  status: "completed" | "unavailable";
-  mode: "run" | "submit";
-  stdout: string;
-  stderr: string;
-  compilerOutput: string;
-  exitCode: number | null;
-  verdict?: ExecutionVerdict;
-  testsPassed?: number;
-  testsTotal?: number;
-  runtimeMs?: number;
-  message?: string;
-}
-export interface ExecutionRequest {
-  language: "c" | "cpp";
-  source: string;
-  stdin: string;
-  mode: "run" | "submit";
-  problemId?: string;
-}
-export const nativeStarters = {
-  c: '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, World!\\n");\n    return 0;\n}',
-  cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!" << endl;\n    return 0;\n}',
-};
+import { executionEndpoint } from "../utils/nativeEditor";
+import {
+  validateExecutionRequest,
+  validateExecutionResult,
+  type ExecutionRequest,
+  type ExecutionResult,
+} from "./executionTypes";
+export type {
+  ExecutionRequest,
+  ExecutionResult,
+  ExecutionVerdict,
+  PublicCaseResult,
+} from "./executionTypes";
+export { nativeStarters } from "../utils/nativeEditor";
 export const executionUnavailable = (
   mode: "run" | "submit",
 ): ExecutionResult => ({
@@ -47,20 +31,47 @@ export async function executeNative(
   signal?: AbortSignal,
 ): Promise<ExecutionResult> {
   if (!user) throw new Error("Sign in before requesting a native execution.");
-  if (request.source.length > 64000 || request.stdin.length > 16000)
-    throw new Error("Code or stdin exceeds the supported request limit.");
-  const response = await fetch("/api/code-execution", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${await user.getIdToken()}`,
+  validateExecutionRequest(request);
+  const response = await fetch(
+    executionEndpoint(import.meta.env?.VITE_CODE_EXECUTION_URL),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${await user.getIdToken()}`,
+      },
+      body: JSON.stringify(request),
+      signal,
     },
-    body: JSON.stringify(request),
-    signal,
-  });
+  );
   if (!response.headers.get("content-type")?.includes("application/json"))
     return executionUnavailable(request.mode);
-  const result = await response.json();
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("The execution service returned no response.");
+  const decoder = new TextDecoder();
+  let raw = "",
+    bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 256000)
+        throw new Error("Execution response exceeded its size limit.");
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+  } finally {
+    await reader.cancel();
+  }
+  let result: any;
+  try {
+    result = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      "The execution service returned malformed data. Your code is preserved.",
+    );
+  }
   if (response.status === 503) return executionUnavailable(request.mode);
   if (!response.ok)
     throw new Error(
@@ -68,49 +79,5 @@ export async function executeNative(
         ? result.error
         : "The execution request failed.",
     );
-  const v = result.result as ExecutionResult;
-  if (
-    !v ||
-    v.status !== "completed" ||
-    typeof v.stdout !== "string" ||
-    v.stdout.length > 64000 ||
-    typeof v.stderr !== "string" ||
-    v.stderr.length > 64000 ||
-    typeof v.compilerOutput !== "string" ||
-    v.compilerOutput.length > 64000 ||
-    !(v.exitCode === null || Number.isInteger(v.exitCode)) ||
-    v.mode !== request.mode
-  )
-    throw new Error(
-      "The execution service returned an invalid result. No success was recorded.",
-    );
-  if (
-    request.mode === "run" &&
-    v.verdict &&
-    !["Compilation Error", "Runtime Error", "Time Limit Exceeded"].includes(
-      v.verdict,
-    )
-  )
-    throw new Error("A custom run cannot claim a judged verdict.");
-  if (
-    request.mode === "submit" &&
-    (![
-      "Accepted",
-      "Wrong Answer",
-      "Compilation Error",
-      "Runtime Error",
-      "Time Limit Exceeded",
-    ].includes(v.verdict || "") ||
-      (v.verdict === "Accepted" &&
-        (v.testsPassed !== v.testsTotal || v.exitCode !== 0)) ||
-      !Number.isInteger(v.testsTotal) ||
-      v.testsTotal! < 1 ||
-      !Number.isInteger(v.testsPassed) ||
-      v.testsPassed! < 0 ||
-      v.testsPassed! > v.testsTotal!)
-  )
-    throw new Error(
-      "The judge did not return a valid authoritative test result.",
-    );
-  return v;
+  return validateExecutionResult(result.result, request.mode);
 }

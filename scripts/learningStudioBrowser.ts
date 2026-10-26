@@ -1,3 +1,4 @@
+import { nativePracticeProblems } from "../src/data/academy/native/practice";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import type { Page } from "playwright-core";
@@ -46,7 +47,53 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     .waitFor();
   const editor = page.getByLabel("Code editor", { exact: true });
   assert.ok((await editor.inputValue()).includes("advance(&p)"));
-  await page.getByLabel("Standard input (stdin)", { exact: true }).fill("42\n");
+  const initialC = await editor.inputValue();
+  await page.getByText("C Quick Help & templates", { exact: true }).click();
+  await page
+    .getByLabel("Optional C template", { exact: true })
+    .selectOption("input");
+  assert.equal(
+    await editor.inputValue(),
+    initialC,
+    "Selecting a template never silently replaces code",
+  );
+  await page
+    .getByRole("button", { name: "Use this template", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Replace current C code?" })
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  assert.equal(await editor.inputValue(), initialC);
+  await page
+    .getByRole("button", { name: "Use this template", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Replace current C code?" })
+    .getByRole("button", { name: "Replace current code", exact: true })
+    .click();
+  assert.ok((await editor.inputValue()).includes("scanf"));
+  const cDraft = await editor.inputValue();
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("cpp");
+  await editor.fill("#include <iostream>\nint main(){std::cout << 99;}");
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("c");
+  assert.equal(
+    await editor.inputValue(),
+    cDraft,
+    "C and C++ drafts remain separate",
+  );
+  await page.getByRole("button", { name: "Reset code", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Reset editor code?" })
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  assert.equal(await editor.inputValue(), cDraft);
+
+  await page.getByLabel("Program Input (stdin)", { exact: true }).fill("42\n");
   await page.route("**/api/code-execution", async (route) => {
     const payload = route.request().postDataJSON();
     await page.evaluate(
@@ -61,6 +108,34 @@ export async function runLearningStudioChecks(page: Page, base: string) {
         status: 503,
         json: { error: "Secure runner not connected" },
       });
+    if (payload.runPublicTests) {
+      const cases = nativePracticeProblems.find(
+        (p) => p.id === payload.problemId,
+      )!.stdinTests!;
+      return route.fulfill({
+        json: {
+          result: {
+            status: "completed",
+            mode: "run",
+            stdout: cases[0].expectedStdout,
+            stderr: "",
+            compilerOutput: "",
+            exitCode: 0,
+            testsPassed: 1,
+            testsTotal: cases.length,
+            testsExecuted: cases.length,
+            runtimeMs: 4,
+            publicCases: cases.map((test, index) => ({
+              index,
+              label: test.label || `Sample ${index + 1}`,
+              passed: index === 0,
+              stdout: index === 0 ? test.expectedStdout : "999\n",
+              expectedStdout: test.expectedStdout,
+            })),
+          },
+        },
+      });
+    }
     if (mode === "invalid")
       return route.fulfill({
         json: {
@@ -74,13 +149,17 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     const verdict =
       mode === "compile"
         ? "Compilation Error"
-        : mode === "runtime"
-          ? "Runtime Error"
-          : mode === "timeout"
-            ? "Time Limit Exceeded"
-            : payload.mode === "submit"
-              ? "Accepted"
-              : undefined;
+        : mode === "memory"
+          ? "Memory Limit Exceeded"
+          : mode === "output"
+            ? "Output Limit Exceeded"
+            : mode === "runtime"
+              ? "Runtime Error"
+              : mode === "timeout"
+                ? "Time Limit Exceeded"
+                : payload.mode === "submit"
+                  ? "Accepted"
+                  : undefined;
     return route.fulfill({
       json: {
         result: {
@@ -120,7 +199,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   );
   assert.equal(
     await page
-      .getByLabel("Standard input (stdin)", { exact: true })
+      .getByLabel("Program Input (stdin)", { exact: true })
       .inputValue(),
     "42\n",
   );
@@ -267,7 +346,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     "cpp",
   );
   await page
-    .getByLabel("Standard input (stdin)", { exact: true })
+    .getByLabel("Program Input (stdin)", { exact: true })
     .fill("1\nPOP\n");
   await page.evaluate(() =>
     Object.assign(window, { __AUDIT_EXECUTION_MODE__: "compile" }),
@@ -299,6 +378,18 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   assert.equal(await page.getByText("Accepted", { exact: true }).count(), 0);
   await page.evaluate(() =>
     Object.assign(window, { __AUDIT_EXECUTION_MODE__: "success" }),
+  );
+  await page
+    .getByRole("button", { name: "Run Public Tests", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "Public test results", exact: true })
+    .waitFor();
+  await page.getByText("Passed 1 / 2", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByText("Accepted", { exact: true }).count(),
+    0,
+    "Public samples never mark a problem Accepted",
   );
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await page.getByText("Passed 10 / 10", { exact: true }).waitFor();
