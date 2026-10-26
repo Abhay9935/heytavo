@@ -1,4 +1,4 @@
-import {chooseEditorLanguage,editorLanguageKey,nativeStarters} from '../../utils/nativeEditor';
+import {chooseEditorLanguage,editorLanguageKey,nativeStarters,languageLabel as prettyLanguage} from '../../utils/nativeEditor';
 import {PracticeCodingWorkspace} from '../practice/PracticeCodingWorkspace';
 import {LessonPlayground} from '../practice/LessonPlayground';
 import {readPracticeHandoff} from '../../utils/learningHandoff';
@@ -14,7 +14,7 @@ import { useAuth } from '../../firebase/authContext';
 import { runJavaScriptSampleTests, type BrowserJudgeResult } from '../../utils/browserJudge';
 
 const PAGE_SIZE = 12;
-const prettyLanguage = (lang:string) => ({javascript:'JavaScript',python:'Python',typescript:'TypeScript',java:'Java',c:'C',cpp:'C++',sql:'SQL'}[lang] || lang);
+
 
 export const PracticeScreen: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = ({ onNavigate }) => {
   const { user } = useAuth();

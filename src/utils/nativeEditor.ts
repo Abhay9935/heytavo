@@ -13,6 +13,11 @@ export const editorLanguages: Array<{
   { id: "cpp", name: "C++", extension: ".cpp", compiler: "g++" },
   { id: "sql", name: "SQL", extension: ".sql" },
 ];
+export const languageLabel = (id: string) =>
+  editorLanguages.find((l) => l.id === id)?.name || id;
+export const orderedEditorLanguages = (
+  supported: readonly PracticeLanguage[],
+) => editorLanguages.filter((l) => supported.includes(l.id));
 export const editorLanguageKey = (uid?: string) =>
   `devmentor_editor_language:${uid || "guest"}`;
 export function chooseEditorLanguage(

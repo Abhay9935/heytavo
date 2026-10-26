@@ -1,3 +1,6 @@
+import { runCDropdownChecks } from "./cDropdownBrowser";
+import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport";
+import { practiceProblems } from "../src/data/academy/practiceCatalog";
 import { nativePracticeProblems } from "../src/data/academy/native/practice";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -109,8 +112,9 @@ export async function runLearningStudioChecks(page: Page, base: string) {
         json: { error: "Secure runner not connected" },
       });
     if (payload.runPublicTests) {
-      const cases = nativePracticeProblems.find(
-        (p) => p.id === payload.problemId,
+      const cases = nativeProblemForLanguage(
+        practiceProblems.find((p) => p.id === payload.problemId),
+        payload.language,
       )!.stdinTests!;
       return route.fulfill({
         json: {
@@ -146,6 +150,10 @@ export async function runLearningStudioChecks(page: Page, base: string) {
           },
         },
       });
+    const suppliedStdout = await page.evaluate(
+      () => Reflect.get(window, "__AUDIT_EXECUTION_STDOUT__") || "42\n",
+    );
+    const total = payload.problemId === "DM0001" ? 8 : 10;
     const verdict =
       mode === "compile"
         ? "Compilation Error"
@@ -165,18 +173,21 @@ export async function runLearningStudioChecks(page: Page, base: string) {
         result: {
           status: "completed",
           mode: payload.mode,
-          stdout: mode === "success" ? "42\n" : "",
+          stdout: mode === "success" ? suppliedStdout : "",
           stderr:
             mode === "runtime"
               ? "Segmentation fault"
               : mode === "timeout"
                 ? "Time limit exceeded"
                 : "",
-          compilerOutput: mode === "compile" ? "error: expected semicolon" : "",
+          compilerOutput:
+            mode === "compile"
+              ? `main.${payload.language === "c" ? "c" : "cpp"}:5:12: error: expected semicolon`
+              : "",
           exitCode: mode === "success" ? 0 : 1,
           ...(verdict ? { verdict } : {}),
           ...(payload.mode === "submit"
-            ? { testsPassed: 10, testsTotal: 10 }
+            ? { testsPassed: total, testsTotal: total }
             : {}),
         },
       },
@@ -352,7 +363,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     Object.assign(window, { __AUDIT_EXECUTION_MODE__: "compile" }),
   );
   await page.getByRole("button", { name: "Run code", exact: true }).click();
-  await page.getByText("error: expected semicolon", { exact: true }).waitFor();
+  await page.getByText(/error: expected semicolon/).waitFor();
   for (const mode of ["runtime", "timeout"] as const) {
     await page.evaluate(
       (value) => Object.assign(window, { __AUDIT_EXECUTION_MODE__: value }),
@@ -604,6 +615,9 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${base}/?screen=practice&problem=sum-from-one-to-n`);
   await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("javascript");
+  await page
     .getByLabel("Code editor", { exact: true })
     .fill("function sumToN(n) { return n * (n + 1) / 2; }");
   await page.getByRole("button", { name: "Run Samples", exact: true }).click();
@@ -613,6 +627,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     0,
     "Browser samples are never a hidden-test acceptance",
   );
+  await runCDropdownChecks(page, base);
   console.log("Learning QA: Dashboard continuation and global search");
   await page.goto(`${base}/?screen=dashboard`);
   await page

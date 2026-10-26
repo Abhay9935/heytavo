@@ -19,6 +19,20 @@ const args = [
 ];
 const tests = [
   {
+    name: "Sum From One to N exact page",
+    source:
+      '#include <stdio.h>\nint main(void){long long n;if(scanf("%lld",&n)!=1)return 1;printf("%lld\\n",n*(n+1)/2);return 0;}',
+    stdin: "5\n",
+    output: "15\n",
+  },
+  {
+    name: "Sum From One to N 64-bit upper boundary",
+    source:
+      '#include <stdio.h>\nint main(void){long long n;if(scanf("%lld",&n)!=1)return 1;printf("%lld\\n",n*(n+1)/2);return 0;}',
+    stdin: "1000000\n",
+    output: "500000500000\n",
+  },
+  {
     name: "Hello World",
     source:
       '#include <stdio.h>\nint main(void){printf("Hello World\\n");return 0;}',
@@ -107,6 +121,8 @@ for (const test of tests) {
   }
   if (test.verdict === "Compilation Error") {
     assert.match(result.compilerOutput, /expected|error:/);
+    assert.ok(result.compilerOutput.includes("main.c:"));
+    assert.ok(!result.compilerOutput.includes("main.cpp:"));
     assert.ok(
       !cleanCompilerDiagnostic(result.compilerOutput).includes("/tmp/"),
     );

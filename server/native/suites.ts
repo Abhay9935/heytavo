@@ -16,6 +16,38 @@ export function referenceNativeOutput(id: string, input: string): string {
     n = a[0] || 0,
     values = a.slice(1, 1 + n);
   switch (id) {
+    case "DM0006": {
+      let value = n,
+        steps = 0;
+      while (value >= 10) {
+        value = String(value)
+          .split("")
+          .reduce((sum, c) => sum + Number(c), 0);
+        steps++;
+      }
+      return line([steps]);
+    }
+    case "DM0018": {
+      const composite = new Uint8Array(n + 1);
+      let count = 0;
+      for (let x = 2; x <= n; x++) {
+        if (!composite[x]) {
+          count++;
+          for (let y = x * x; y <= n; y += x) composite[y] = 1;
+        }
+      }
+      return line([count]);
+    }
+    case "DM0021":
+      return line([a[0] ** a[1]]);
+    case "DM0030": {
+      let x = 1,
+        y = 1;
+      for (let i = 0; i < n; i++) [x, y] = [y, x + y];
+      return line([x]);
+    }
+    case "DM0035":
+      return line([((a[1] - a[0] + 1) * (a[0] + a[1])) / 2]);
     case "DM9001":
       return "Hello, World!\n";
     case "DM9002":
@@ -24,6 +56,7 @@ export function referenceNativeOutput(id: string, input: string): string {
       return line([n % 2 === 0 ? "EVEN" : "ODD"]);
     case "DM9004":
       return line([Math.max(...a)]);
+    case "DM0001":
     case "DM9005":
       return line([(n * (n + 1)) / 2]);
     case "DM9006": {
@@ -56,6 +89,7 @@ export function referenceNativeOutput(id: string, input: string): string {
           .split("")
           .filter((c) => c === "1").length,
       ]);
+    case "DM0011":
     case "DM9014": {
       let [x, y] = a;
       while (y) [x, y] = [y, x % y];
@@ -219,6 +253,63 @@ export function createNativeSuite(
     v = randomInt(-1000, 1001),
     arr = [v, k, -k, 0, v];
   const inputs: Record<string, string[]> = {
+    DM0001: [
+      "1\n",
+      "1000000\n",
+      "999999\n",
+      "2\n",
+      line([randomInt(3, 1000000)]),
+    ],
+    DM0006: [
+      "0\n",
+      "10\n",
+      "9875\n",
+      "9007199254740991\n",
+      line([randomInt(100000, 10000000)]),
+    ],
+    DM0011: [
+      "1 0\n",
+      "9 9\n",
+      "1000000000 1\n",
+      "18 48\n",
+      "0 1\n",
+      line([k * 5, k * 7]),
+    ],
+    DM0018: [
+      "0\n",
+      "2\n",
+      "3\n",
+      "100\n",
+      "999\n",
+      "1000000\n",
+      line([randomInt(4, 10000)]),
+    ],
+    DM0021: [
+      "0 1\n",
+      "0 0\n",
+      "2 0\n",
+      "-1 1000000\n",
+      "1 1000000\n",
+      "-2 3\n",
+      line([k, 5]),
+    ],
+    DM0030: [
+      "2\n",
+      "3\n",
+      "40\n",
+      "41\n",
+      "45\n",
+      "44\n",
+      line([randomInt(5, 40)]),
+    ],
+    DM0035: [
+      "0 0\n",
+      "-1 1\n",
+      "-1000000 1000000\n",
+      "-10 -5\n",
+      "999999 1000000\n",
+      line([-k, k + 5]),
+    ],
     DM9001: ["\t\n", "  \n", "\n\n", `${" ".repeat(k)}\n`],
     DM9002: ["-1000000 1000000\n", "0 0\n", "-5 -8\n", line([v, k])],
     DM9003: ["0\n", "-1000000\n", "999999\n", line([v])],
@@ -343,7 +434,7 @@ export function createNativeSuite(
     ],
   };
   const hidden = inputs[problem.id];
-  if (!hidden)
+  if (!hidden || hidden.length !== problem.hiddenTestCount)
     throw new Error("No authoritative hidden suite exists for this problem.");
   return [
     ...publicCases,

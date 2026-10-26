@@ -1,5 +1,11 @@
+import { nativeProblemForLanguage } from "../../data/academy/native/legacySupport";
 import { CEditorHelp } from "./CEditorHelp";
-import { editorLanguages, editorLanguageKey } from "../../utils/nativeEditor";
+import {
+  editorLanguages,
+  editorLanguageKey,
+  orderedEditorLanguages,
+  languageLabel,
+} from "../../utils/nativeEditor";
 import { Modal } from "../ui/Modal";
 import React, { useEffect, useRef, useState } from "react";
 import type {
@@ -25,15 +31,6 @@ import {
 import type { BrowserJudgeResult } from "../../utils/browserJudge";
 import { userFacingError } from "../../utils/userFacingError";
 import "../../styles/learning-studio.css";
-const labels: Record<PracticeLanguage, string> = {
-  c: "C",
-  cpp: "C++",
-  javascript: "JavaScript",
-  typescript: "TypeScript",
-  python: "Python",
-  java: "Java",
-  sql: "SQL",
-};
 export function PracticeCodingWorkspace({
   problem,
   code,
@@ -65,6 +62,7 @@ export function PracticeCodingWorkspace({
   onJudged?: (result: ExecutionResult) => void;
   onExecuted?: (result: ExecutionResult) => Promise<void>;
 }) {
+  const nativeProblem = nativeProblemForLanguage(problem, language);
   const { user } = useAuth(),
     stdinKey = `devmentor_stdin:${user?.uid || "guest"}:${problem?.id || currentLesson || "playground"}:${language}`;
   const [stdin, setStdin] = useState(""),
@@ -88,7 +86,7 @@ export function PracticeCodingWorkspace({
     setStdin(
       storage.getItem(stdinKey) ??
         initialStdin ??
-        problem?.stdinTests?.[0]?.stdin ??
+        nativeProblem?.stdinTests?.[0]?.stdin ??
         "",
     );
     return () => request.current?.abort();
@@ -177,7 +175,7 @@ export function PracticeCodingWorkspace({
     }
   }
   const context = {
-    language: labels[language],
+    language: languageLabel(language),
     problemTitle: problem?.title || currentLesson || "Lesson playground",
     problemStatement: (
       problem?.description || "Explore the current lesson example"
@@ -213,7 +211,7 @@ export function PracticeCodingWorkspace({
       })() ||
       sampleResult?.cases.find((r) => !r.passed) ||
       (result?.verdict === "Wrong Answer"
-        ? { verdict: result.verdict, samples: problem?.stdinTests }
+        ? { verdict: result.verdict, samples: nativeProblem?.stdinTests }
         : null),
     currentLesson,
     stdin: stdin.slice(0, 1500),
@@ -245,12 +243,11 @@ export function PracticeCodingWorkspace({
                 onLanguage(e.target.value as PracticeLanguage);
               }}
             >
-              {(
-                problem?.supportedLanguages ||
-                (["c", "cpp"] as PracticeLanguage[])
-              ).map((l) => (
-                <option value={l} key={l}>
-                  {labels[l]}
+              {orderedEditorLanguages(
+                problem?.supportedLanguages || ["c", "cpp"],
+              ).map((option) => (
+                <option value={option.id} key={option.id}>
+                  {option.name}
                 </option>
               ))}
             </select>
@@ -291,7 +288,7 @@ export function PracticeCodingWorkspace({
                 ? "Run code"
                 : "Run Samples"}
           </button>
-          {native && !!problem?.stdinTests?.length && (
+          {native && !!nativeProblem?.stdinTests?.length && (
             <button
               type="button"
               disabled={pending}
@@ -307,7 +304,7 @@ export function PracticeCodingWorkspace({
           )}
           <button
             type="button"
-            disabled={pending || !native || !problem?.executionMode}
+            disabled={pending || !nativeProblem}
             title={
               native
                 ? "Requires a separately isolated judge with an authoritative suite."
@@ -390,7 +387,8 @@ export function PracticeCodingWorkspace({
         <h2>Run Results</h2>
         {pending && (
           <p role="status" aria-live="polite">
-            Compiling and running {labels[language]} in the secure runner…
+            Compiling and running {languageLabel(language)} in the secure
+            runner…
           </p>
         )}
         {error && (
@@ -463,7 +461,7 @@ export function PracticeCodingWorkspace({
             onClick={() => {
               setTutor(true);
               setTutorPrompt(
-                `Explain this ${labels[language]} compiler/runtime error using the supplied actual diagnostics. Explain the smallest fix without changing my code automatically.`,
+                `Explain this ${languageLabel(language)} compiler/runtime error using the supplied actual diagnostics. Explain the smallest fix without changing my code automatically.`,
               );
             }}
           >
@@ -514,7 +512,7 @@ export function PracticeCodingWorkspace({
         )}
         <details>
           <summary>Visible test cases</summary>
-          {problem?.stdinTests?.map((test, i) => (
+          {nativeProblem?.stdinTests?.map((test, i) => (
             <div key={i}>
               <h3>{test.label || `Case ${i + 1}`}</h3>
               <pre>
@@ -526,7 +524,7 @@ export function PracticeCodingWorkspace({
               </button>
             </div>
           ))}
-          {!problem?.stdinTests?.length && (
+          {!nativeProblem?.stdinTests?.length && (
             <pre>{JSON.stringify(problem?.publicTests || [], null, 2)}</pre>
           )}
         </details>

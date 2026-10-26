@@ -8,7 +8,7 @@ Use a managed Judge0 CE-compatible service for the isolated compiler and Render 
 
 ### 1. Obtain a managed Judge0 endpoint
 
-Start at [Judge0](https://judge0.com/) and choose a managed provider/plan. Review its pricing and quotas before subscribing: one practice submission currently runs two public and four hidden cases, which uses six provider executions. No subscription is created by this code change.
+Start at [Judge0](https://judge0.com/) and choose a managed provider/plan. Review its pricing and quotas before subscribing: a submission on the standalone native bank runs two public and four hidden cases (six provider executions); older problems with explicit C adapters may use a different published case count. No subscription is created by this code change.
 
 The adapter uses Judge0 CE C (GCC) language ID **50** and C++ (G++) ID **54**. Confirm those IDs with the provider. It must enforce isolated temporary filesystems, no host secrets/metadata access, disabled network, CPU/wall/memory/process/output limits and sandbox cleanup. The gateway sends those limits; sending JSON alone does not establish provider isolation.
 
@@ -68,7 +68,7 @@ This live verification is still required. Controlled browser/provider tests and 
 - Judge0 enforces compiler isolation and filesystem cleanup. Provider submission-retention rules still apply to the submitted source and input; no claim is made that a managed service immediately deletes its database record.
 - Judge0 does not always distinguish memory exhaustion from other runtime failures. The UI supports Memory Limit Exceeded when an authoritative provider explicitly reports it; the CE adapter does not guess that an arbitrary segmentation fault was an out-of-memory error.
 - The UI uses a combined compiling/running state because Judge0's processing status does not expose a reliable separate compiler-start/runtime-start event. Cancel request stops waiting; it does not claim to kill an already queued remote job. The sandbox's limits still terminate the program.
-- Only known practice IDs can submit. Four server-generated hidden cases per problem use independent trusted JavaScript references. They remain server-only. Judging verifies program behavior, not whether a required pedagogical algorithm was used internally.
+- Only known practice IDs can submit. The standalone native bank uses four server-generated hidden cases per problem; older C adapters preserve their own published counts. These suites use independent trusted JavaScript references. They remain server-only. Judging verifies program behavior, not whether a required pedagogical algorithm was used internally.
 - Public-test runs never mark a solution Accepted. Successful hidden judging is required. Actual attempts use atomic Firestore increments; solved-language sets use unions. Existing owner-scoped rules and legacy progress are preserved, including solving the same problem in both C and C++.
 - Gateway requests are Firebase authenticated, origin restricted, bounded and rate limited; one active execution per account is allowed. Provider URLs are fixed server-side, redirect following is disabled, and learner-supplied compiler/network/resource settings are ignored.
 - Diagnostic paths are reduced to useful filenames. Tokens, provider headers, hidden stdin/stdout/stderr and infrastructure exceptions are not returned.
@@ -82,3 +82,15 @@ This live verification is still required. Controlled browser/provider tests and 
 - Browser checks use controlled Auth, Firestore, AI and execution responses. Real authenticated production execution remains dependent on the hosting setup above.
 
 The main website continues to publish through the existing GitHub Actions Firebase Hosting workflow. No direct Codex Firebase deployment or temporary site URL is used.
+
+## C missing from an older practice problem
+
+The editor's options come from that problem's `supportedLanguages`, ordered and labeled through the shared `editorLanguages` registry. Being in the global language filter is not sufficient. The original **Sum From One to N** (`DM0001`, `sum-from-one-to-n`) still had the five-language function-based list, despite C existing in the registry and the deployed native playground. This was a per-problem capability omission, not an old Firebase deployment.
+
+Seven compatible integer-math problems now have explicit C stdin/stdout adapters: Sum From One to N, Digit Sum Steps, Greatest Common Divisor, Count Primes Up To N, Fast Recursive Power, Climbing Steps, and Debug: Missing Last Value. They retain their original IDs, routes, JavaScript function tests and other language behavior. Their C starters read the appropriate integer inputs but do not contain the solution. Language-specific exercises are not enabled through a blanket toggle.
+
+`nativeExecution.c` supplies per-language I/O. The same resolver is used by the editor and trusted gateway; enabling C therefore also supplies real public/hidden suite definitions. The legacy C++ function-problem capabilities are unchanged. Existing standalone C/C++ problems still use their shared stdio mode. C uses internal ID `c`, `.c`, GCC/50; C++ remains `cpp`, `.cpp`, G++/54.
+
+For **Sum From One to N**, C has three public cases and five private cases (eight executions per Submit). Other adapters preserve their published hidden-case counts, so provider usage varies by problem. JavaScript still uses its original three browser-worker samples. Python and C drafts remain separate and C preference survives refresh.
+
+The exact-route browser regression checks options, placeholder starter, persistence, input, run/submission wiring, `main.c` diagnostics, timeout/runtime states, AI context and six viewport widths using controlled external responses. Real GCC container tests independently verify `5 → 15` and `1000000 → 500000500000`. Authenticated production compilation still requires the hosted gateway described above; these tests do not establish a live provider connection.

@@ -1,3 +1,8 @@
+import {
+  practiceProblems,
+  practiceLanguages,
+} from "../src/data/academy/practiceCatalog";
+import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { EventEmitter } from "node:events";
@@ -198,13 +203,11 @@ const mockFetch: typeof fetch = async (url, init) => {
       stderr: encoded("PRIVATE_HIDDEN_STDERR"),
     });
   const input = Buffer.from(posts[index].stdin, "base64").toString("utf8");
+  const numbers = input.trim().split(/\s+/).filter(Boolean).map(Number);
   const stdout =
-    input
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(Number)
-      .reduce((s, n) => s + n, 0) + "\n";
+    (numbers.length === 1
+      ? (numbers[0] * (numbers[0] + 1)) / 2
+      : numbers.reduce((s, n) => s + n, 0)) + "\n";
   return Response.json(completed(stdout));
 };
 const runner = createJudge0Runner(config, mockFetch, async () => {});
@@ -332,4 +335,62 @@ assert.equal(
 );
 console.log(
   "Native runner checks passed: language preservation, C templates/tokens, URL and request validation, strict Judge0 limits, real status mapping, all 32 reference suites, private hidden results, public runs vs submissions, separate compilers, atomic attempt/solved counts and authenticated API rejection. Provider responses are controlled test doubles.",
+);
+
+const legacySum = practiceProblems.find((p) => p.slug === "sum-from-one-to-n")!;
+assert.deepEqual(legacySum.supportedLanguages, [
+  "javascript",
+  "python",
+  "typescript",
+  "java",
+  "c",
+  "cpp",
+]);
+assert.deepEqual(
+  practiceLanguages,
+  editorLanguages.map((l) => l.id),
+);
+assert.equal(legacySum.publicTests.length, 3);
+assert.deepEqual(legacySum.runnableLanguages, ["javascript"]);
+assert.ok(legacySum.starterCode.javascript!.includes("function sumToN"));
+assert.ok(legacySum.starterCode.c!.includes("long long n"));
+assert.ok(legacySum.starterCode.c!.includes('scanf("%lld", &n)'));
+assert.ok(!legacySum.starterCode.c!.includes("n * (n + 1)"));
+assert.equal(
+  nativeProblemForLanguage(legacySum, "cpp"),
+  undefined,
+  "Legacy C++ capabilities must not change",
+);
+for (const p of practiceProblems.filter((p) => p.nativeExecution?.c)) {
+  const native = nativeProblemForLanguage(p, "c")!;
+  for (const test of native.stdinTests!)
+    assert.equal(
+      referenceNativeOutput(p.id, test.stdin),
+      test.expectedStdout,
+      p.id,
+    );
+  const suite = createNativeSuite(native, true);
+  assert.equal(suite.filter((t) => !t.public).length, p.hiddenTestCount, p.id);
+}
+for (const id of ["DM0036", "DM0037", "DM9031"])
+  assert.ok(
+    !practiceProblems
+      .find((p) => p.id === id)!
+      .supportedLanguages.includes("c"),
+    `${id} must not be enabled by a blanket C toggle`,
+  );
+
+posts = [];
+hiddenFailure = false;
+const actualLegacy = nativeProblemForLanguage(legacySum, "c")!;
+const legacyJudgement = await runner(
+  { ...request, mode: "submit", problemId: legacySum.id },
+  actualLegacy,
+);
+assert.equal(legacyJudgement.verdict, "Accepted");
+assert.equal(legacyJudgement.testsTotal, 8);
+assert.equal(posts.length, 8);
+assert.ok(posts.every((p) => p.language_id === 50));
+console.log(
+  "Legacy C compatibility checks passed for seven math problems, including DM0001 public+hidden judging and unchanged C++/JS contracts.",
 );

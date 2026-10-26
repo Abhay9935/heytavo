@@ -35,6 +35,7 @@ export interface PracticeProblem {
   executionMode?: 'function' | 'stdio';
   stdinTests?: Array<{stdin:string;expectedStdout:string;label?:string}>;
   currentLesson?: string;
+  nativeExecution?: Partial<Record<'c'|'cpp', {executionMode:'stdio';stdinTests:Array<{stdin:string;expectedStdout:string;label?:string}>}>>;
 }
 
 export interface AcademyLesson {

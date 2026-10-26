@@ -6,7 +6,8 @@ import {
 export { validateExecutionResult } from "../src/services/executionTypes.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { enforceRateLimit, verifyFirebaseRequest } from "./security.ts";
-import { nativePracticeProblems } from "../src/data/academy/native/practice.ts";
+import { practiceProblems } from "../src/data/academy/practiceCatalog.ts";
+import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport.ts";
 import type {
   ExecutionRequest,
   ExecutionResult,
@@ -115,10 +116,9 @@ export async function handleCodeExecutionRequest(
     }
     const problem =
       body.mode === "submit" || body.runPublicTests
-        ? nativePracticeProblems.find(
-            (p) =>
-              p.id === body.problemId &&
-              p.supportedLanguages.includes(body.language),
+        ? nativeProblemForLanguage(
+            practiceProblems.find((p) => p.id === body.problemId),
+            body.language,
           )
         : undefined;
     if ((body.mode === "submit" || body.runPublicTests) && !problem)
