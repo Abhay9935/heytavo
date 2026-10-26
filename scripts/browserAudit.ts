@@ -1,3 +1,4 @@
+import {runSmartPracticeChecks} from './smartPracticeBrowser';
 import {runLearningStudioChecks} from './learningStudioBrowser';
 import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
@@ -93,7 +94,7 @@ let labMode = 'success';
 let blueprintMode = 'success';
 const watch = (page: Page) => {
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(text.includes('503') && message.location().url.endsWith('/api/code-execution')) && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
+  page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(text.includes('503') && message.location().url.endsWith('/api/code-execution')) && !(text.includes('409') && message.location().url.endsWith('/api/integrations/github/push')) && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
 };
 async function ready(page: Page, screen: string) {
   await page.locator(`main[data-screen="${screen}"]`).waitFor();
@@ -236,7 +237,7 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
   const learningOnly = process.env.AUDIT_LEARNING_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
@@ -262,6 +263,7 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if(process.env.AUDIT_PRACTICE_ONLY==='1'){try{await runSmartPracticeChecks(page,base);}catch(error){await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());console.log('BROWSER ERRORS',errors);throw error;}await context.close();continue;}
     if(learningOnly){try{await runLearningStudioChecks(page,base);}catch(error){await page.screenshot({path:'.debug/learning-upgrade/failure.png',fullPage:true});await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());throw error;}await context.close();continue;}
     if(productOnly){
       await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');

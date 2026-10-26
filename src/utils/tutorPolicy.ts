@@ -23,6 +23,10 @@ export function inferTutorIntent(
     )
   )
     return "topic";
+  if (
+    /\b(?:diagnostic|compiler|runtime|debug)\b|\btest failure\b/i.test(message)
+  )
+    return "debug";
   return fallback;
 }
 

@@ -686,3 +686,24 @@ html[data-devmentor-theme="light"] .code-workbench .token-operator {color:#86198
 .c-quick-help dd {margin:4px 0 12px;overflow-wrap:anywhere;}
 .c-quick-help dt {font-weight:650;}
 .c-quick-help code {white-space:pre-wrap;}
+
+/* Diagnostics augment the existing textarea, syntax layer and line gutter. */
+.code-gutter-error {color:#fda4af;cursor:pointer;font-weight:700;}
+.code-diagnostic-markers {position:absolute;inset:0;pointer-events:none;z-index:2;font:13px/24px var(--font-mono);}
+.code-diagnostic-underline {position:absolute;width:1.2ch;height:22px;border-bottom:2px solid #fb7185;}
+.code-diagnostic-underline.diagnostic-warning {border-color:#fbbf24;}
+.problem-diagnostic {border-left:3px solid #fb7185;padding:12px;margin-block:12px;background:#fb71850a;border-radius:4px;}
+.problem-diagnostic h3 {font-size:13px;overflow-wrap:anywhere;}
+.problem-diagnostic p {font-size:13px;color:var(--studio-muted,#cbd5e1);}
+.problem-diagnostic pre,.fix-preview {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 var(--font-mono);max-width:100%;}
+.publish-form {display:grid;gap:14px;min-width:0;}
+.publish-form input,.publish-form select {width:100%;min-width:0;}
+.publish-summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:13px;margin-block:16px;}
+.publish-summary dd {margin:0;overflow-wrap:anywhere;}
+.publish-source {max-height:220px;overflow:auto;white-space:pre;font:12px/1.6 var(--font-mono);}
+.integration-note {padding:12px;border:1px solid #38bdf833;border-radius:10px;font-size:13px;overflow-wrap:anywhere;}
+@media (max-width:430px) {.problem-diagnostic .studio-actions button {flex:1 1 120px;}.publish-summary {grid-template-columns:1fr;gap:4px;}.publish-summary dd {margin-bottom:8px;}}
+.code-workbench {--code-padding:16px;--code-font-size:13px;}
+.code-diagnostic-markers {font-size:var(--code-font-size);}
+.code-line-numbers {padding-inline:6px!important;}
+@media(max-width:700px) {.code-workbench {--code-padding:12px;--code-font-size:12px;}}

@@ -8,7 +8,7 @@
     "build": "npm run build:client && npm run build:server",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit",
+    "lint": "node node_modules/typescript/lib/tsc.js --noEmit",
     "validate:academy": "tsx scripts/validateAcademy.ts",
     "build:client": "vite build",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
@@ -16,7 +16,7 @@
     "dev:server": "tsx server/index.ts",
     "test:regression": "tsx scripts/regressionSmoke.ts",
     "test:notifications": "tsx scripts/notificationSmoke.ts",
-    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native",
+    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
     "test:workspace": "tsx scripts/workspaceSmoke.ts",
@@ -32,7 +32,8 @@
     "start:runner": "node build/runner.js",
     "test:native": "tsx scripts/nativeRunnerSmoke.ts",
     "test:native:docker": "docker build -t devmentor-native-smoke:local scripts/fixtures/native-runner && tsx scripts/nativeRunnerDocker.ts",
-    "test:native:gateway:docker": "docker build -f infra/execution/Dockerfile -t devmentor-execution-gateway:local . && tsx scripts/nativeGatewayDocker.ts"
+    "test:native:gateway:docker": "docker build -f infra/execution/Dockerfile -t devmentor-execution-gateway:local . && tsx scripts/nativeGatewayDocker.ts",
+    "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -61,7 +62,8 @@
     "playwright-core": "^1.64.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "typescript-compiler": "npm:typescript@5.9.3"
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.0"

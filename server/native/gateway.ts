@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { handleCodeExecutionRequest } from "../codeExecutionHandler.ts";
+import { handlePracticeIntegration } from "../integrations/handler.ts";
 import { readJudge0Config, validateJudge0Config } from "./judge0.ts";
 const projectId = process.env.FIREBASE_PROJECT_ID || "";
 if (!/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(projectId))
@@ -85,6 +86,10 @@ const server = createServer(async (req, res) => {
         runnerConfigured: Boolean(provider),
       }),
     );
+    return;
+  }
+  if (req.url?.startsWith("/api/integrations/")) {
+    await handlePracticeIntegration(req, res, {authenticate});
     return;
   }
   if (req.url?.split("?")[0] !== "/api/code-execution") {

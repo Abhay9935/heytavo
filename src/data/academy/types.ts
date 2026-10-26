@@ -8,6 +8,7 @@ export interface PracticeTestCase {
 }
 
 export interface PracticeProblem {
+  competitive?: {platform:'codeforces';contestId:number;problemIndex:string};
   id: string;
   title: string;
   slug: string;

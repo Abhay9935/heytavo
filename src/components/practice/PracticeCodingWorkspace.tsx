@@ -16,7 +16,16 @@ import {
   ContextualTutor,
   practiceTutorActions,
 } from "../learning/ContextualTutor";
-import { CodeEditor } from "./CodeEditor";
+import { CodeEditor, type CodeEditorHandle } from "./CodeEditor";
+import { ProblemsPanel } from "./ProblemsPanel";
+import { GitHubPublish } from "./GitHubPublish";
+import { CodeforcesPublish } from "./CodeforcesPublish";
+import { checkCodeSyntax } from "../../services/syntaxDiagnostics";
+import {
+  uniqueDiagnostics,
+  parseCodeDiagnostics,
+  type CodeDiagnostic,
+} from "../../utils/codeDiagnostics";
 import {
   executeNative,
   nativeStarters,
@@ -72,7 +81,13 @@ export function PracticeCodingWorkspace({
     [tutor, setTutor] = useState(false),
     [tutorPrompt, setTutorPrompt] = useState(""),
     [resetOpen, setResetOpen] = useState(false),
-    [lastRunCode, setLastRunCode] = useState("");
+    [lastRunCode, setLastRunCode] = useState(""),
+    [sampleRunCode, setSampleRunCode] = useState<string>(),
+    [localDiagnostics, setLocalDiagnostics] = useState<CodeDiagnostic[]>([]),
+    [syntaxPending, setSyntaxPending] = useState(false),
+    [selectedPublicTest, setSelectedPublicTest] = useState<number>(),
+    [publish, setPublish] = useState<"github" | "codeforces">();
+  const editorRef = useRef<CodeEditorHandle>(null);
   const request = useRef<AbortController | null>(null),
     activeScope = useRef(stdinKey),
     busy = useRef(false);
@@ -82,6 +97,11 @@ export function PracticeCodingWorkspace({
     setPending(false);
     busy.current = false;
     setResult(null);
+    setSelectedPublicTest(undefined);
+    setSampleRunCode(undefined);
+    setLocalDiagnostics([]);
+    setSyntaxPending(false);
+    setPublish(undefined);
     setError("");
     setStdin(
       storage.getItem(stdinKey) ??
@@ -95,7 +115,57 @@ export function PracticeCodingWorkspace({
   async function run(mode: "run" | "submit" = "run", runPublicTests = false) {
     if (busy.current || pending) return;
     if (!native) {
-      onRunSamples?.();
+      const scope = stdinKey;
+      setLastRunCode(code);
+      setLocalDiagnostics([]);
+      setError("");
+      if (language === "javascript" || language === "typescript") {
+        busy.current = true;
+        setSyntaxPending(true);
+        const syntaxRequest = new AbortController();
+        request.current = syntaxRequest;
+        try {
+          const diagnostics = await checkCodeSyntax(
+            code,
+            language,
+            syntaxRequest.signal,
+          );
+          if (activeScope.current !== scope) return;
+          setLocalDiagnostics(diagnostics);
+          if (!diagnostics.length) {
+            if (language === "javascript") {
+              setSampleRunCode(code);
+              onRunSamples?.();
+            } else
+              setError(
+                "TypeScript syntax check completed. This deployment supports TypeScript editing and syntax diagnostics; runtime execution is not connected.",
+              );
+          }
+        } catch (cause) {
+          if (
+            activeScope.current === scope &&
+            !syntaxRequest.signal.aborted &&
+            language === "javascript"
+          ) {
+            setSampleRunCode(code);
+            onRunSamples?.();
+          }
+          if (activeScope.current === scope && language !== "javascript")
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : "Syntax check unavailable.",
+            );
+        } finally {
+          if (activeScope.current === scope) {
+            busy.current = false;
+            setSyntaxPending(false);
+          }
+        }
+      } else {
+        setSampleRunCode(code);
+        onRunSamples?.();
+      }
       return;
     }
     if (!code.trim()) {
@@ -106,6 +176,8 @@ export function PracticeCodingWorkspace({
     }
     busy.current = true;
     setLastRunCode(code);
+    setSelectedPublicTest(undefined);
+    setLocalDiagnostics([]);
     const controller = new AbortController();
     request.current = controller;
     const scope = stdinKey;
@@ -174,8 +246,98 @@ export function PracticeCodingWorkspace({
       }
     }
   }
+  const diagnostics: CodeDiagnostic[] =
+    code === lastRunCode
+      ? uniqueDiagnostics([
+          ...localDiagnostics,
+          ...(result?.status === "completed"
+            ? [
+                ...(result.compilerOutput
+                  ? parseCodeDiagnostics(result.compilerOutput, "compiler")
+                  : []),
+                ...(result.stderr
+                  ? parseCodeDiagnostics(result.stderr, "runtime")
+                  : []),
+                ...(!result.compilerOutput &&
+                !result.stderr &&
+                result.verdict &&
+                /Error|Exceeded/.test(result.verdict)
+                  ? [
+                      {
+                        severity: "error" as const,
+                        source: "runtime" as const,
+                        message: result.verdict,
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
+          ...(language === "javascript" &&
+          sampleRunCode === code &&
+          !localDiagnostics.length &&
+          !syntaxPending &&
+          !sampleRunning &&
+          sampleError
+            ? parseCodeDiagnostics(sampleError, "runtime")
+            : []),
+          ...(language === "javascript" &&
+          sampleRunCode === code &&
+          !localDiagnostics.length &&
+          !syntaxPending &&
+          !sampleRunning
+            ? sampleResult?.cases
+                .filter((c) => c.error)
+                .flatMap((c) => parseCodeDiagnostics(c.error!, "runtime")) || []
+            : []),
+          ...(result?.publicCases
+            ?.filter((t) => !t.passed)
+            .map((t) => ({
+              severity: "error" as const,
+              source: "test" as const,
+              code: `PUBLIC_${t.index}`,
+              message: `${t.label}: expected ${t.expectedStdout.slice(0, 500)}; your output: ${t.stdout.slice(0, 500)}`,
+            })) || []),
+          ...(language === "javascript" &&
+          sampleRunCode === code &&
+          !localDiagnostics.length &&
+          !syntaxPending &&
+          !sampleRunning
+            ? sampleResult?.cases
+                .filter((t) => !t.passed && !t.error)
+                .map((t, i) => ({
+                  severity: "error" as const,
+                  source: "test" as const,
+                  code: `SAMPLE_${i}`,
+                  message: `${t.label}: expected ${JSON.stringify(t.expected)?.slice(0, 500)}; your output: ${JSON.stringify(t.actual)?.slice(0, 500)}`,
+                })) || []
+            : []),
+          ...(result?.verdict === "Wrong Answer" &&
+          !result.publicCases?.some((t) => !t.passed)
+            ? [
+                {
+                  severity: "error" as const,
+                  source: "test" as const,
+                  message:
+                    "The private suite did not pass. Hidden inputs and expected outputs are not disclosed.",
+                },
+              ]
+            : []),
+        ])
+      : [];
+  function explainDiagnostic(d: CodeDiagnostic) {
+    if (d.code?.startsWith("PUBLIC_"))
+      setSelectedPublicTest(Number(d.code.slice(7)));
+    setTutor(true);
+    setTutorPrompt(
+      `Explain this authoritative ${d.source} diagnostic in beginner-friendly language. ${d.line ? `The ${d.source} reports ${d.file || "the source"} at line ${d.line}${d.column ? `, column ${d.column}` : ""}.` : "No source location was supplied; do not invent one."} Message: ${d.message}. Suggest the smallest correction; do not change my code automatically.`,
+    );
+  }
   const context = {
     language: languageLabel(language),
+    diagnostics: diagnostics
+      .slice(0, 12)
+      .map((d) => ({ ...d, message: d.message.slice(0, 1000) })),
+    diagnosticsAreStale: code !== lastRunCode,
     problemTitle: problem?.title || currentLesson || "Lesson playground",
     problemStatement: (
       problem?.description || "Explore the current lesson example"
@@ -193,23 +355,31 @@ export function PracticeCodingWorkspace({
       result?.compilerOutput ||
       result?.stderr ||
       error ||
-      sampleError ||
+      (sampleRunCode === code ? sampleError : "") ||
       ""
     ).slice(0, 2000),
     failedTest:
       (() => {
-        const test = result?.publicCases?.find((t) => !t.passed);
+        const test =
+          result?.publicCases?.find((t) => t.index === selectedPublicTest) ||
+          result?.publicCases?.find((t) => !t.passed);
         return test
           ? {
               index: test.index,
               label: test.label,
+              input: nativeProblem?.stdinTests?.[test.index]?.stdin.slice(
+                0,
+                1500,
+              ),
               stdout: test.stdout.slice(0, 1500),
               expectedStdout: test.expectedStdout.slice(0, 1500),
               passed: false,
             }
           : null;
       })() ||
-      sampleResult?.cases.find((r) => !r.passed) ||
+      (sampleRunCode === code
+        ? sampleResult?.cases.find((r) => !r.passed)
+        : null) ||
       (result?.verdict === "Wrong Answer"
         ? { verdict: result.verdict, samples: nativeProblem?.stdinTests }
         : null),
@@ -217,6 +387,8 @@ export function PracticeCodingWorkspace({
     stdin: stdin.slice(0, 1500),
     executionStatus: result?.status || "Not run",
     lastRunCode: code !== lastRunCode ? lastRunCode.slice(0, 3000) : undefined,
+    sampleRunCode:
+      sampleRunCode !== code ? sampleRunCode?.slice(0, 3000) : undefined,
     runtimeOutput: result?.stdout.slice(0, 2000) || "",
     runtimeError: result?.stderr.slice(0, 2000) || "",
     exitCode: result?.exitCode,
@@ -236,7 +408,7 @@ export function PracticeCodingWorkspace({
             Language
             <select
               aria-label="Language"
-              disabled={pending || sampleRunning}
+              disabled={pending || sampleRunning || syntaxPending}
               value={language}
               onChange={(e) => {
                 storage.setItem(editorLanguageKey(user?.uid), e.target.value);
@@ -257,6 +429,8 @@ export function PracticeCodingWorkspace({
           code={code}
           onChange={onCode}
           language={language}
+          diagnostics={diagnostics}
+          editorRef={editorRef}
           onRun={() => void run()}
         />
         {language === "c" && (
@@ -279,14 +453,16 @@ export function PracticeCodingWorkspace({
         <div className="studio-actions">
           <button
             type="button"
-            disabled={pending || sampleRunning}
+            disabled={pending || sampleRunning || syntaxPending}
             onClick={() => void run()}
           >
-            {pending
-              ? "Compiling / running…"
-              : native
-                ? "Run code"
-                : "Run Samples"}
+            {syntaxPending
+              ? "Checking syntax…"
+              : pending
+                ? "Compiling / running…"
+                : native
+                  ? "Run code"
+                  : "Run Samples"}
           </button>
           {native && !!nativeProblem?.stdinTests?.length && (
             <button
@@ -377,12 +553,64 @@ export function PracticeCodingWorkspace({
             Learn This Topic
           </button>
         </div>
+        <details className="practice-publish">
+          <summary>Publish solution</summary>
+          <div className="studio-actions">
+            <button
+              type="button"
+              disabled={pending || syntaxPending || !code.trim()}
+              onClick={() => {
+                onSave();
+                setPublish("github");
+              }}
+            >
+              Push to GitHub
+            </button>
+            <button
+              type="button"
+              disabled={pending || syntaxPending || !code.trim()}
+              onClick={() => {
+                onSave();
+                setPublish("codeforces");
+              }}
+            >
+              Submit to Codeforces
+            </button>
+          </div>
+        </details>
         <p className="studio-note">
           {native
             ? "C uses gcc (C17); C++ uses g++ (C++17). Code and input are sent to the configured sandbox service. Provider retention rules apply. Runtime limits stop unsafe or endless programs."
             : "JavaScript Run executes visible samples in the existing isolated browser worker. Other languages retain editing support; no hidden judge is claimed."}
         </p>
       </section>
+      <ProblemsPanel
+        diagnostics={diagnostics}
+        source={code}
+        language={language}
+        onNavigate={(d) => editorRef.current?.goToDiagnostic(d)}
+        onExplain={explainDiagnostic}
+        onCode={onCode}
+      />
+      {publish === "github" && (
+        <GitHubPublish
+          key={stdinKey}
+          source={code}
+          language={language}
+          problem={problem}
+          accepted={result?.verdict === "Accepted" && lastRunCode === code}
+          onClose={() => setPublish(undefined)}
+        />
+      )}
+      {publish === "codeforces" && (
+        <CodeforcesPublish
+          key={stdinKey}
+          source={code}
+          language={language}
+          problem={problem}
+          onClose={() => setPublish(undefined)}
+        />
+      )}
       <section className="studio-panel" aria-label="Run results">
         <h2>Run Results</h2>
         {pending && (
@@ -455,13 +683,15 @@ export function PracticeCodingWorkspace({
             )}
           </>
         )}
-        {(result?.compilerOutput || result?.stderr || result?.verdict) && (
+        {(result?.compilerOutput ||
+          result?.stderr ||
+          (result?.verdict && result.verdict !== "Accepted")) && (
           <button
             type="button"
             onClick={() => {
               setTutor(true);
               setTutorPrompt(
-                `Explain this ${languageLabel(language)} compiler/runtime error using the supplied actual diagnostics. Explain the smallest fix without changing my code automatically.`,
+                `Explain this ${languageLabel(language)} compiler/runtime error using the supplied authoritative diagnostics and their exact locations. Do not invent a location when absent. Explain the smallest fix without changing my code automatically.`,
               );
             }}
           >
@@ -480,6 +710,20 @@ export function PracticeCodingWorkspace({
                   Expected: {test.expectedStdout}
                   {"\n"}Your output: {test.stdout}
                 </pre>
+                {!test.passed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPublicTest(test.index);
+                      setTutor(true);
+                      setTutorPrompt(
+                        `Explain public test failure ${test.index + 1}. Compare the supplied public input, expected output and actual output. Do not infer or reveal any hidden cases.`,
+                      );
+                    }}
+                  >
+                    Explain Test Failure
+                  </button>
+                )}
               </details>
             ))}
             {result.mode === "submit" && (
@@ -489,6 +733,12 @@ export function PracticeCodingWorkspace({
         )}
         {!native && (
           <>
+            {(sampleResult || sampleError) && sampleRunCode !== code && (
+              <p className="studio-note">
+                These sample results belong to an earlier source snapshot. Run
+                the current code for fresh results.
+              </p>
+            )}
             {sampleError && (
               <p className="studio-error" role="alert">
                 {sampleError}

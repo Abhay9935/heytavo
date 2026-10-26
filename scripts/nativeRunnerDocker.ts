@@ -2,6 +2,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cleanCompilerDiagnostic } from "../server/native/judge0";
+import {
+  parseCodeDiagnostics,
+  suggestedCodeFix,
+} from "../src/utils/codeDiagnostics";
 const args = [
   "run",
   "--rm",
@@ -18,6 +22,13 @@ const args = [
   "devmentor-native-smoke:local",
 ];
 const tests = [
+  {
+    name: "Missing declaration semicolon source location",
+    source:
+      '#include <stdio.h>\n\nint main(void) {\n    int n\n    scanf("%d", &n);\n    printf("%d\\n", n);\n    return 0;\n}\n',
+    stdin: "5\n",
+    verdict: "Compilation Error",
+  },
   {
     name: "Sum From One to N exact page",
     source:
@@ -126,6 +137,17 @@ for (const test of tests) {
     assert.ok(
       !cleanCompilerDiagnostic(result.compilerOutput).includes("/tmp/"),
     );
+    const diagnostic = parseCodeDiagnostics(result.compilerOutput).find((d) =>
+      d.message.includes("expected"),
+    )!;
+    assert.ok(diagnostic.line);
+    assert.ok(diagnostic.column);
+    if (test.name === "Missing declaration semicolon source location") {
+      assert.equal(diagnostic.line, 5, "keep the compiler-reported line");
+      const fix = suggestedCodeFix(diagnostic, test.source, "c");
+      assert.equal(fix?.line, 4, "suggest the preceding statement separately");
+      assert.equal(fix?.replacement, "    int n;");
+    }
   }
   assert.ok(result.stdout.length <= 64000);
   console.log(`Passed isolated compiler fixture: ${test.name}`);

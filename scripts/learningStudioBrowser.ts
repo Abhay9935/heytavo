@@ -1,4 +1,5 @@
 import { runCDropdownChecks } from "./cDropdownBrowser";
+import {runSmartPracticeChecks} from './smartPracticeBrowser';
 import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport";
 import { practiceProblems } from "../src/data/academy/practiceCatalog";
 import { nativePracticeProblems } from "../src/data/academy/native/practice";
@@ -371,6 +372,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     );
     await page.getByRole("button", { name: "Run code", exact: true }).click();
     await page
+      .getByRole("region", {name:"Run results",exact:true})
       .getByText(
         mode === "runtime" ? "Segmentation fault" : "Time limit exceeded",
         { exact: true },
@@ -628,6 +630,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     "Browser samples are never a hidden-test acceptance",
   );
   await runCDropdownChecks(page, base);
+  await runSmartPracticeChecks(page,base);
   console.log("Learning QA: Dashboard continuation and global search");
   await page.goto(`${base}/?screen=dashboard`);
   await page

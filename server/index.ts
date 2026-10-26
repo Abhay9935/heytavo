@@ -1,3 +1,4 @@
+import {handlePracticeIntegration} from "./integrations/handler";
 import {handleCodeExecutionRequest} from './codeExecutionHandler';
 import 'dotenv/config';
 import express from 'express';
@@ -30,6 +31,8 @@ const PORT = process.env.PORT || 3001;
 
 // API handlers parse and size-limit their own bodies so authentication and payload limits
 // behave identically in local Vite and production Express environments.
+
+app.all('/api/integrations/*', (req,res) => { void handlePracticeIntegration(req,res); });
 
 app.all('/api/code-execution', (req,res) => { void handleCodeExecutionRequest(req,res); });
 

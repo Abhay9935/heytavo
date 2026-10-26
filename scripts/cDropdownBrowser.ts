@@ -115,6 +115,7 @@ export async function runCDropdownChecks(page: Page, base: string) {
     );
     await page.getByRole("button", { name: "Run code", exact: true }).click();
     await page
+      .getByRole("region", {name:"Run results",exact:true})
       .getByText(
         mode === "runtime" ? "Segmentation fault" : "Time limit exceeded",
         { exact: true },

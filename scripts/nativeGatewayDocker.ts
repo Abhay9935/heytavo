@@ -72,7 +72,12 @@ try {
     assert.equal(res.status, 401);
     const body = await res.json();
     assert.ok(!JSON.stringify(body).includes("stack"));
+    const integration=await fetch(`${base}/api/integrations/github/status`,{method:'POST',headers:{...headers,...(auth?{Authorization:auth}:{})},body:'{}'});
+    assert.equal(integration.status,401);
+    assert.ok(!JSON.stringify(await integration.json()).includes('stack'));
   }
+  const invalidCallback=await fetch(`${base}/api/integrations/github/callback?state=invalid&code=invalid`,{redirect:'manual'});
+  assert.equal(invalidCallback.status,400);
   execFileSync(
     "docker",
     [
