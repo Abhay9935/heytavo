@@ -21,6 +21,7 @@ export interface AIFailure {
   status?: number;
   setupPage?: "ailogic" | "appcheck" | "settings/general";
   tryAnotherModel: boolean;
+  stage?: "app-check-initialization" | "app-check-token" | "ai-request";
 }
 const knownCodes = new Set([
   "error",
@@ -37,6 +38,13 @@ const knownCodes = new Set([
   "invalid-schema",
   "unsupported",
   "configuration-missing",
+  "fetch-network-error",
+  "fetch-status-error",
+  "recaptcha-error",
+  "initial-throttle",
+  "throttled",
+  "token-unavailable",
+  "token-timeout",
 ]);
 const messages: Record<AIFailureKind, string> = {
   setup:
@@ -70,7 +78,9 @@ export function describeAIFailure(error: unknown): AIFailure {
   const e =
     error && typeof error === "object" ? (error as Record<string, any>) : {};
   const code =
-    typeof e.code === "string" ? e.code.replace(/^(?:ai|vertexai)\//, "") : "";
+    typeof e.code === "string"
+      ? e.code.replace(/^(?:ai|vertexai|appCheck)\//, "")
+      : "";
   const data = e.customErrorData || e.customData || {};
   const message =
     typeof e.message === "string" ? e.message.slice(0, 20000) : "";
@@ -82,13 +92,18 @@ export function describeAIFailure(error: unknown): AIFailure {
     .join(" ");
   const text = `${code} ${message} ${reasons}`;
   const parsedStatus =
-    data.status ?? e.status ?? Number(message.match(/\[(\d{3})\s/)?.[1]);
+    data.status ??
+    (Number(data.httpStatus) || undefined) ??
+    e.status ??
+    Number(message.match(/\[(\d{3})\s/)?.[1]);
   const status =
     Number.isInteger(parsedStatus) && parsedStatus >= 100 && parsedStatus <= 599
       ? parsedStatus
       : undefined;
   let kind: AIFailureKind = "unknown";
-  if (
+  if (typeof e.code === "string" && e.code.startsWith("appCheck/"))
+    kind = "app-check";
+  else if (
     /api-not-enabled|SERVICE_DISABLED|configuration-missing|no-api-key|no-app-id|no-project-id|Firebase is not configured/i.test(
       text,
     )
@@ -171,6 +186,16 @@ export function describeAIFailure(error: unknown): AIFailure {
       "response",
       "unknown",
     ].includes(kind),
+    ...(["app-check-initialization", "app-check-token"].includes(
+      e.verificationStage,
+    )
+      ? {
+          stage: e.verificationStage as
+            "app-check-initialization" | "app-check-token",
+        }
+      : typeof e.code === "string" && e.code.startsWith("ai/")
+        ? { stage: "ai-request" as const }
+        : {}),
   };
 }
 export function aiSetupUrl(

@@ -1,3 +1,4 @@
+import {runPracticeLayoutChecks} from './practiceLayoutBrowser';
 import { runCDropdownChecks } from "./cDropdownBrowser";
 import {runSmartPracticeChecks} from './smartPracticeBrowser';
 import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport";
@@ -301,6 +302,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
       .getByRole("button", { name: "Give Full Solution", exact: true })
       .click();
     await page.getByRole("alert").filter({ hasText: support }).waitFor();
+    await page.getByText("Technical details",{exact:true}).click();
     await page
       .getByRole("link", {
         name: "Open Firebase configuration (project owner)",
@@ -631,6 +633,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   );
   await runCDropdownChecks(page, base);
   await runSmartPracticeChecks(page,base);
+  await runPracticeLayoutChecks(page,base);
   console.log("Learning QA: Dashboard continuation and global search");
   await page.goto(`${base}/?screen=dashboard`);
   await page

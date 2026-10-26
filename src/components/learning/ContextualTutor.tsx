@@ -113,13 +113,16 @@ export function ContextualTutor({
     [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [failure, setFailure] = useState<AIFailure | null>(null);
+  const sending = useRef(false);
   const abort = useRef<AbortController | null>(null),
     activeKey = useRef(key),
     lastSent = useRef(0),
     inputRef = useRef<HTMLTextAreaElement>(null),
-    failedTurn = useRef<{ text: string; intent: TutorAction["intent"] } | null>(
-      null,
-    );
+    failedTurn = useRef<{
+      text: string;
+      intent: TutorAction["intent"];
+      context: unknown;
+    } | null>(null);
   useEffect(() => {
     activeKey.current = key;
     abort.current?.abort();
@@ -128,6 +131,7 @@ export function ContextualTutor({
     setFailure(null);
     setInput(initialPrompt || "");
     failedTurn.current = null;
+    sending.current = false;
     lastSent.current = 0;
     setMessages(parseTutorHistory(session.getItem(key)));
     return () => abort.current?.abort();
@@ -141,17 +145,20 @@ export function ContextualTutor({
   async function send(
     text = input,
     intent: TutorAction["intent"] = inferTutorIntent(text),
+    retry?: { context: unknown; refreshAppCheck: boolean },
   ) {
-    if (pending || !text.trim()) return;
+    if (sending.current || pending || !text.trim()) return;
     if (!user) {
       setError("Sign in to use live tutoring. Your code remains available.");
       return;
     }
-    if (Date.now() - lastSent.current < 1500) {
+    if (!retry && Date.now() - lastSent.current < 1500) {
       setError("Wait a moment before sending another request.");
       return;
     }
+    sending.current = true;
     lastSent.current = Date.now();
+    const requestContext = retry?.context ?? context;
     const requestKey = key,
       controller = new AbortController();
     abort.current = controller;
@@ -166,7 +173,8 @@ export function ContextualTutor({
     try {
       const result = await askLearningTutor({
         message: text,
-        context,
+        context: requestContext,
+        refreshAppCheck: retry?.refreshAppCheck === true,
         conversation: history,
         intent,
         signal: controller.signal,
@@ -185,14 +193,19 @@ export function ContextualTutor({
         console.warn(`[DevMentor AI] ${detail.diagnostic}`);
         setFailure(detail);
         setError(
-          `${detail.message} No answer was generated. Your question, code and session are preserved.`,
+          detail.kind === "app-check"
+            ? "AI verification failed. Your code and question are safe."
+            : "AI is unavailable right now. Your code and question are safe.",
         );
-        failedTurn.current = { text, intent };
+        failedTurn.current = { text, intent, context: requestContext };
         setInput((current) => current || text);
       }
     } finally {
       clearTimeout(timeout);
-      if (activeKey.current === requestKey) setPending(false);
+      if (activeKey.current === requestKey) {
+        sending.current = false;
+        setPending(false);
+      }
     }
   }
   return (
@@ -253,7 +266,10 @@ export function ContextualTutor({
         <div className="studio-error" role="alert">
           <p>{error}</p>
           {failure && (
-            <>
+            <details>
+              <summary>Technical details</summary>
+              <p>{failure.message}</p>
+              {failure.stage && <p>Failed stage: {failure.stage}</p>}
               <p>
                 Support code: <code>{failure.diagnostic}</code>
               </p>
@@ -266,7 +282,7 @@ export function ContextualTutor({
                   Open Firebase configuration (project owner)
                 </a>
               )}
-            </>
+            </details>
           )}
           <button
             type="button"
@@ -274,7 +290,10 @@ export function ContextualTutor({
             onClick={() => {
               const failed = failedTurn.current;
               if (failed) {
-                void send(failed.text, failed.intent);
+                void send(failed.text, failed.intent, {
+                  context: failed.context,
+                  refreshAppCheck: failure?.kind === "app-check",
+                });
                 return;
               }
               const last = [...messages]

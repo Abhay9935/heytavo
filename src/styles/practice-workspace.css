@@ -1,0 +1,160 @@
+/* One result panel: column placement changes through layout, never duplication. */
+.practice-screen-detail {
+  min-width: 0;
+}
+.practice-split-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: none;
+}
+.practice-split-workspace .practice-information,
+.practice-split-workspace .practice-editor-column {
+  display: contents;
+}
+.practice-description {
+  order: 1;
+  min-width: 0;
+}
+.practice-editor-panel {
+  order: 2;
+  min-width: 0;
+}
+.practice-results {
+  order: 3;
+  min-width: 0;
+  scroll-margin-top: 100px;
+}
+.practice-split-workspace .problems-panel {
+  order: 4;
+}
+.practice-split-workspace .learning-tutor {
+  order: 5;
+}
+.practice-examples {
+  order: 6;
+  min-width: 0;
+}
+.practice-hints {
+  order: 7;
+  min-width: 0;
+}
+.practice-related {
+  order: 8;
+  min-width: 0;
+}
+.practice-editor-column {
+  min-width: 0;
+}
+.practice-split-workspace .studio-panel {
+  margin-bottom: 0;
+}
+.practice-split-workspace pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.practice-results pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.practice-primary-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.practice-primary-actions > button {
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 10px 8px;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.practice-primary-actions > button:first-child {
+  border-color: #22d3ee80;
+  background: #123647;
+}
+.practice-primary-actions > button:only-child {
+  grid-column: 1/-1;
+}
+.practice-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.practice-secondary-actions > button {
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.practice-publish {
+  max-width: 100%;
+  min-width: 0;
+}
+.practice-publish > summary {
+  padding: 10px 13px;
+  min-height: 44px;
+  border: 1px solid #88c7df45;
+  border-radius: 9px;
+  background: var(--studio-panel, #102033);
+  font-size: 13px;
+  cursor: pointer;
+}
+.practice-publish[open] {
+  flex: 1 1 100%;
+}
+.practice-publish .studio-actions {
+  margin-bottom: 0;
+}
+.practice-coding-workspace .code-toolbar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.practice-coding-workspace .code-toolbar > span {
+  flex: 1 1 150px;
+}
+.practice-coding-workspace .code-toolbar > button {
+  flex: 0 1 auto;
+  font-size: 13px;
+  line-height: 1.4;
+  max-width: 100%;
+}
+.practice-visible-tests {
+  margin-top: 20px;
+  border-top: 1px solid var(--studio-border, #475569);
+  padding-top: 16px;
+}
+.practice-visible-tests > summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.practice-results > h2 {
+  margin-top: 0;
+}
+@media (min-width: 1280px) {
+  .practice-split-workspace {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+    gap: clamp(16px, 2vw, 28px);
+    align-items: start;
+  }
+  .practice-split-workspace .practice-information,
+  .practice-split-workspace .practice-editor-column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .practice-split-workspace .practice-information > *,
+  .practice-split-workspace .practice-editor-column > * {
+    order: initial;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-results {
+    scroll-behavior: auto;
+  }
+}

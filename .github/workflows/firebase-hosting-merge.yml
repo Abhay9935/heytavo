@@ -47,7 +47,11 @@ jobs:
         run: npm run test
 
       - name: Build production frontend
-        run: npm run build:client
+        # A successful local build cannot prove that Actions received App Check
+        # config. Refuse publishing a build that lacks production verification.
+        run: |
+          node scripts/productionFirebaseConfig.mjs
+          npm run build:client
 
       - name: Deploy to Firebase Hosting live channel
         uses: FirebaseExtended/action-hosting-deploy@v0
