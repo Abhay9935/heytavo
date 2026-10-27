@@ -1,6 +1,7 @@
 import {runPracticeLayoutChecks} from './practiceLayoutBrowser';
 import {runSmartPracticeChecks} from './smartPracticeBrowser';
 import {runLearningStudioChecks} from './learningStudioBrowser';
+import {runImplementationGuideChecks} from './implementationGuideBrowser';
 import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
@@ -106,7 +107,7 @@ async function ready(page: Page, screen: string) {
 
 async function qualityFlows(page: Page) {
   await page.setViewportSize({width:1440,height:1000});
-  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByLabel('Experiment name',{exact:true}).fill('Owner access experiment');
   await page.getByLabel('Goal',{exact:true}).fill('Validate project ownership in a safe review');
   await page.getByLabel('Expected output',{exact:true}).fill('An ownership review and verification plan');
@@ -127,15 +128,15 @@ async function qualityFlows(page: Page) {
   await page.getByLabel('Experiment notes',{exact:true}).fill('Review before production');
   await page.getByRole('button',{name:'Save experiment',exact:true}).click();
   await page.getByText('Experiment saved to cloud history.',{exact:true}).waitFor();
-  await page.reload();await ready(page,'ai_lab');
+  await page.reload();await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'Owner access experiment');
   assert.equal(await page.getByLabel('Correctness A',{exact:true}).inputValue(),'4');
   await page.getByRole('button',{name:'History (1)',exact:true}).click();
   await page.getByRole('heading',{name:'AI Experiment History'}).waitFor();
   await page.getByRole('button').filter({hasText:'Owner access experiment'}).click();
-  await page.locator('header select').selectOption('audit-beta');await ready(page,'ai_lab');
+  await page.locator('header select').selectOption('audit-beta');await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'','Experiments cannot leak across projects');
-  await page.locator('header select').selectOption('audit-alpha');await ready(page,'ai_lab');
+  await page.locator('header select').selectOption('audit-alpha');await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   assert.equal(await page.getByLabel('Experiment name',{exact:true}).inputValue(),'Owner access experiment');
   await page.getByRole('button',{name:'Apply to project',exact:true}).first().click();
   await page.getByText('Saved to the project’s Prompt Studio for review.').waitFor();
@@ -153,13 +154,13 @@ async function qualityFlows(page: Page) {
   assert.ok(await page.getByRole('button').filter({hasText:'Code / refactor: Improve one feature'}).count());
   await page.locator('[data-screen-link="roadmap"]').click();await ready(page,'roadmap');
   await page.getByText('Owner access experiment',{exact:true}).waitFor();
-  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Send to Mentor AI Chat',exact:true}).first().click();await ready(page,'ai_copilot');
   assert.ok(await page.getByPlaceholder('Tell Mentor AI what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
-  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
   assert.ok((await page.locator('main textarea').first().inputValue()).includes('Audit output A'));
-  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
   await page.getByRole('button',{name:'Save experiment',exact:true}).click();
   await page.getByRole('status').filter({hasText:'sign in again'}).waitFor();
@@ -194,7 +195,7 @@ async function qualityFlows(page: Page) {
   await article.getByRole('button',{name:'Mark resolved',exact:true}).click();await article.waitFor({state:'detached'});
   await page.reload();await ready(page,'error_center');assert.equal(await page.locator('article').filter({hasText:evidence}).count(),0);
 
-  await page.goto(`${base}/?screen=testing`);await ready(page,'testing');
+  await page.goto(`${base}/?screen=testing`);await ready(page,'testing');await page.getByRole('tab',{name:'QA execution workspace',exact:true}).click();
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
   await page.getByRole('button',{name:'Mark Passed',exact:true}).click();
   await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();
@@ -202,12 +203,12 @@ async function qualityFlows(page: Page) {
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
   await page.getByRole('button',{name:'Mark Passed',exact:true}).click();
   await page.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('__audit_workspace:audit-user:audit-alpha')||'{}').qaStatus||{}).includes('passed'));
-  await page.goto(`${base}/?screen=deployment`);await ready(page,'deployment');
+  await page.goto(`${base}/?screen=deployment`);await ready(page,'deployment');await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();
   const gate=page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true});
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));await gate.click();
   await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();assert.equal(await gate.locator('.line-through').count(),0);
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));await gate.click();await gate.locator('.line-through').waitFor();
-  await page.reload();await ready(page,'deployment');await page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true}).locator('.line-through').waitFor();
+  await page.reload();await ready(page,'deployment');await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();await page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true}).locator('.line-through').waitFor();
 
   await page.goto(`${base}/?screen=projects`);await ready(page,'projects');
   let alpha=page.locator('article').filter({has:page.getByRole('heading',{name:'Audit Alpha',exact:true})});
@@ -238,7 +239,7 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
   const learningOnly = process.env.AUDIT_LEARNING_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
@@ -264,13 +265,14 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if(process.env.AUDIT_GUIDE_ONLY==='1'){try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:'.debug/implementation-guide/failure.png',fullPage:true});await writeFile('.debug/implementation-guide/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_PRACTICE_ONLY==='1'){try{await runSmartPracticeChecks(page,base);await runPracticeLayoutChecks(page,base);}catch(error){await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());console.log('BROWSER ERRORS',errors);throw error;}await context.close();continue;}
     if(learningOnly){try{await runLearningStudioChecks(page,base);}catch(error){await page.screenshot({path:'.debug/learning-upgrade/failure.png',fullPage:true});await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());throw error;}await context.close();continue;}
     if(productOnly){
       await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');
       await completeDiscovery(page,'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.','Notes Companion');
       await page.getByRole('button',{name:'Looks Good — Build My Project',exact:true}).click();await ready(page,'build_guide');
-      await runProductPlaybookChecks(page,base);await context.close();continue;
+      await runProductPlaybookChecks(page,base);try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:".debug/implementation-guide/failure.png",fullPage:true});await writeFile(".debug/implementation-guide/failure.txt",await page.locator("main").innerText());throw error;}await context.close();continue;
     }
     for (const id of ids) {
       await page.goto(`${base}/?screen=${id}`, { waitUntil: 'domcontentloaded' });
@@ -391,6 +393,7 @@ try {
       await runDiscoveryChecks(page, base, async mode => { blueprintMode = mode; await page.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode); });
       const productPage = await context.newPage(); watch(productPage);
       await runProductPlaybookChecks(productPage, base);
+      await runImplementationGuideChecks(productPage, base);
       await productPage.close();
       const learningPage=await context.newPage();watch(learningPage);await runLearningStudioChecks(learningPage,base);await learningPage.close();
     }

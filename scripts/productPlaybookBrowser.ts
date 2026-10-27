@@ -5,6 +5,9 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
   await page
     .getByRole("heading", { name: "Project Build Playbook", exact: true })
     .waitFor();
+  await page
+    .getByRole("button", { name: "Explore the playbook", exact: true })
+    .click();
   const nav = page.getByRole("navigation", { name: "Playbook sections" });
   assert.equal(await nav.getByRole("button").count(), 18);
   await nav.getByRole("button", { name: "Pages", exact: false }).click();
@@ -26,6 +29,7 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
     0,
     "Advanced tokens stay hidden by default",
   );
+  await page.getByText("Saved visual direction", { exact: true }).click();
   await page.getByRole("button", { name: "Deep Dive", exact: true }).click();
   await page.getByText("Complete design system", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Quick View", exact: true }).click();
@@ -34,6 +38,9 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
     0,
   );
   await nav.getByRole("button", { name: "Overview", exact: false }).click();
+  await page
+    .getByRole("button", { name: /Show .* more tool categories/ })
+    .click();
   const database = page
     .locator(".product-tool")
     .filter({ has: page.locator(".product-kicker", { hasText: "Database" }) });
@@ -48,6 +55,9 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
   await page
     .getByRole("heading", { name: "Project Build Playbook", exact: true })
     .waitFor();
+  await page
+    .getByRole("button", { name: /Show .* more tool categories/ })
+    .click();
   await page
     .locator(".product-tool")
     .filter({ has: page.locator(".product-kicker", { hasText: "Database" }) })

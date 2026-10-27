@@ -3,7 +3,6 @@ import type {
   ProjectRequirements,
   ToolCategory,
   ToolDecision,
-  ToolSelections,
 } from "../../types/projectRequirements";
 import {
   categoryLabels,
@@ -48,7 +47,36 @@ export function ToolRecommendations({
               {decision.selectedBy === "user" ? "Your choice" : "Best fit"}
             </span>
           </div>
-          <p>{decision.reason}</p>
+          <dl className="product-tool-jobs">
+            <div>
+              <dt>Use it for</dt>
+              <dd>{decision.selected.responsibility}</dd>
+            </div>
+            <div>
+              <dt>When to use</dt>
+              <dd>
+                {decision.category === "design" ||
+                decision.category === "prototyping"
+                  ? "Before frontend implementation; review the interaction and handoff."
+                  : decision.category === "coding"
+                    ? "After approving the task; inspect the repository, implement and verify the change."
+                    : `During the ${categoryLabels[decision.category].toLowerCase()} build step and its verification.`}
+              </dd>
+            </div>
+          </dl>
+          <p>
+            <strong>Why for this project:</strong> {decision.reason}
+          </p>
+          <p className="product-note">
+            <strong>Expected output:</strong>{" "}
+            {decision.category === "design" ||
+            decision.category === "prototyping"
+              ? `Reviewed screens and reusable styles for ${requirements.mustHaveFeatures
+                  .slice(0, 2)
+                  .map((f) => f.name)
+                  .join(", ")}.`
+              : `A reviewed ${categoryLabels[decision.category].toLowerCase()} implementation supporting ${requirements.primaryGoal}, with acceptance evidence.`}
+          </p>
           <div className="product-tool-meta">
             <span>{decision.selected.difficulty} setup</span>
             <span>{decision.selected.cost}</span>

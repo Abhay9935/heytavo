@@ -431,6 +431,7 @@ export async function runLearningStudioChecks(page: Page, base: string) {
   await page.waitForURL(/language=cpp/);
   console.log("Learning QA: Design library and saves");
   await page.goto(`${base}/?screen=uiux_planner`);
+  await page.getByRole("tab",{name:"Design library & visual workspace",exact:true}).click();
   await page
     .getByRole("heading", { name: "UI/UX Design Library", exact: true })
     .waitFor();
@@ -617,13 +618,16 @@ export async function runLearningStudioChecks(page: Page, base: string) {
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${base}/?screen=practice&problem=sum-from-one-to-n`);
+  // This case is JavaScript; do not inherit C from the preceding saved-language scenario.
+  await page.goto(`${base}/?screen=practice&language=javascript&problem=sum-from-one-to-n`);
   await page
     .getByRole("combobox", { name: "Language", exact: true })
     .selectOption("javascript");
   await page
     .getByLabel("Code editor", { exact: true })
     .fill("function sumToN(n) { return n * (n + 1) / 2; }");
+  assert.equal(await page.getByRole("combobox",{name:"Language",exact:true}).inputValue(),"javascript");
+  assert.equal(await page.getByLabel("Code editor",{exact:true}).inputValue(),"function sumToN(n) { return n * (n + 1) / 2; }");
   await page.getByRole("button", { name: "Run Samples", exact: true }).click();
   await page.getByText(/Passed 3 \/ 3/).waitFor();
   assert.equal(

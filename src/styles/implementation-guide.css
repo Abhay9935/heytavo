@@ -1,0 +1,224 @@
+@import "./playbook.css";
+.implementation-guide {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.implementation-guide h1,
+.implementation-guide h2,
+.implementation-guide h3 {
+  overflow-wrap: anywhere;
+  color: #f1f5f9;
+  line-height: 1.3;
+}
+.implementation-guide h2 {
+  font-size: clamp(19px, 2vw, 24px);
+  margin: 0 0 12px;
+}
+.implementation-guide h3 {
+  font-size: 16px;
+  margin: 18px 0 8px;
+}
+.implementation-guide .product-header > h3 {
+  font-size: clamp(22px, 2.8vw, 32px);
+}
+.implementation-quick,
+.implementation-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.implementation-quick > div,
+.implementation-facts > div {
+  padding: 12px;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  background: #03081566;
+  overflow-wrap: anywhere;
+}
+.implementation-guide dt {
+  font-size: 11px;
+  color: #93a8c2;
+  margin-bottom: 4px;
+}
+.implementation-guide dd {
+  font-size: 14px;
+  color: #e2e8f0;
+}
+.implementation-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  margin-top: 16px;
+  background: #164e6320;
+  border: 1px solid #22d3ee30;
+  border-radius: 16px;
+}
+.implementation-next strong {
+  display: block;
+  line-height: 1.5;
+  margin-top: 6px;
+  color: #e2e8f0;
+}
+.implementation-next p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.implementation-next button {
+  flex-shrink: 0;
+}
+.implementation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0;
+}
+.implementation-tabs button {
+  font-size: 13px;
+  min-height: 44px;
+  padding: 9px 13px;
+  white-space: normal;
+}
+.implementation-tabs [aria-selected="true"] {
+  border-color: #22d3ee88;
+  background: #164e6340;
+  color: #cffafe;
+}
+.implementation-panel {
+  min-width: 0;
+  padding-block: 8px;
+}
+.implementation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+  margin-block: 16px;
+}
+.implementation-grid .product-card {
+  margin: 0;
+}
+.implementation-guide details {
+  border: 1px solid #ffffff18;
+  border-radius: 12px;
+  background: #080e1a;
+  margin: 12px 0;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.implementation-guide summary {
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  color: #ddd6fe;
+  line-height: 1.6;
+}
+.implementation-guide details[open] > summary {
+  margin-bottom: 14px;
+}
+.implementation-step summary span {
+  color: #67e8f9;
+  margin-right: 8px;
+  font-family: var(--font-mono);
+}
+.implementation-list,
+.implementation-steps {
+  padding-left: 22px;
+  margin: 12px 0;
+  display: grid;
+  gap: 9px;
+}
+.implementation-list {
+  list-style: disc;
+}
+.implementation-steps {
+  list-style: decimal;
+}
+.implementation-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+}
+.implementation-flow li {
+  flex: 1 1 150px;
+  border: 1px solid #22d3ee30;
+  background: #0c2034;
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.implementation-flow li span {
+  display: block;
+  font: 600 11px/1.5 var(--font-mono);
+  color: #67e8f9;
+  margin-bottom: 6px;
+}
+.implementation-guide .product-code {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.implementation-prompt [role="status"] {
+  font-size: 12px;
+  margin-left: 10px;
+  color: #6ee7b7;
+}
+.implementation-footer {
+  border-top: 1px solid #ffffff15;
+  margin-top: 24px;
+  padding-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.implementation-footer p {
+  max-width: 620px;
+  font-size: 13px;
+  color: #a7b7cb;
+}
+.implementation-guide
+  :is(button, a, summary, pre, [role="tabpanel"]):focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+}
+.implementation-guide a {
+  color: #a5f3fc;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .implementation-quick,
+  .implementation-facts {
+    grid-template-columns: 1fr;
+  }
+  .implementation-next {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .implementation-tabs button {
+    flex: 1 1 110px;
+  }
+  .implementation-guide details {
+    padding: 14px;
+  }
+  .implementation-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .implementation-guide * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

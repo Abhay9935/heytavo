@@ -345,7 +345,7 @@ export function requirementsFromProject(project: Project): ProjectRequirements {
       retention: "Not recorded; review before production.",
     })),
     authentication: {
-      required: Boolean(project.needsLogin),
+      required: Boolean(project.needsLogin ?? bp.authentication?.needed),
       methods: bp.authentication?.methods || [],
       publicAccess: "As recorded in page specifications",
       rationale: bp.backend.authStrategy,
@@ -396,8 +396,9 @@ export function requirementsFromProject(project: Project): ProjectRequirements {
     deadline: "Not specified",
     projectContext: "Existing project",
     successCriteria: bp.testing.map((test) => test.expectedResult),
-    userSkillLevel:
-      project.experienceLevel === "absolute_beginner"
+    userSkillLevel: /advanced|expert/i.test(project.skillLevel || "")
+      ? "advanced"
+      : project.experienceLevel === "absolute_beginner"
         ? "beginner"
         : project.experienceLevel === "intermediate"
           ? "intermediate"

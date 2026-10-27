@@ -485,3 +485,5 @@
     scroll-behavior: auto !important;
   }
 }
+.product-tool-jobs{display:grid;gap:10px;margin:14px 0;padding:12px;border-radius:10px;background:#03081566}
+.product-tool-jobs dt{font-size:11px;color:#93a8c2}.product-tool-jobs dd{font-size:13px;color:#dbeafe;overflow-wrap:anywhere}

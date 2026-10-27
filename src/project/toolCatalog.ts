@@ -164,6 +164,18 @@ export const marketTools: MarketTool[] = [
     "https://www.framer.com/",
   ),
   t(
+    "framer-design",
+    "Framer",
+    "Framer",
+    "design",
+    "beginner",
+    "Free tier",
+    ["content", "static", "visual"],
+    "Design and publish a content-led responsive website",
+    "Complex authenticated workflows need separate trusted services and a reviewed code handoff.",
+    "https://www.framer.com/",
+  ),
+  t(
     "v0",
     "v0",
     "Vercel",
@@ -174,6 +186,66 @@ export const marketTools: MarketTool[] = [
     "Explore React interface variations",
     "Generated interfaces still need real data, authorization and tests.",
     "https://v0.app/",
+  ),
+  t(
+    "lovable",
+    "Lovable",
+    "Lovable",
+    "prototyping",
+    "beginner",
+    "Usage-based",
+    ["prototype", "web", "managed"],
+    "Explore an interactive web product from a brief",
+    "Review generated data policies and code before connecting production accounts.",
+    "https://lovable.dev/",
+  ),
+  t(
+    "bolt",
+    "Bolt",
+    "StackBlitz",
+    "prototyping",
+    "beginner",
+    "Usage-based",
+    ["prototype", "web", "react"],
+    "Prototype web interfaces and interactions in a browser workspace",
+    "Generated dependencies and server behavior still need repository review and tests.",
+    "https://bolt.new/",
+  ),
+  t(
+    "uizard",
+    "Uizard",
+    "Uizard",
+    "prototyping",
+    "beginner",
+    "Depends",
+    ["wireframe", "mobile", "prototype"],
+    "Explore wireframes and clickable screen concepts",
+    "Confirm current export and AI feature availability; prototypes are not production code.",
+    "https://uizard.io/",
+  ),
+  t(
+    "relume",
+    "Relume",
+    "Relume",
+    "prototyping",
+    "beginner",
+    "Depends",
+    ["content", "static", "wireframe"],
+    "Plan website sitemaps and content-led wireframes",
+    "Complex application state and permissions need a separate implementation.",
+    "https://www.relume.io/",
+  ),
+  t(
+    "windsurf",
+    "Windsurf",
+    "Windsurf",
+    "coding",
+    "intermediate",
+    "Depends",
+    ["repository", "editor", "implementation"],
+    "Implement and iterate across an existing codebase",
+    "Review agent permissions, generated changes and test results.",
+    "https://windsurf.com/",
   ),
   t(
     "protopie",
@@ -992,7 +1064,7 @@ export const categoryLabels: Record<ToolCategory, string> = {
 export function relevantCategories(r: ProjectRequirements): ToolCategory[] {
   const persistent = r.dataRequirements.length > 0;
   const categories: ToolCategory[] = ["design", "frontend"];
-  if (r.projectContext.match(/prototype|hackathon/i))
+  if (!/api_backend|api.only/i.test(r.platform.kind))
     categories.push("prototyping");
   if (persistent || r.aiRequirements.length || r.payments.online)
     categories.push("backend");
@@ -1134,8 +1206,49 @@ function score(
     value += 20;
   // An explicit provider request outranks the general fit score. A later user
   // selection still takes precedence in recommendTools.
-  const explicitAI = `${r.idea} ${r.aiRequirements.map(a=>a.capability).join(' ')}`;
-  if(tool.category==='ai' && new RegExp(`(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id==='anthropic'?'(?:Claude|Anthropic)':tool.id==='openai'?'(?:OpenAI|GPT)':tool.id}`, 'i').test(explicitAI))value+=100;
+  const explicitAI = `${r.idea} ${r.aiRequirements.map((a) => a.capability).join(" ")}`;
+  if (
+    tool.category === "ai" &&
+    new RegExp(
+      `(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id === "anthropic" ? "(?:Claude|Anthropic)" : tool.id === "openai" ? "(?:OpenAI|GPT)" : tool.id}`,
+      "i",
+    ).test(explicitAI)
+  )
+    value += 100;
+  if (
+    tool.category === "design" &&
+    r.domain === "portfolio" &&
+    tool.id === "framer-design"
+  )
+    value += 36;
+  if (
+    tool.category === "design" &&
+    r.domain !== "portfolio" &&
+    tool.id === "figma"
+  )
+    value += 16;
+  if (tool.category === "prototyping") {
+    if (
+      ["vite", "nextjs"].includes(selections.frontend || "") &&
+      tool.id === "v0"
+    )
+      value += 35;
+    if (selections.frontend === "astro" && tool.id === "relume") value += 35;
+    if (/mobile|android|ios/i.test(r.platform.kind) && tool.id === "uizard")
+      value += 40;
+  }
+  if (
+    tool.category === "coding" &&
+    r.userSkillLevel === "advanced" &&
+    tool.id === "claude-code"
+  )
+    value += 32;
+  if (
+    tool.category === "authentication" &&
+    /\bsso\b|saml|identity federation/i.test(constraints) &&
+    tool.id === "auth0"
+  )
+    value += 80;
   const selectedDatabase = selections.database;
   if (
     tool.category === "storage" &&
@@ -1258,7 +1371,7 @@ export function recommendTools(
         { name: "Cost profile", value: chosen.cost },
         { name: "Capabilities", value: chosen.capabilities.join(", ") },
       ],
-      selectedBy: selected[category] ? "user" : "recommendation",
+      selectedBy: selected[category] === chosen.id ? "user" : "recommendation",
     });
   }
   return result.sort(

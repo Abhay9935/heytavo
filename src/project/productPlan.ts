@@ -1,3 +1,9 @@
+import {
+  frontendPagePath,
+  serverLayout,
+  databasePaths,
+} from "./implementationPaths";
+import { designBuildTask } from "./designWorkflow";
 import { isProductPlan } from "./validateProductPlan";
 import { discoveryArchitecture } from "../components/discovery/discoveryArchitecture";
 import {
@@ -1103,7 +1109,9 @@ const scopeFor = (
       ],
       tests: [
         "No privileged credential appears in the client bundle.",
-        "Private requests fail for another owner/role.",
+        r.authentication.required
+          ? "Private requests fail for another owner/role."
+          : "Only an authorized publisher can change public content; visitors cannot publish.",
         "Logs and error messages exclude private payloads and tokens.",
       ],
       example: `Assets: ${r.dataRequirements.map((d) => d.name).join(", ") || "public content"}\nActors: ${r.userRoles.map((u) => u.name).join(", ")}\nBoundary: untrusted browser → trusted operation → scoped records`,
@@ -1130,6 +1138,41 @@ const scopeFor = (
       example: `Frontend: ${stack("frontend")}\nTrusted operations: ${stack("backend")}\nData: ${stack("database")}\nIdentity: ${stack("authentication")}\nHosting: ${stack("deployment")}\nCI: check → test → build → candidate → smoke → promote`,
     },
   };
+  const frontend = toolId(decisions, "frontend");
+  const database = toolId(decisions, "database");
+  const server = serverLayout(toolId(decisions, "backend"));
+  if (phase === "frontend")
+    config[phase].files = pages.map((p) => frontendPagePath(frontend, p));
+  if (phase === "database") config[phase].files = databasePaths(database);
+  if (phase === "backend")
+    config[phase].files = [
+      `${server.root}/routes.${server.extension}`,
+      `${server.root}/services/`,
+      `${server.root}/validation.${server.extension}`,
+      "tests/api/",
+    ];
+  if (phase === "ai")
+    config[phase].files = ["provider", "contracts", "context"]
+      .map((name) => `${server.root}/ai/${name}.${server.extension}`)
+      .concat("tests/ai/");
+  if (phase === "authentication")
+    config[phase].files = [
+      frontend === "flutter"
+        ? "lib/services/auth.dart"
+        : "src/services/auth.ts",
+      `${server.root}/authorize.${server.extension}`,
+      "tests/auth/",
+    ];
+  if (phase === "setup" && frontend === "astro")
+    config[phase].files = [
+      "package.json",
+      "astro.config.mjs",
+      "src/layouts/Layout.astro",
+      ".env.example",
+      "README.md",
+    ];
+  if (phase === "setup" && frontend === "flutter")
+    config[phase].files = ["pubspec.yaml", "lib/main.dart", "README.md"];
   return config[phase];
 };
 
@@ -1207,6 +1250,16 @@ export function buildTasks(
       completed: previous.find((t) => t.id === id)?.completed || false,
     };
   });
+  foundation.splice(
+    1,
+    0,
+    designBuildTask(
+      r,
+      decisions,
+      pages,
+      previous.find((t) => t.id === "product_design"),
+    ),
+  );
   const featureTasks: BuildTask[] = featureSpecifications(r, decisions).map(
     (feature) => {
       const id = `product_${feature.id}`,
@@ -1291,21 +1344,148 @@ export function createProductPlan(
 }
 export function getProductPlan(project: Project): ProductPlan {
   const saved = project.blueprint.productPlan;
-  if (isProductPlan(saved))
+  if (isProductPlan(saved)) {
+    // Add newly introduced guidance without rewriting recorded requirements,
+    // tool selections or completion. Reading a project never writes to Firestore.
+    const additions = recommendTools(saved.requirements, {
+      ...Object.fromEntries(
+        saved.decisions.map((d) => [d.category, d.selected.id]),
+      ),
+      ...saved.selections,
+    }).filter(
+      (d) => !saved.decisions.some((old) => old.category === d.category),
+    );
+    const decisions = [...saved.decisions, ...additions];
+    const tasks = saved.tasks.some((t) => t.id === "product_design")
+      ? saved.tasks
+      : [
+          saved.tasks[0],
+          designBuildTask(saved.requirements, decisions, saved.pages),
+          ...saved.tasks.slice(1),
+        ].filter(Boolean);
     return {
       ...saved,
-      tasks: saved.tasks.map((task) => {
+      decisions,
+      tasks: tasks.map((task) => {
         const linked = project.blueprint.roadmap
           .flatMap((p) => p.tasks)
           .find((t) => t.id === task.id);
         return linked ? { ...task, completed: linked.completed } : task;
       }),
     };
+  }
+  const r = requirementsFromProject(project);
+  const stack = project.blueprint.overview.recommendedStack;
+  const hints: Partial<Record<ToolCategory, string>> = {
+    frontend: stack.frontend,
+    database: stack.database,
+    backend: project.blueprint.backend.backendFramework,
+    authentication: stack.auth,
+    deployment: project.blueprint.deployment.primaryPlatform.name,
+    ai: project.blueprint.geminiData?.ai?.provider,
+  };
+  const matchers: Partial<Record<ToolCategory, Array<[RegExp, string]>>> = {
+    frontend: [
+      [/next/i, "nextjs"],
+      [/astro/i, "astro"],
+      [/flutter/i, "flutter"],
+      [/expo|react native/i, "expo"],
+      [/svelte/i, "sveltekit"],
+      [/react|vite/i, "vite"],
+    ],
+    database: [
+      [/supabase/i, "supabase"],
+      [/firestore|firebase/i, "firestore"],
+      [/neon|postgres/i, "neon"],
+      [/mongo/i, "mongodb"],
+      [/sqlite|d1/i, "d1"],
+    ],
+    backend: [
+      [/fastapi|python/i, "fastapi"],
+      [/supabase/i, "supabase-edge"],
+      [/firebase/i, "firebase-functions"],
+      [/worker|cloudflare/i, "workers"],
+      [/express|node/i, "express"],
+    ],
+    authentication: [
+      [/supabase/i, "supabase-auth"],
+      [/firebase/i, "firebase-auth"],
+      [/clerk/i, "clerk"],
+      [/auth0/i, "auth0"],
+      [/better auth/i, "better-auth"],
+    ],
+    deployment: [
+      [/firebase/i, "firebase-hosting"],
+      [/vercel/i, "vercel"],
+      [/netlify/i, "netlify"],
+      [/cloudflare/i, "cloudflare-pages"],
+      [/render/i, "render"],
+      [/railway/i, "railway"],
+      [/cloud run/i, "cloud-run"],
+      [/aws/i, "aws"],
+    ],
+    ai: [
+      [/openai|gpt/i, "openai"],
+      [/anthropic|claude/i, "anthropic"],
+      [/gemini/i, "gemini"],
+      [/bedrock/i, "bedrock"],
+      [/ollama/i, "ollama"],
+      [/azure/i, "azure-ai"],
+    ],
+  };
+  const selections: ToolSelections = {};
+  for (const category of Object.keys(hints) as ToolCategory[]) {
+    const matched = matchers[category]?.find(([pattern]) =>
+      pattern.test(hints[category] || ""),
+    );
+    if (matched) selections[category] = matched[1];
+  }
+  const derived = createProductPlan(r, selections);
+  const pages = project.blueprint.pages.map((p) => ({
+    id: p.id,
+    name: p.name,
+    route: p.path,
+    purpose: p.purpose,
+    userGoal: p.userGoal,
+    role: p.whoUsesIt || r.targetUsers.join(", "),
+    authRequired: p.type === "protected" || p.type === "admin",
+    components: p.keyComponents,
+    fields: [],
+    buttons: (p.actionsAvailable || []).map((label) => ({
+      label,
+      action: label,
+      result: p.userGoal,
+    })),
+    dataRead: p.dataNeeded || [],
+    dataWritten: [],
+    services: [],
+    states: {
+      loading: "Show pending work without duplicate actions.",
+      empty: "Explain the first useful action.",
+      success: p.userGoal,
+      error: "Preserve input and offer a safe retry.",
+      permission: "Explain denied access without revealing private data.",
+    },
+    responsive:
+      "Keep the primary action readable and reachable from 360px to desktop.",
+    accessibility: project.blueprint.uiux.accessibilityChecklist,
+    acceptanceCriteria: [p.userGoal || p.purpose],
+  }));
   return {
-    ...createProductPlan(requirementsFromProject(project)),
+    ...derived,
+    pages: pages.length ? pages : derived.pages,
+    tasks: pages.length
+      ? buildTasks(
+          r,
+          derived.decisions,
+          pages,
+          project.blueprint.database.tables,
+        )
+      : derived.tasks,
     generatedFrom: "saved-blueprint",
   };
 }
+
 export function productEnvironment(
   plan: ProductPlan,
 ): BuildGuidance["environmentVariables"] {
@@ -1957,6 +2137,35 @@ export function completeBuildTask(
   completed: boolean,
 ): Project {
   const plan = getProductPlan(project);
+  const selectedTask = plan.tasks.find((t) => t.id === taskId);
+  if (!selectedTask) return project;
+  const roadmap = project.blueprint.roadmap.map((p) => ({
+    ...p,
+    tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, completed } : t)),
+  }));
+  if (!roadmap.some((p) => p.tasks.some((t) => t.id === taskId)))
+    roadmap.push({
+      id: `guide_${taskId}`,
+      phaseNumber: roadmap.length + 1,
+      phaseName: selectedTask.title,
+      summary: selectedTask.goal,
+      estimatedHoursTotal: 4,
+      tasks: [
+        {
+          id: taskId,
+          title: selectedTask.title,
+          description: selectedTask.implementation.join("\n"),
+          estimatedHours: 4,
+          completed,
+          criticalBeginnerPitfall:
+            selectedTask.commonMistakes[0] || "Verify before marking complete.",
+          deliverable: selectedTask.expectedResult.join("; "),
+          source: "Build Guidance",
+          definitionOfDone: selectedTask.definitionOfDone.join("; "),
+          verificationMethod: selectedTask.tests.join("; "),
+        },
+      ],
+    });
   const tasks = plan.tasks.map((t) =>
     t.id === taskId ? { ...t, completed } : t,
   );
@@ -1966,10 +2175,7 @@ export function completeBuildTask(
     blueprint: {
       ...project.blueprint,
       productPlan: { ...plan, tasks },
-      roadmap: project.blueprint.roadmap.map((p) => ({
-        ...p,
-        tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, completed } : t)),
-      })),
+      roadmap,
       buildGuidance: project.blueprint.buildGuidance
         ? {
             ...project.blueprint.buildGuidance,

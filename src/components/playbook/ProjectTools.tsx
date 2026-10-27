@@ -56,6 +56,7 @@ export function ProjectTools({
         </div>
       )}
       {pending && <p role="status">Saving the updated plan…</p>}
+      <h2 className="text-xl text-white mb-4">Your build stack</h2>
       <ToolRecommendations
         requirements={plan.requirements}
         decisions={plan.decisions}

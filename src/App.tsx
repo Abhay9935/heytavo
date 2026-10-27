@@ -1,3 +1,4 @@
+import type {ImplementationArea} from './project/implementationGuide';
 import {LearningContinuation} from './components/learning/LearningContinuation';
 /**
  * @license
@@ -27,6 +28,7 @@ import { storage, session } from './utils/browserStorage';
 import { normalizeProjects } from './utils/normalizeProject';
 import { clearDeletedProjectCache, deletedProjectIds } from './utils/projectCache';
 import { userFacingError } from './utils/userFacingError';
+const ImplementationGuide = React.lazy(() => import('./components/playbook/ImplementationGuide').then(module => ({default:module.ImplementationGuide})));
 const LandingScreen = screenRegistry.landing.component;
 const LoginScreen = screenRegistry.login.component;
 const CreateProjectScreen = screenRegistry.create_project.component;
@@ -437,6 +439,8 @@ function AppContent() {
     );
   }
 
+  const implementation = (area: ImplementationArea, workspace: React.ReactNode) =>
+    <ImplementationGuide key={`${activeProject.id}:${area}`} project={activeProject} area={area} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject}>{workspace}</ImplementationGuide>;
   const renderActiveScreen = () => {
     if (!hasActiveProject && screenRegistry[currentScreen].requiresProject) {
       return <ProjectRequiredState screen={currentScreen} onNavigate={navigateTo} />;
@@ -469,15 +473,15 @@ function AppContent() {
       case 'pages_planner':
         return <PagesPlannerScreen project={activeProject} />;
       case 'frontend_planner':
-        return <FrontendPlannerScreen project={activeProject} />;
+        return implementation('frontend', <FrontendPlannerScreen project={activeProject} />);
       case 'backend_planner':
-        return <BackendPlannerScreen project={activeProject} />;
+        return implementation('backend', <BackendPlannerScreen project={activeProject} />);
       case 'database_planner':
-        return <DatabasePlannerScreen project={activeProject} />;
+        return implementation('database', <DatabasePlannerScreen project={activeProject} />);
       case 'auth_planner':
-        return <AuthPlannerScreen project={activeProject} />;
+        return implementation('authentication', <AuthPlannerScreen project={activeProject} />);
       case 'uiux_planner':
-        return <UIUXPlannerScreen project={activeProject} />;
+        return hasActiveProject ? implementation('uiux', <UIUXPlannerScreen project={activeProject} />) : <UIUXPlannerScreen project={activeProject} />;
       case 'learn':
         return <AcademyScreen onNavigate={navigateTo} activeProject={activeProject} />;
       case 'practice':
@@ -499,7 +503,7 @@ function AppContent() {
       case 'ai_copilot':
         return <AICopilotScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_lab':
-        return <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
+        return implementation('ai', <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />);
       case 'prompt_generator':
         return <PromptGeneratorScreen project={activeProject} />;
       case 'build_guide':
@@ -512,11 +516,11 @@ function AppContent() {
           />
         );
       case 'security':
-        return <SecurityScreen project={activeProject} onNavigate={navigateTo} />;
+        return implementation('security', <SecurityScreen project={activeProject} onNavigate={navigateTo} />);
       case 'testing':
-        return <TestingScreen project={activeProject} onNavigate={navigateTo} />;
+        return implementation('testing', <TestingScreen project={activeProject} onNavigate={navigateTo} />);
       case 'deployment':
-        return <DeploymentScreen project={activeProject} />;
+        return implementation('deployment', <DeploymentScreen project={activeProject} />);
       case 'repository_health':
         return <RepositoryHealthScreen project={activeProject} onNavigate={navigateTo} />;
       case 'project_doctor':
@@ -536,7 +540,7 @@ function AppContent() {
     }
   };
 
-  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'error_center' ? activeProject.id : ''}`;
+  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'error_center' || currentScreen === 'uiux_planner' ? activeProject.id : ''}`;
   const isStandaloneScreen = currentScreen === 'landing' || currentScreen === 'login' || currentScreen === 'create_project';
 
   return (

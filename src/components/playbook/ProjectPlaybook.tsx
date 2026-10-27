@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { Project, ScreenId } from "../../types/blueprint";
 import type {
-  BuildTask,
   ProductPlan,
   ToolCategory,
 } from "../../types/projectRequirements";
@@ -9,15 +8,27 @@ import {
   applyProductPlan,
   completeBuildTask,
   getProductPlan,
-  productEnvironment,
 } from "../../project/productPlan";
 import { copyTextSafely } from "../../utils/copyText";
 import { storage } from "../../utils/browserStorage";
 import { userFacingError } from "../../utils/userFacingError";
 import { ToolRecommendations } from "./ToolRecommendations";
-import { DesignDirection } from "./DesignDirection";
+import { ImplementationGuide } from "./ImplementationGuide";
+import type { ImplementationArea } from "../../project/implementationGuide";
 import "../../styles/playbook.css";
 export type UpdateProject = (project: Project) => void | Promise<void>;
+const guideAreas: Record<string, ImplementationArea> = {
+  "UI/UX": "uiux",
+  Frontend: "frontend",
+  Backend: "backend",
+  Database: "database",
+  Authentication: "authentication",
+  AI: "ai",
+  "APIs & Integrations": "integrations",
+  Testing: "testing",
+  Security: "security",
+  Deployment: "deployment",
+};
 const sections = [
   "Overview",
   "Problem & Users",
@@ -317,12 +328,33 @@ export function ProjectPlaybook({
   onUpdateProject?: UpdateProject;
 }) {
   const plan = useMemo(() => getProductPlan(project), [project]);
-  const [active, setActive] = useState("Overview"),
-    [mode, setMode] = useState<"playbook" | "guided">("playbook"),
+  const [active, setActive] = useState(() => {
+      const requested = storage.getItem(
+        `devmentor_playbook_entry:${project.ownerId || "local"}:${project.id}`,
+      );
+      return sections.includes(requested || "") ? requested! : "Overview";
+    }),
+    [mode, setMode] = useState<"playbook" | "guided">(() =>
+      storage.getItem(
+        `devmentor_build_mode:${project.ownerId || "local"}:${project.id}`,
+      ) === "guided"
+        ? "guided"
+        : "playbook",
+    ),
     [error, setError] = useState(""),
     [pending, setPending] = useState(false);
-  const r = plan.requirements,
-    b = project.blueprint;
+  const r = plan.requirements;
+  useEffect(() => {
+    storage.removeItem(
+      `devmentor_playbook_entry:${project.ownerId || "local"}:${project.id}`,
+    );
+  }, [project.id, project.ownerId]);
+  useEffect(() => {
+    storage.setItem(
+      `devmentor_build_mode:${project.ownerId || "local"}:${project.id}`,
+      mode,
+    );
+  }, [project.id, project.ownerId, mode]);
   async function change(category: ToolCategory, id: string) {
     if (!onUpdateProject || pending) return;
     setError("");
@@ -342,27 +374,6 @@ export function ProjectPlaybook({
       setPending(false);
     }
   }
-  const taskFor = (phase: BuildTask["phase"]) =>
-    plan.tasks.find((t) => t.phase === phase);
-  const taskDetails = (phase: BuildTask["phase"]) => {
-    const t = taskFor(phase);
-    return t ? (
-      <>
-        <p>{t.goal}</p>
-        <Rows ordered items={t.implementation} />
-        <Fold title="Files, verification & coding prompt">
-          <Rows items={t.filesToCreate} />
-          <Rows items={t.tests} />
-          <pre className="product-code">{t.prompt}</pre>
-        </Fold>
-      </>
-    ) : (
-      <p className="product-empty">
-        This capability is outside the approved first-version scope. Add it
-        through requirements discovery if the user journey needs it.
-      </p>
-    );
-  };
   let content: React.ReactNode;
   switch (active) {
     case "Overview":
@@ -540,117 +551,35 @@ export function ProjectPlaybook({
       );
       break;
     case "UI/UX":
-      content = <DesignDirection plan={plan} uiux={b.uiux} />;
-      break;
     case "Frontend":
-      content = taskDetails("frontend");
-      break;
     case "Backend":
-      content = taskDetails("backend");
-      break;
     case "Database":
-      content = (
-        <>
-          {taskDetails("database")}
-          {b.database.tables.map((table) => (
-            <Fold key={table.id} title={table.name}>
-              <p>{table.description}</p>
-              <div className="product-table-scroll" tabIndex={0}>
-                <table>
-                  <caption>
-                    Proposed {b.database.databaseEngine} contract
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th>Field</th>
-                      <th>Type</th>
-                      <th>Validation / ownership</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.fields.map((f) => (
-                      <tr key={f.name}>
-                        <th scope="row">{f.name}</th>
-                        <td>{f.type}</td>
-                        <td>{f.description}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Fold>
-          ))}
-          {b.database.tables.length > 0 && (
-            <Fold title="Schema / collection draft">
-              <pre className="product-code">{b.database.sqlSchemaPreview}</pre>
-              <p className="product-note">
-                Proposed contract. Review foreign keys, unique constraints,
-                index queries and access policies before running migrations.
-              </p>
-            </Fold>
-          )}
-        </>
-      );
-      break;
     case "Authentication":
-      content = taskDetails("authentication");
-      break;
     case "AI":
-      content = (
-        <>
-          {taskDetails("ai")}
-          {r.aiRequirements.map((a) => (
-            <Fold key={a.id} title={a.capability}>
-              <h4>Permitted context</h4>
-              <Rows items={a.context} />
-              <h4>Output contract</h4>
-              <p>{a.output}</p>
-              <p>{a.validation}</p>
-              <h4>Failure behavior</h4>
-              <p>{a.fallback}</p>
-            </Fold>
-          ))}
-        </>
-      );
-      break;
     case "APIs & Integrations":
-      content = (
-        <>
-          {taskDetails("integration")}
-          {b.backend.endpoints.map((e) => (
-            <Fold key={e.id} title={`${e.method} ${e.path}`}>
-              <p>{e.summary}</p>
-              <p>
-                {e.authRequired
-                  ? "Verified identity and record-level authorization required."
-                  : "Public operation with validation and abuse limits."}
-              </p>
-              <h4>Request / response</h4>
-              <pre className="product-code">
-                {e.requestPayload}\n→ {e.responsePayload}
-              </pre>
-              <Rows items={e.commonErrors} />
-            </Fold>
-          ))}
-          <h4>Optional services in scope</h4>
-          <Rows
-            items={plan.decisions
-              .filter((d) =>
-                [
-                  "storage",
-                  "payments",
-                  "notifications",
-                  "email",
-                  "vector",
-                ].includes(d.category),
-              )
-              .map((d) => `${d.selected.name}: ${d.selected.responsibility}`)}
-          />
-        </>
-      );
-      break;
     case "Security":
-      content = taskDetails("security");
+    case "Testing":
+    case "Deployment":
+      content = (
+        <ImplementationGuide
+          key={`${project.id}:${active}`}
+          embedded
+          project={project}
+          area={guideAreas[active]}
+          onNavigate={onNavigate}
+          onUpdateProject={onUpdateProject}
+          onStartTask={() => setMode("guided")}
+          onOpenArea={(target) => {
+            const section = Object.keys(guideAreas).find(
+              (s) => guideAreas[s] === target,
+            );
+            if (section) {
+              setActive(section);
+              setMode("playbook");
+            } else onNavigate("dashboard");
+          }}
+        />
+      );
       break;
     case "File Structure":
       content = (
@@ -705,41 +634,6 @@ export function ProjectPlaybook({
           >
             Start Guided Build Mode
           </button>
-        </>
-      );
-      break;
-    case "Testing":
-      content = (
-        <>
-          {taskDetails("testing")}
-          <h4>Feature test plan</h4>
-          {plan.features.map((f) => (
-            <Fold key={f.id} title={f.name}>
-              <Rows items={f.testing} />
-              <Rows items={f.edgeCases} />
-            </Fold>
-          ))}
-        </>
-      );
-      break;
-    case "Deployment":
-      content = (
-        <>
-          {taskDetails("deployment")}
-          <Fold title="Environment variable scopes">
-            <p className="product-note">
-              Names describe configuration responsibilities. Use the selected
-              framework’s browser prefix only for public identifiers; never
-              prefix a server secret for browser exposure.
-            </p>
-            {productEnvironment(plan).map((v) => (
-              <p key={v.name}>
-                <code>{v.name}</code> · {v.scope}
-                <br />
-                {v.purpose}
-              </p>
-            ))}
-          </Fold>
         </>
       );
       break;
