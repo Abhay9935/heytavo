@@ -1,0 +1,27 @@
+name: DevMentor OWASP ZAP Security Audit
+
+on:
+  push:
+    branches:
+      - security/zap-audit-2026-10-28
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+    name: OWASP ZAP Baseline Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v5
+
+      - name: Run OWASP ZAP baseline scan
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: 'https://devblueprint-ai-abk-1022.web.app'
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: 'devmentor-zap-audit-2026-10-28'
+          cmd_options: '-a -j'
