@@ -1,3 +1,4 @@
+import { runIsolatedPracticeWorker } from "./isolatedSandbox";
 import type { PracticeTestCase } from "../data/academy/types";
 
 export interface BrowserJudgeCaseResult {
@@ -24,6 +25,17 @@ export function runJavaScriptSampleTests(
   timeoutMs = 1200,
 ): Promise<BrowserJudgeResult> {
   return new Promise((resolve, reject) => {
+    if (
+      !/^[A-Za-z_$][A-Za-z0-9_$]{0,100}$/.test(entryFunction) ||
+      sourceCode.length > 100000 ||
+      tests.length > 100
+    ) {
+      reject(
+        new Error("Invalid practice source, function name or sample count."),
+      );
+      return;
+    }
+    timeoutMs = Math.max(100, Math.min(5000, timeoutMs));
     // This is a browser-only convenience runner for the signed-in user's own sample code.
     // It is intentionally NOT used for trusted hidden-test verdicts. A production-grade
     // hostile-code judge still requires a separate isolated execution service.
@@ -82,63 +94,72 @@ ${sourceCode}
         frames.map((p) => `\n    at main.js:${p.line}:${p.column}`).join("")
       );
     }
-    const blob = new Blob([workerSource], { type: "text/javascript" });
-    const workerUrl = URL.createObjectURL(blob);
-    const worker = new Worker(workerUrl);
-    const timer = window.setTimeout(() => {
-      worker.terminate();
-      URL.revokeObjectURL(workerUrl);
-      reject(
-        new Error(
-          `Execution stopped after ${timeoutMs} ms. Check for an infinite loop or very slow code.`,
-        ),
-      );
-    }, timeoutMs);
-
-    worker.onmessage = (event) => {
-      window.clearTimeout(timer);
-      worker.terminate();
-      URL.revokeObjectURL(workerUrl);
-      if (!event.data?.ok) {
-        reject(
-          new Error(
-            normalizeError(
-              event.data?.error || "JavaScript practice runner failed.",
+    runIsolatedPracticeWorker(workerSource, tests, timeoutMs)
+      .then((event) => {
+        if (event.type === "error") {
+          const line = Number(event.lineno) - sourceOffset;
+          const location =
+            line >= 1 && line <= sourceCode.split("\n").length
+              ? `\n    at main.js:${line}:${event.colno || 1}`
+              : "";
+          reject(
+            new Error(
+              (event.message || "JavaScript practice runner error.") + location,
             ),
-          ),
-        );
-        return;
-      }
-      const cases = (event.data.results as BrowserJudgeCaseResult[]).map(
-        (c) => ({
+          );
+          return;
+        }
+        const data = event.data as {
+          ok?: boolean;
+          results?: BrowserJudgeCaseResult[];
+          error?: string;
+          runtimeMs?: number;
+        };
+        if (
+          !data?.ok ||
+          !Array.isArray(data.results) ||
+          data.results.length !== tests.length
+        ) {
+          reject(
+            new Error(
+              normalizeError(
+                typeof data?.error === "string"
+                  ? data.error.slice(0, 64000)
+                  : "Invalid JavaScript practice runner result.",
+              ),
+            ),
+          );
+          return;
+        }
+        if (
+          data.results.some(
+            (c) =>
+              !c ||
+              typeof c !== "object" ||
+              typeof c.passed !== "boolean" ||
+              typeof c.label !== "string" ||
+              (c.error !== undefined && typeof c.error !== "string"),
+          ) ||
+          JSON.stringify(data.results).length > 64000
+        ) {
+          reject(
+            new Error(
+              "Invalid or oversized JavaScript practice runner result.",
+            ),
+          );
+          return;
+        }
+        const cases = data.results.map((c) => ({
           ...c,
           ...(c.error ? { error: normalizeError(c.error) } : {}),
-        }),
-      );
-      resolve({
-        passed: cases.filter((item) => item.passed).length,
-        total: cases.length,
-        runtimeMs: Number(event.data.runtimeMs || 0),
-        cases,
-      });
-    };
-    worker.onerror = (event) => {
-      window.clearTimeout(timer);
-      worker.terminate();
-      URL.revokeObjectURL(workerUrl);
-      const line = event.lineno - sourceOffset;
-      const location =
-        event.filename === workerUrl &&
-        line >= 1 &&
-        line <= sourceCode.split("\n").length
-          ? `\n    at main.js:${line}:${event.colno || 1}`
-          : "";
-      reject(
-        new Error(
-          (event.message || "JavaScript practice runner error.") + location,
-        ),
-      );
-    };
-    worker.postMessage({ tests });
+        }));
+        resolve({
+          passed: cases.filter((item) => item.passed).length,
+          total: cases.length,
+          runtimeMs: Number(data.runtimeMs || 0),
+          cases,
+        });
+      })
+      .catch(reject);
   });
 }

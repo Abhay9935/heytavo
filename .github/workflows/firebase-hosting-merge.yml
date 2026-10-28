@@ -51,6 +51,7 @@ jobs:
         # config. Refuse publishing a build that lacks production verification.
         run: |
           node scripts/productionFirebaseConfig.mjs
+          node scripts/prepareHostingSecurity.mjs
           npm run build:client
 
       - name: Deploy to Firebase Hosting live channel

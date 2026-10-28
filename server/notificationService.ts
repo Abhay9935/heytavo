@@ -1,3 +1,4 @@
+import { logServerFailure } from "./securityLog";
 import { createHash, randomUUID } from 'crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
@@ -34,19 +35,19 @@ export async function createNotification(input:Input){
   await ref.set({userId:input.userId,title:clean(input.title,140),message:clean(input.message,700),category:input.category,priority:input.priority,channel:wantsEmail?(inAppVisible?'both':'email'):'in_app',inAppVisible,read:false,actionLabel:input.actionLabel?clean(input.actionLabel,60):null,actionScreen:actionScreen||null,actionUrl:actionUrl||null,sourceId:input.sourceId?clean(input.sourceId,180):null,dedupeKey:input.dedupeKey?clean(input.dedupeKey,240):null,emailSent:false,emailStatus,emailAttempts:0,digestEligible,createdAt:FieldValue.serverTimestamp(),readAt:null,expiresAt});
   if(!wantsEmail||digestEligible)return {created:true,id,emailStatus};
   if(!emailDeliveryEnabled()){await ref.update({emailStatus:'failed',emailAttempts:0,lastEmailAttemptAt:FieldValue.serverTimestamp()});return {created:true,id,emailStatus:'failed' as EmailStatus,emailUnavailable:true};}
-  let recipient='';try{const account=await getAuth().getUser(input.userId);if(account.email&&account.emailVerified)recipient=account.email;}catch(error){console.warn('[Notifications] Could not resolve verified email:',error);}
+  let recipient='';try{const account=await getAuth().getUser(input.userId);if(account.email&&account.emailVerified)recipient=account.email;}catch(error){logServerFailure('[Notifications] Could not resolve verified email:', error);}
   if(!recipient){await ref.update({emailStatus:'failed',lastEmailAttemptAt:FieldValue.serverTimestamp()});return {created:true,id,emailStatus:'failed' as EmailStatus};}
   const href=actionHref(actionScreen,actionUrl);const template=brandedEmail({heading:clean(input.title,140),intro:clean(input.message,700),details:input.sourceId?[['Reference',clean(input.sourceId,160)]]:undefined,actionLabel:input.actionLabel,actionUrl:href,optionalMarketing:input.category==='product_update'});
   const result=await sendEmail({to:recipient,subject:`DevMentor AI — ${clean(input.title,120)}`,text:template.text,html:template.html});
   await ref.update({emailSent:result.sent,emailStatus:result.sent?'sent':'failed',emailAttempts:result.attempts,lastEmailAttemptAt:FieldValue.serverTimestamp()});
-  if(!result.sent)console.warn('[Notifications] Optional email delivery failed:',result.error);
+  if(!result.sent)logServerFailure('[Notifications] Optional email delivery failed:', result.error);
   return {created:true,id,emailStatus:result.sent?'sent':'failed'};
 }
 
 export async function broadcastNotification(input:Omit<Input,'userId'>){
   requireAdminFirestore('Notification broadcast');
   const db=getFirestore(); let last:any; let delivered=0;
-  do{let q=db.collection('users').orderBy('__name__').limit(200);if(last)q=q.startAfter(last);const snap=await q.get();if(snap.empty)break;for(const userDoc of snap.docs){await createNotification({...input,userId:userDoc.id}).catch(error=>console.warn('[Notifications] Broadcast item failed:',error));delivered++;}last=snap.docs.at(-1);if(snap.size<200)break;}while(last);
+  do{let q=db.collection('users').orderBy('__name__').limit(200);if(last)q=q.startAfter(last);const snap=await q.get();if(snap.empty)break;for(const userDoc of snap.docs){await createNotification({...input,userId:userDoc.id}).catch(error=>logServerFailure('[Notifications] Broadcast item failed:', error));delivered++;}last=snap.docs.at(-1);if(snap.size<200)break;}while(last);
   return delivered;
 }
 

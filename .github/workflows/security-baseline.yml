@@ -1,0 +1,38 @@
+name: Production passive OWASP ZAP baseline
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Deploy DevMentor to Firebase Hosting]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  passive-baseline:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify headers on the permanent deployment
+        run: node scripts/checkLiveSecurity.mjs
+      - name: Official passive baseline; no active scan and no alert exclusions
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: https://devblueprint-ai-abk-1022.web.app
+          docker_name: ghcr.io/zaproxy/zaproxy:stable
+          allow_issue_writing: false
+          fail_action: true
+          cmd_options: '-m 1 -T 5'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-security-baseline
+          path: |
+            .debug/security/live-headers.json
+            report_html.html
+            report_json.json
+            report_md.md
+          if-no-files-found: ignore

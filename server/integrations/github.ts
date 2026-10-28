@@ -1,3 +1,4 @@
+import { readLimitedText } from "../boundedResponse";
 import { randomBytes } from "node:crypto";
 export class IntegrationFault extends Error {
   constructor(
@@ -128,7 +129,7 @@ export function createGitHubIntegration(
         502,
       );
     }
-    const text = await res.text();
+    const text = await readLimitedText(res, 2000000);
     if (text.length > 2000000)
       throw new IntegrationFault("GitHub returned too much data.", 502);
     let data: any;

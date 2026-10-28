@@ -1,3 +1,6 @@
+import { logServerFailure } from "./securityLog";
+import { readLimitedText } from "./boundedResponse";
+import { parsePublicGitHubUrl as parseGitHubUrl } from "../src/utils/publicRepositoryUrl";
 import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
@@ -18,16 +21,6 @@ async function readJson(req: IncomingMessage) {
   catch { const e: any = new Error('Malformed JSON payload in request body.'); e.statusCode = 400; throw e; }
 }
 
-function parseGitHubUrl(value: string) {
-  try {
-    const url = new URL(value.trim());
-    if (url.hostname !== 'github.com' && url.hostname !== 'www.github.com') return null;
-    const [owner, rawRepo] = url.pathname.split('/').filter(Boolean);
-    if (!owner || !rawRepo) return null;
-    return { owner, repo: rawRepo.replace(/\.git$/, '') };
-  } catch { return null; }
-}
-
 function headers() {
   const h: Record<string,string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': API_VERSION, 'User-Agent': 'DevMentor-AI' };
   if (process.env.GITHUB_TOKEN) h.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -35,16 +28,16 @@ function headers() {
 }
 
 async function ghJson(path: string) {
-  const response = await fetch(`https://api.github.com${path}`, { headers: headers(), signal: AbortSignal.timeout(10_000) });
+  const response = await fetch(`https://api.github.com${path}`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(10_000) });
   if (!response.ok) { const error: any = new Error(response.status === 404 ? 'Repository not found or not publicly accessible.' : `GitHub API request failed (${response.status}).`); error.statusCode = response.status === 404 ? 404 : 502; throw error; }
-  return response.json();
+  return JSON.parse(await readLimitedText(response, 8000000));
 }
 
 async function ghRaw(owner: string, repo: string, filePath: string, ref: string) {
   const h = headers(); h.Accept = 'application/vnd.github.raw+json';
-  const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { headers: h, signal: AbortSignal.timeout(10_000) });
+  const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { redirect: 'error', headers: h, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) return '';
-  return response.text();
+  return readLimitedText(response, 220000);
 }
 
 function lineOf(text: string, index: number) { return text.slice(0, Math.max(0,index)).split('\n').length; }
@@ -52,7 +45,7 @@ function score(n: number) { return Math.max(0, Math.min(100, Math.round(n))); }
 
 export async function handleRepositoryAuditRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control','no-store');
-  if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ success:false,error:'Method Not Allowed. Use POST.' })); return; }
+  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); res.statusCode = 405; res.end(JSON.stringify({ success:false,error:'Method Not Allowed. Use POST.' })); return; }
   try {
     enforceRateLimit(req); const verifiedUser = await verifyFirebaseRequest(req); const body = await readJson(req);
     const parsed = parseGitHubUrl(String(body.repositoryUrl || ''));
@@ -173,9 +166,9 @@ export async function handleRepositoryAuditRequest(req: IncomingMessage, res: Se
       const notification = hasCritical || hasHigh
         ? { category:'security' as const, priority:(hasCritical?'critical':'high') as 'critical'|'high', title:'Repository security warning', message:`${hasCritical?`${severityCounts.Critical} critical`:`${severityCounts.High} high-priority`} repository finding${(hasCritical?severityCounts.Critical:severityCounts.High)===1?' requires':'s require'} review. Sensitive values are intentionally omitted from this notice.`, actionLabel:'Review Immediately', dedupeKey:`repo-security:${repoKey}:${revisionKey}:${severityCounts.Critical}:${severityCounts.High}` }
         : { category:'repository' as const, priority:'normal' as const, title:'Repository scan completed', message:`${repoKey} finished with repository health ${overall}/100 and ${findings.length} recorded finding${findings.length===1?'':'s'}.`, actionLabel:'View Report', dedupeKey:`repo-scan:${repoKey}:${revisionKey}` };
-      await createNotification({ userId:verifiedUser.uid, ...notification, actionScreen:'repository_health', sourceId:repoKey, emailPolicy:'auto' }).catch((error)=>console.warn('[RepositoryAudit] Notification delivery failed without affecting scan:',error));
+      await createNotification({ userId:verifiedUser.uid, ...notification, actionScreen:'repository_health', sourceId:repoKey, emailPolicy:'auto' }).catch((error)=>logServerFailure('[RepositoryAudit] Notification delivery failed without affecting scan:', error));
     }
 
     res.statusCode=200; res.end(JSON.stringify({ success:true, report:{ scannedAt:new Date().toISOString(), repository:{owner:parsed.owner,name:parsed.repo,url:meta.html_url,description:meta.description,defaultBranch:meta.default_branch,language:meta.language,stars:meta.stargazers_count,lastPush:meta.pushed_at,fileCount:paths.length,truncated:Boolean(tree.truncated)}, scores:{overall,...scores}, severityCounts, findings, signals:{testFiles:testFiles.length,workflowCount,dependencyCount,hasGitignore:basenames.has('.gitignore'),hasReadme:basenames.has('readme.md')}, implementationEvidence, limitations:['This is a static repository review, not a penetration test and not proof that an application is secure.','Dependency vulnerability databases, CodeQL, Dependabot, secret-scanning alerts, pull-request checks, runtime performance, browser accessibility, and private repository data are not available unless those integrations are connected.','No detected issue means only that the checks currently available did not detect one.'] }}));
-  } catch (err:any) { console.error('[RepositoryAudit] Error:',err); const status=Number(err?.statusCode)||500; res.statusCode=status; res.end(JSON.stringify({success:false,error:status<500?err.message:'Repository analysis failed.'})); }
+  } catch (err:any) { logServerFailure('repository-audit',err); const status=Number(err?.statusCode)||500; res.statusCode=status; res.end(JSON.stringify({success:false,error:status<500?err.message:'Repository analysis failed.'})); }
 }

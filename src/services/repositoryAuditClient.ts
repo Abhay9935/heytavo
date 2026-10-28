@@ -1,20 +1,11 @@
+import { parsePublicGitHubUrl as parseGitHubUrl } from "../utils/publicRepositoryUrl";
 import type { Finding, Report, Severity } from '../utils/repositoryStorage';
 
 const API_VERSION = '2022-11-28';
 const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': API_VERSION };
 
-function parseGitHubUrl(value: string) {
-  try {
-    const url = new URL(value.trim());
-    if (!['github.com', 'www.github.com'].includes(url.hostname)) return null;
-    const [owner, rawRepo] = url.pathname.split('/').filter(Boolean);
-    if (!owner || !rawRepo) return null;
-    return { owner, repo: rawRepo.replace(/\.git$/, '') };
-  } catch { return null; }
-}
-
 async function ghJson(path: string) {
-  const response = await fetch(`https://api.github.com${path}`, { headers });
+  const response = await fetch(`https://api.github.com${path}`, { headers, redirect: 'error', signal: AbortSignal.timeout(10000) });
   if (!response.ok) {
     if (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub public API rate limit reached. Try again later.');
     if (response.status === 404) throw new Error('Repository not found or it is private. This test scanner supports public GitHub repositories.');
@@ -24,7 +15,7 @@ async function ghJson(path: string) {
 }
 
 async function ghRaw(owner: string, repo: string, filePath: string, ref: string) {
-  const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { headers: { ...headers, Accept: 'application/vnd.github.raw+json' } });
+  const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { redirect: 'error', signal: AbortSignal.timeout(10000), headers: { ...headers, Accept: 'application/vnd.github.raw+json' } });
   return response.ok ? response.text() : '';
 }
 

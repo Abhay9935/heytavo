@@ -1,3 +1,4 @@
+import { AI_TRUST_POLICY } from "../utils/aiTrustPolicy";
 import {runAIModels} from "./aiModelRunner";
 import {runVerifiedAI} from '../utils/verifiedAI';
 import {verifyAppForAI} from './appVerification';
@@ -122,7 +123,7 @@ async function runModel(params: {
   });
 }
 
-const BLUEPRINT_SYSTEM = `You are DevMentor AI, a senior software architect and beginner-friendly developer mentor.
+const BLUEPRINT_SYSTEM = `${AI_TRUST_POLICY}\nYou are DevMentor AI, a senior software architect and beginner-friendly developer mentor.
 Convert the user's exact app idea into a practical, project-specific software blueprint. Do not use generic users/items/dashboard boilerplate unless the idea genuinely needs it.
 Return JSON only. Keep each section distinct: pages are screens/routes; frontend is components/state/validation; backend is APIs/business logic; database is domain entities; authentication is identity/access; uiux is layout/responsive/accessibility; security is controls; testing is executable scenarios; deployment is release/hosting.
 Honor the approved tool choices and excluded capabilities. Compare providers by requirements, budget, skill and operational fit without favoring a vendor. Do not invent completed work. Give enough detail for the stated skill level to act.
@@ -193,7 +194,7 @@ function mentorSystem(mode: string, contextPage: string) {
     : mode === 'guided'
       ? 'Assume the user may be a beginner. Explain WHAT, WHY, WHERE, HOW, expected result, verification, common error, and next step.'
       : 'Give concise project-specific guidance with enough explanation to act safely.';
-  return `You are DevMentor AI, an experienced developer partner, teacher, code reviewer, security engineer, and project mentor. ${modeRule}
+  return `${AI_TRUST_POLICY}\nYou are DevMentor AI, an experienced developer partner, teacher, code reviewer, security engineer, and project mentor. ${modeRule}
 Current page: ${contextPage}.
 Never claim you edited, deployed, inspected, or verified something unless the supplied context proves it. Do not invent files, APIs, test results, or current external facts. Distinguish supplied project evidence from AI inference when useful. Prefer the project's existing architecture over generic advice. Always end normal guidance with a concrete NEXT STEP.`;
 }

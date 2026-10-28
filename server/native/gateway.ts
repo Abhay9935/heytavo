@@ -4,6 +4,8 @@ import "dotenv/config";
 import { createServer, type IncomingMessage } from "node:http";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { enforceUserRateLimit } from '../rateLimit';
+import { authFailure } from '../authFailure';
 import { handleCodeExecutionRequest } from "../codeExecutionHandler.ts";
 import { handlePracticeIntegration } from "../integrations/handler.ts";
 import { readJudge0Config, validateJudge0Config } from "./judge0.ts";
@@ -33,27 +35,28 @@ const provider = readJudge0Config();
 if (provider) validateJudge0Config(provider);
 async function authenticate(req: IncomingMessage) {
   const token = (req.headers.authorization || "").match(
-    /^Bearer\s+([^\s]+)$/i,
+    /^Bearer ([^\s,]+)$/i,
   )?.[1];
   if (!token)
     throw Object.assign(new Error("Sign in before executing code."), {
       statusCode: 401,
     });
   try {
-    // Standard signature, issuer, audience and expiry checks use Google's public
-    // signing keys. No service-account private key or Firebase admin token is needed.
-    const decoded = await getAuth(identityApp).verifyIdToken(token, false);
+    // Signature/issuer/audience/expiry plus production revocation checks.
+    // Production needs an attached runtime identity with Firebase Auth access;
+    // no private key is distributed to the browser or execution provider.
+    const decoded = await getAuth(identityApp).verifyIdToken(token, process.env.NODE_ENV === 'production');
+    await enforceUserRateLimit(decoded.uid, req.url || '/api');
     return { uid: decoded.uid };
-  } catch {
-    throw Object.assign(
-      new Error("The sign-in token is invalid or expired. Sign in again."),
-      { statusCode: 401 },
-    );
+  } catch (error) {
+    if ([429, 503].includes((error as {statusCode?:number})?.statusCode || 0)) throw error;
+    throw authFailure(error);
   }
 }
 const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   const origin = req.headers.origin;
   if (origin && !origins.includes(origin)) {
     res.writeHead(403);
@@ -89,7 +92,8 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.url?.startsWith("/api/integrations/")) {
-    await handlePracticeIntegration(req, res, {authenticate});
+    try { await handlePracticeIntegration(req, res, {authenticate}); }
+    catch { if (!res.writableEnded) { res.writeHead(500); res.end(JSON.stringify({error:'Integration service unavailable.'})); } }
     return;
   }
   if (req.url?.split("?")[0] !== "/api/code-execution") {

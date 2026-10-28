@@ -1,3 +1,4 @@
+import { logServerFailure } from "./securityLog";
 import { assertJsonObject } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -9,8 +10,8 @@ async function readJson(req:IncomingMessage){const chunks:Buffer[]=[];let total=
 
 export async function handleAchievementSyncRequest(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');
-  if(req.method!=='POST'){res.statusCode=405;res.end(JSON.stringify({success:false,error:'Method Not Allowed.'}));return;}
-  try{enforceRateLimit(req);requireAdminFirestore('Achievement notification sync');const user=await verifyFirebaseRequest(req);if(!user)throw Object.assign(new Error('Authentication required.'),{statusCode:401});const db=getFirestore();
+  if(req.method!=='POST'){res.setHeader('Allow','POST');res.statusCode=405;res.end(JSON.stringify({success:false,error:'Method Not Allowed.'}));return;}
+  try{enforceRateLimit(req);const user=await verifyFirebaseRequest(req);requireAdminFirestore('Achievement notification sync');if(!user)throw Object.assign(new Error('Authentication required.'),{statusCode:401});const db=getFirestore();
     const [projects,lessons,practice,roadmap]=await Promise.all([db.collection('projects').where('ownerId','==',user.uid).limit(100).get(),db.collection('courseProgress').where('ownerId','==',user.uid).limit(1000).get(),db.collection('practiceProgress').where('ownerId','==',user.uid).limit(3000).get(),db.collection('roadmapProgress').where('ownerId','==',user.uid).limit(2000).get()]);
     const values={projects:projects.size,lessons:lessons.docs.filter(d=>d.data().completed===true).length,practice:practice.docs.filter(d=>d.data().status==='solved').length,roadmap:roadmap.docs.filter(d=>d.data().completed===true).length};
     const achievements=[
@@ -20,16 +21,16 @@ export async function handleAchievementSyncRequest(req:IncomingMessage,res:Serve
     ] as const;
     let unlocked=0;for(const [id,title,message,met] of achievements){if(!met)continue;const result=await createNotification({userId:user.uid,category:'achievement',priority:'normal',title:`Achievement unlocked: ${title}`,message,actionLabel:'View Achievement',actionScreen:'achievements',sourceId:id,dedupeKey:`achievement:${id}`,emailPolicy:'auto'});if(result.created)unlocked++;}
     res.statusCode=200;res.end(JSON.stringify({success:true,unlocked,values}));
-  }catch(error:any){console.error('[Notifications] Achievement sync failed:',error);const status=Number(error?.statusCode)||500;res.statusCode=status;res.end(JSON.stringify({success:false,error:status<500?error.message:'Achievement sync failed.'}));}
+  }catch(error:any){logServerFailure('achievement-sync',error);const status=Number(error?.statusCode)||500;res.statusCode=status;res.end(JSON.stringify({success:false,error:status<500?error.message:'Achievement sync failed.'}));}
 }
 
 export async function handleProjectNotificationRequest(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');
-  if(req.method!=='POST'){res.statusCode=405;res.end(JSON.stringify({success:false,error:'Method Not Allowed.'}));return;}
-  try{enforceRateLimit(req);requireAdminFirestore('Project notification sync');const user=await verifyFirebaseRequest(req);const body=await readJson(req);const projectId=String(body.projectId||'').slice(0,160);if(!user||!projectId)throw Object.assign(new Error('Project id is required.'),{statusCode:400});
+  if(req.method!=='POST'){res.setHeader('Allow','POST');res.statusCode=405;res.end(JSON.stringify({success:false,error:'Method Not Allowed.'}));return;}
+  try{enforceRateLimit(req);const user=await verifyFirebaseRequest(req);requireAdminFirestore('Project notification sync');const body=await readJson(req);const projectId=body.projectId;if(typeof projectId!=='string'||!projectId.trim()||projectId.length>160||projectId.includes('/'))throw Object.assign(new Error('A valid project id is required.'),{statusCode:400});if(!user||!projectId)throw Object.assign(new Error('Project id is required.'),{statusCode:400});
     const db=getFirestore();const projectRef=db.doc(`projects/${projectId}`);const snap=await projectRef.get();if(!snap.exists||snap.data()?.ownerId!==user.uid)throw Object.assign(new Error('Project not found.'),{statusCode:404});const project=snap.data()!;
     await createNotification({userId:user.uid,category:'project',priority:'normal',title:'Project blueprint generated',message:`Your architecture for ${String(project.title||'your project').slice(0,100)} is ready.`,actionLabel:'Open Project',actionScreen:'dashboard',sourceId:projectId,dedupeKey:`project-created:${projectId}`,emailPolicy:'never'});
     const projects=await db.collection('projects').where('ownerId','==',user.uid).limit(2).get();if(projects.size===1)await createNotification({userId:user.uid,category:'achievement',priority:'normal',title:'Achievement unlocked: Project Builder',message:'You created your first real DevMentor project.',actionLabel:'View Achievement',actionScreen:'achievements',sourceId:'first-project',dedupeKey:'achievement:first-project',emailPolicy:'auto'});
     res.statusCode=200;res.end(JSON.stringify({success:true}));
-  }catch(error:any){console.error('[Notifications] Project event failed:',error);const status=Number(error?.statusCode)||500;res.statusCode=status;res.end(JSON.stringify({success:false,error:status<500?error.message:'Notification event failed.'}));}
+  }catch(error:any){logServerFailure('project-notification',error);const status=Number(error?.statusCode)||500;res.statusCode=status;res.end(JSON.stringify({success:false,error:status<500?error.message:'Notification event failed.'}));}
 }

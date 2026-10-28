@@ -50,8 +50,14 @@ export const FeatureBuilderScreen: React.FC<{
     const prefillKey = `devmentor_feature_prefill:${user?.uid || "anonymous"}:${project.id}`,
       prefill = storage.getItem(prefillKey);
     if (prefill) {
+      const seeded = newFeatureDraft(prefill);
+      // A handoff starts a fresh brief even when the previous feature was on
+      // its approved plan. Persist before consuming so StrictMode's second
+      // initializer sees the same draft and stage.
+      storage.setItem(key, JSON.stringify(seeded));
+      storage.setItem(key + ":stage", "input");
       storage.removeItem(prefillKey);
-      return newFeatureDraft(prefill);
+      return seeded;
     }
     try {
       return (

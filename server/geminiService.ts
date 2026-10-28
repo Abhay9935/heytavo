@@ -1,3 +1,5 @@
+import { AI_TRUST_POLICY } from "../src/utils/aiTrustPolicy";
+import { logServerFailure } from "./securityLog";
 /**
  * Server-Side Mentor AI Blueprint Generator
  * Securely calls Google GenAI using GEMINI_API_KEY from server environment.
@@ -143,7 +145,7 @@ export interface GeminiBlueprintResponse {
   }>;
 }
 
-const SYSTEM_INSTRUCTION = `You are an expert software architect and beginner developer mentor.
+const SYSTEM_INSTRUCTION = `${AI_TRUST_POLICY}\nYou are an expert software architect and beginner developer mentor.
 
 Convert a user's app idea into the smallest practical software architecture needed for that project.
 Explain concepts in beginner-friendly language.
@@ -418,12 +420,12 @@ Respond strictly with valid JSON adhering to the exact schema specified in the s
         console.warn(`[GeminiService] Model ${model} timed out; returning control for fallback creation.`);
         break;
       }
-      console.warn(`[GeminiService] Model ${model} failed: ${message}. Trying next model...`);
+      logServerFailure('blueprint-upstream', err);
       await new Promise((resolve) => setTimeout(resolve, 350));
     }
   }
 
-  const failure:any = new Error(`Mentor AI is temporarily unavailable. ${lastError?.message || 'No model returned a valid blueprint.'}`);
+  const failure:any = new Error('Mentor AI is temporarily unavailable. Please retry.');
   failure.statusCode = 503;
   throw failure;
 }

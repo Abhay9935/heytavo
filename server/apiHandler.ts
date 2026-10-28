@@ -1,4 +1,5 @@
-import { assertJsonObject } from './requestValidation.ts';
+import { logServerFailure } from "./securityLog";
+import { assertJsonObject, validateBlueprintInput } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { generateBlueprintWithGemini } from './geminiService.ts';
 import { enforceRateLimit, verifyFirebaseRequest } from './security.ts';
@@ -17,6 +18,7 @@ export async function handleGenerateBlueprintRequest(
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     res.statusCode = 405;
     res.end(JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST.' }));
     return;
@@ -53,6 +55,7 @@ export async function handleGenerateBlueprintRequest(
       }
     }
 
+    validateBlueprintInput(body);
     const {
       idea,
       title,
@@ -133,7 +136,7 @@ export async function handleGenerateBlueprintRequest(
     res.statusCode = 200;
     res.end(JSON.stringify({ success: true, blueprint }));
   } catch (err: any) {
-    console.error('[API /api/generate-blueprint] Error:', err);
+    logServerFailure('generate-blueprint', err);
     const statusCode = Number(err?.statusCode) || 500;
     res.statusCode = statusCode;
     const safeMessage = statusCode < 500

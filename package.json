@@ -10,13 +10,13 @@
     "clean": "rm -rf dist server.js",
     "lint": "node node_modules/typescript/lib/tsc.js --noEmit",
     "validate:academy": "tsx scripts/validateAcademy.ts",
-    "build:client": "vite build",
+    "build:client": "vite build && node scripts/auditBuildJavaScript.mjs",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "start": "NODE_ENV=production node server.js",
     "dev:server": "tsx server/index.ts",
     "test:regression": "tsx scripts/regressionSmoke.ts",
     "test:notifications": "tsx scripts/notificationSmoke.ts",
-    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice",
+    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice && npm run test:security",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
     "test:workspace": "tsx scripts/workspaceSmoke.ts && tsx scripts/featureWorkspaceSmoke.ts",
@@ -33,7 +33,11 @@
     "test:native": "tsx scripts/nativeRunnerSmoke.ts",
     "test:native:docker": "docker build -t devmentor-native-smoke:local scripts/fixtures/native-runner && tsx scripts/nativeRunnerDocker.ts",
     "test:native:gateway:docker": "docker build -f infra/execution/Dockerfile -t devmentor-execution-gateway:local . && tsx scripts/nativeGatewayDocker.ts",
-    "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts"
+    "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts",
+    "test:security": "tsx scripts/securitySmoke.ts",
+    "test:security:browser": "tsx scripts/securityBrowser.ts",
+    "test:security:rules": "tsx scripts/firestoreSecurityTest.ts",
+    "test:firestore:emulator": "npx --yes firebase-tools@15.34.1 emulators:exec --project demo-devmentor-security --only firestore --config firebase.emulators.json \"npm run test:firestore && npm run test:security:rules\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -49,6 +49,7 @@ export async function handlePracticeIntegration(
       throw new IntegrationFault("Sign in before using integrations.", 401);
     const now = Date.now();
     for (const [k, v] of windows) if (v.until < now) windows.delete(k);
+    if (!windows.has(actor.uid) && windows.size >= 10000) throw new IntegrationFault('Integration request capacity reached. Retry later.', 429);
     const window = windows.get(actor.uid) || { until: now + 60000, count: 0 };
     if (window.count++ >= 30)
       throw new IntegrationFault(
@@ -116,6 +117,7 @@ export async function handlePracticeIntegration(
         error: error.message,
         ...(error.reason ? { reason: error.reason } : {}),
       });
+    else if ([429, 503].includes((error as any)?.statusCode)) send((error as any).statusCode, {error: 'Request quota unavailable or exceeded. Retry later.'});
     else if ((error as any)?.statusCode === 401)
       send(401, { error: "Your sign-in expired. Sign in again." });
     else

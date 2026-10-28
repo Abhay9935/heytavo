@@ -19,6 +19,11 @@ coverage/
 *firebase-adminsdk*.json
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*credentials*.json
 
 # Firebase/local tooling
 .firebase/

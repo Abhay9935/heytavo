@@ -1,3 +1,5 @@
+import { apiCors } from "./cors";
+import { securityHeaders } from "../security/headers.mjs";
 import {handlePracticeIntegration} from "./integrations/handler";
 import {handleCodeExecutionRequest} from './codeExecutionHandler';
 import 'dotenv/config';
@@ -15,19 +17,20 @@ import { handleInternalDigest, handleInternalProductUpdate, handleInternalSystem
 const app = express();
 app.disable('x-powered-by');
 app.use(compression());
+app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 app.use((_req, res, next) => {
   res.locals.cspNonce = randomBytes(18).toString('base64');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader(
-    'Content-Security-Policy',
-    `default-src 'self'; script-src 'self' 'nonce-${res.locals.cspNonce}' https://apis.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://accounts.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
-  );
+  const sandbox = _req.path.startsWith('/sandbox/');
+  const headers = securityHeaders({
+    nonce: res.locals.cspNonce, sandbox,
+    authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || undefined,
+    executionUrl: process.env.VITE_CODE_EXECUTION_URL || '',
+  });
+  for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
   next();
 });
 const PORT = process.env.PORT || 3001;
+app.use('/api', apiCors());
 
 // API handlers parse and size-limit their own bodies so authentication and payload limits
 // behave identically in local Vite and production Express environments.
@@ -91,6 +94,11 @@ app.get('*', async (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     res.type('html').send(html.replace('</head>', `<meta name="devmentor-csp-nonce" content="${res.locals.cspNonce}"></head>`));
   } catch (error) { next(error); }
+});
+
+app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[HTTP] Request failed:', error instanceof Error ? error.name : 'Unknown error');
+  if (!res.headersSent) res.status(500).json({ success: false, error: 'The service is temporarily unavailable.' });
 });
 
 const isManagedRuntime = Boolean(

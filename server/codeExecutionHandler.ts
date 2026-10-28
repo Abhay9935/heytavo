@@ -29,6 +29,7 @@ export function enforceNativeUserLimit(uid: string, now = Date.now()) {
   for (const [key, value] of userWindows)
     if (value.until <= now) userWindows.delete(key);
   const current = userWindows.get(uid);
+  if (!current && userWindows.size >= 10000) throw Object.assign(new Error('Execution request capacity reached. Retry later.'), {statusCode: 429});
   if (current && current.count >= 8)
     throw Object.assign(
       new Error("Native execution limit reached. Retry in a minute."),

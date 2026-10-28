@@ -1,0 +1,40 @@
+name: Security regression checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [security/owasp-hardening]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:security
+      - name: Real Firestore ownership regression tests
+        run: npm run test:firestore:emulator
+      - run: npm run build
+      - name: Install test browser
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - run: npm run test:security:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-regression-evidence
+          path: |
+            .debug/security/browser-results.json
+            .debug/security/isolated-preview.png
+          if-no-files-found: ignore

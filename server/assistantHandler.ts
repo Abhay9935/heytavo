@@ -1,4 +1,6 @@
-import { assertJsonObject } from './requestValidation.ts';
+import { AI_TRUST_POLICY } from "../src/utils/aiTrustPolicy";
+import { logServerFailure } from "./securityLog";
+import { assertJsonObject, optionalString, optionalEnum, validateImage } from './requestValidation.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { normalizeProject } from '../src/utils/normalizeProject.ts';
 import { createGenAIClient } from './genaiClient.ts';
@@ -135,6 +137,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     res.statusCode = 405;
     res.end(JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST.' }));
     return;
@@ -142,10 +145,15 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
 
   try {
     enforceRateLimit(req);
-    await verifyFirebaseRequest(req);
+    const actor = await verifyFirebaseRequest(req);
     const body = await readJson(req);
+    optionalString(body, 'message', 24000);
+    optionalString(body, 'contextPage', 120);
+    optionalEnum(body, 'copilotMode', ['guided', 'normal', 'expert']);
+    validateImage(body.imageDataUrl);
+    if (body.conversation !== undefined && (!Array.isArray(body.conversation) || body.conversation.length > 30 || body.conversation.some((item: any) => !item || !['user', 'assistant'].includes(item.role) || typeof item.text !== 'string' || item.text.length > 24000))) throw Object.assign(new Error('Invalid conversation history.'), { statusCode: 400 });
     const message = String(body.message || '').trim();
-    const project = normalizeProject(body.project);
+    const project = normalizeProject(body.project, actor?.uid);
     const projectEvidence = sanitizeProjectEvidence(body.projectEvidence);
     if (!project) { res.statusCode = 400; res.end(JSON.stringify({ success: false, error: 'A valid project is required.' })); return; }
     const copilotMode = ['guided', 'normal', 'expert'].includes(String(body.copilotMode)) ? String(body.copilotMode) : 'normal';
@@ -307,7 +315,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
           const response = await ai.models.generateContent({
             model,
             contents: [{ role: 'user', parts }],
-            config: { temperature: 0.25, maxOutputTokens: structuredFeature ? 4000 : imageDataUrl ? 900 : labRequest ? 2400 : 1600, ...(structuredFeature ? { responseMimeType: 'application/json', responseJsonSchema: featureSchema } : structuredJsonLab ? { responseMimeType: 'application/json' } : {}), abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
+            config: { systemInstruction: AI_TRUST_POLICY, temperature: 0.25, maxOutputTokens: structuredFeature ? 4000 : imageDataUrl ? 900 : labRequest ? 2400 : 1600, ...(structuredFeature ? { responseMimeType: 'application/json', responseJsonSchema: featureSchema } : structuredJsonLab ? { responseMimeType: 'application/json' } : {}), abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
           });
           if (response.text) {
             console.info(`[ProjectAssistant] Mentor AI success model=${model} attempt=${attempt}`);
@@ -342,7 +350,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
     // Mentor AI availability should never break the hackathon demo. If every model is
     // temporarily unavailable or rate-limited, return a deterministic project-aware
     // answer and keep the UI usable instead of surfacing a generic 500 error.
-    console.warn('[ProjectAssistant] Mentor AI unavailable; using local fallback:', lastError?.message || lastError);
+    logServerFailure('project-assistant-upstream', lastError);
     const answer = imageDataUrl
       ? 'Mentor AI Vision is temporarily busy. Your screenshot upload worked correctly; please retry the visual review in a moment. The rest of the project copilot remains available.'
       : fallbackAnswer(message, project, copilotMode);
@@ -350,7 +358,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
     res.end(JSON.stringify({ success: true, answer, mode: 'gemini-unavailable-fallback' }));
     return;
   } catch (err: any) {
-    console.error('[API /api/project-assistant] Error:', err);
+    logServerFailure('project-assistant', err);
     const status = Number(err?.statusCode) || 500;
     res.statusCode = status;
     res.end(JSON.stringify({ success: false, error: status < 500 ? err.message : 'Assistant request failed.' }));
