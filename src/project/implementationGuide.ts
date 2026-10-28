@@ -823,6 +823,15 @@ export function implementationGuide(
         ),
         code: JSON.stringify(t.sampleRow, null, 2),
       });
+  if (area === "database") {
+    for (const [id, code] of Object.entries(b.database.featureSchemaDrafts || {})) {
+      if (typeof code === "string") details.push({
+        title: `Approved feature schema · ${id}`,
+        description: "Proposed setup from an approved feature plan; review against the current environment before running it.",
+        code,
+      });
+    }
+  }
   if (area === "database" && b.database.relationships.length)
     details.push({
       title: "Data relationships",

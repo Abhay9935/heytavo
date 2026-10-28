@@ -1,3 +1,4 @@
+import type { FeatureWorkspace } from './featureImplementation';
 import type { ProductPlan } from './projectRequirements';
 export type ExperienceLevel = 'absolute_beginner' | 'junior_coder' | 'designer_switching' | 'intermediate';
 export type TargetPlatform = 'web_app' | 'mobile_first' | 'fullstack_saas' | 'api_backend';
@@ -231,6 +232,7 @@ export interface DeploymentPlatform {
 }
 
 export interface Blueprint {
+  featureWorkspace?: FeatureWorkspace;
   /** Optional, backwards-compatible product requirements and derived build plan. */
   productPlan?: ProductPlan;
   overview: {
@@ -270,6 +272,7 @@ export interface Blueprint {
   database: {
     databaseEngine: 'PostgreSQL (Supabase)' | 'SQLite' | 'MongoDB' | 'Firebase Firestore' | 'PostgreSQL (Neon)' | 'PostgreSQL' | 'None';
     databaseRationale: string;
+    featureSchemaDrafts?: Record<string,string>;
     tables: DbTable[];
     relationships: DbRelationship[];
     sqlSchemaPreview: string;

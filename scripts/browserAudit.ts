@@ -1,3 +1,4 @@
+import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
 import {runPracticeLayoutChecks} from './practiceLayoutBrowser';
 import {runSmartPracticeChecks} from './smartPracticeBrowser';
 import {runLearningStudioChecks} from './learningStudioBrowser';
@@ -239,7 +240,7 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
   const learningOnly = process.env.AUDIT_LEARNING_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
@@ -265,6 +266,7 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if(process.env.AUDIT_FEATURE_ONLY==='1'){try{await runFeatureWorkspaceChecks(page,base);}catch(error){await page.screenshot({path:'.debug/feature-workspace/failure.png',fullPage:true});await writeFile('.debug/feature-workspace/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_GUIDE_ONLY==='1'){try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:'.debug/implementation-guide/failure.png',fullPage:true});await writeFile('.debug/implementation-guide/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_PRACTICE_ONLY==='1'){try{await runSmartPracticeChecks(page,base);await runPracticeLayoutChecks(page,base);}catch(error){await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());console.log('BROWSER ERRORS',errors);throw error;}await context.close();continue;}
     if(learningOnly){try{await runLearningStudioChecks(page,base);}catch(error){await page.screenshot({path:'.debug/learning-upgrade/failure.png',fullPage:true});await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());throw error;}await context.close();continue;}
@@ -324,15 +326,14 @@ try {
       assert.equal(await task.getAttribute('aria-label'), label);
       await page.evaluate(() => Object.assign(window, { __AUDIT_SAVE_ERROR__: false }));
       await task.click(); await page.getByRole('button', { name: label!.replace('as completed', 'as incomplete') }).waitFor();
-      await page.goto(`${base}/?screen=feature_builder`); await ready(page, 'feature_builder');
-      await page.locator('main textarea').fill('Add dark mode'); await page.getByRole('button', { name: 'Analyze Feature' }).click();
-      await page.getByText('Mentor AI returned an incomplete feature plan. Retry the request before accepting it.').waitFor();
-      await ready(page, 'feature_builder');
-      featureAnswer = JSON.stringify({ feature: 'Dark mode', why: 'Save appearance', affectedAreas: ['Settings'], likelyFiles: [], implementationSteps: ['Save preference'], securityImpact: 'No new permissions', databaseImpact: 'User preference', testing: ['Reload'], difficulty: 'Beginner', definitionOfDone: 'Theme persists', verification: ['Switch theme'] });
-      await page.evaluate((value) => Object.assign(window, { __AUDIT_FEATURE_ANSWER__: value }), featureAnswer);
-      await page.getByRole('button', { name: 'Analyze Feature' }).click(); await page.getByRole('button', { name: 'Accept & Add to Roadmap' }).click();
-      await page.getByRole('button', { name: 'Added to Roadmap' }).waitFor(); await page.getByRole('button', { name: 'Open Roadmap', exact: true }).click(); await ready(page, 'roadmap');
-      await page.getByText('Feature: Dark mode', { exact: true }).waitFor();
+      await page.goto(`${base}/?screen=feature_builder`);await ready(page,'feature_builder');
+      await page.getByLabel('Feature request',{exact:true}).fill('Add dark mode');
+      await page.getByRole('button',{name:'Analyze Feature',exact:true}).click();
+      await page.getByRole('button',{name:'Start Planning',exact:true}).click();
+      await page.getByRole('button',{name:'Approve Feature Plan',exact:true}).click();
+      await page.getByText('Feature plan approved. Architecture and build tasks saved.',{exact:true}).waitFor();
+      await page.goto(`${base}/?screen=roadmap`);await ready(page,'roadmap');
+      await page.getByRole('heading',{name:'Feature: Dark mode',exact:true}).waitFor();
       // Creation is exercised with a controlled model response and cloud write.
       await page.goto(`${base}/?screen=create_project`); await ready(page, 'create_project');
       await completeDiscovery(page, 'Track campus issues with owner-scoped tasks', 'Created in audit');

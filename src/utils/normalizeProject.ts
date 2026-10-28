@@ -1,3 +1,4 @@
+import { parseFeatureWorkspace } from "../features/planning/featureDiscovery";
 import { isProductPlan } from '../project/validateProductPlan.ts';
 import type { Blueprint, ComponentNode, Project } from '../types/blueprint.ts';
 import { createEmptyBlueprint, EMPTY_PROJECT, EMPTY_PROJECT_ID } from '../data/emptyProject.ts';
@@ -62,6 +63,7 @@ export function normalizeProject(value: unknown, userId?: string): Project | nul
   if (userId && raw.ownerId && raw.ownerId !== userId) return null;
   const blueprint = clean(blueprintShape, raw.blueprint) as Blueprint;
   blueprint.frontend.componentTree = cleanComponents(blueprint.frontend.componentTree);
+  if (blueprint.featureWorkspace) blueprint.featureWorkspace = parseFeatureWorkspace(blueprint.featureWorkspace);
   blueprint.productPlan = isProductPlan(blueprint.productPlan) ? blueprint.productPlan : undefined;
   if(blueprint.productPlan){const completion=new Map(blueprint.roadmap.flatMap(phase=>phase.tasks.map(task=>[task.id,task.completed] as const)));blueprint.productPlan={...blueprint.productPlan,tasks:blueprint.productPlan.tasks.map(task=>completion.has(task.id)?{...task,completed:completion.get(task.id)!}:task)};}
   const auth = object(object(raw.blueprint).authentication);

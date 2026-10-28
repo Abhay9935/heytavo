@@ -1,43 +1,838 @@
-import { userFacingError } from '../../utils/userFacingError';
-import { buildMentorProjectEvidence } from '../../utils/mentorContext';
-import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Layers3, ListChecks, Sparkles } from 'lucide-react';
-import type { Project, RoadmapPhase, RoadmapTask, ScreenId } from '../../types/blueprint';
-import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
-import { useAuth } from '../../firebase/authContext';
-import { recordActivity } from '../../utils/activityStore';
+import React, { useEffect, useMemo, useRef, useState, useId } from "react";
+import type { Project, ScreenId } from "../../types/blueprint";
+import type {
+  FeatureDraft,
+  FeatureJob,
+  FeatureRecord,
+} from "../../types/featureImplementation";
+import { getProductPlan, completeBuildTask } from "../../project/productPlan";
+import {
+  featureQuestions,
+  newFeatureDraft,
+  parseFeatureDraft,
+  parseFeatureWorkspace,
+  answerFeature,
+} from "../../features/planning/featureDiscovery";
+import { planFeature } from "../../features/planning/featurePlanner";
+import {
+  approveFeature,
+  saveFeatureRecord,
+  reconcileApprovedFeatures,
+} from "../../features/planning/featureIntegration";
+import {
+  featurePrompt,
+  featureDebugPrompt,
+} from "../../features/planning/featurePrompts";
+import { useAuth } from "../../firebase/authContext";
+import { storage } from "../../utils/browserStorage";
+import { readRepositoryReport } from "../../utils/repositoryStorage";
+import { userFacingError } from "../../utils/userFacingError";
+import { GuidePromptCard } from "../playbook/GuidePromptCard";
+import { FeatureToolkit } from "../features/FeatureToolkit";
+import {
+  FeatureList,
+  FeaturePlanViews,
+  featureViews,
+  type FeatureView,
+} from "../features/FeaturePlanViews";
+import "../../styles/implementation-guide.css";
+import "../../styles/feature-workspace.css";
 
-import { storage } from '../../utils/browserStorage';
-import { parseFeaturePlan, type FeaturePlan } from '../../utils/featurePlan';
-import { askFirebaseMentor } from '../../firebase/aiLogicService';
-
-export const FeatureBuilderScreen:React.FC<{project:Project;onUpdateProject:(project:Project)=>void|Promise<void>;onNavigate:(screen:ScreenId)=>void}>=({project,onUpdateProject,onNavigate})=>{
-  const {user}=useAuth(); const [request,setRequest]=useState(()=>{const key=`devmentor_feature_prefill:${user?.uid||'anonymous'}:${project.id}`;const text=storage.getItem(key)||'';storage.removeItem(key);return text;}); const [plan,setPlan]=useState<FeaturePlan|null>(null); const [loading,setLoading]=useState(false); const [error,setError]=useState(''); const [added,setAdded]=useState(false); const [saving,setSaving]=useState(false);
-  const build=async()=>{
-    if(!request.trim())return;
-    setLoading(true);setError('');setPlan(null);setAdded(false);
-    try{
-      const data=await askFirebaseMentor({
-        project,
-        projectEvidence:buildMentorProjectEvidence(project,user?.uid),
-        copilotMode:'guided',
-        contextPage:'Feature Builder',
-        conversation:[],
-        message:`Plan this requested feature for the EXISTING project without claiming to edit files: ${request.trim()}\nReturn ONLY valid JSON with keys: feature, why, affectedAreas (array), likelyFiles (array; use only files confidently inferable from supplied project context, otherwise describe folders/areas), implementationSteps (array), securityImpact, databaseImpact, testing (array), difficulty (Beginner|Intermediate|Advanced), definitionOfDone, verification (array). Explain project impact, do not invent completed work.`,
-      });
-      const parsed=parseFeaturePlan(data.answer);
-      setPlan(parsed);
-      if(user?.uid)recordActivity(user.uid,{type:'ai',title:'Feature plan generated',detail:parsed.feature||request.trim(),projectId:project.id,screen:'feature_builder',severity:'info'});
-    }catch(e:any){
-      setError(userFacingError(e, 'Could not generate feature plan.'));
-    }finally{setLoading(false)}
+export const FeatureBuilderScreen: React.FC<{
+  project: Project;
+  onUpdateProject: (p: Project) => void | Promise<void>;
+  onNavigate: (screen: ScreenId) => void;
+}> = ({ project, onUpdateProject, onNavigate }) => {
+  const { user } = useAuth(),
+    key = `devmentor_feature_draft:${user?.uid || "anonymous"}:${project.id}`,
+    uid = useId();
+  const [draft, setDraft] = useState<FeatureDraft>(() => {
+    const prefillKey = `devmentor_feature_prefill:${user?.uid || "anonymous"}:${project.id}`,
+      prefill = storage.getItem(prefillKey);
+    if (prefill) {
+      storage.removeItem(prefillKey);
+      return newFeatureDraft(prefill);
+    }
+    try {
+      return (
+        parseFeatureDraft(JSON.parse(storage.getItem(key) || "null")) ||
+        newFeatureDraft()
+      );
+    } catch {
+      return newFeatureDraft();
+    }
+  });
+  const [stage, setStage] = useState<"input" | "discover" | "summary" | "plan">(
+    () => {
+      if (
+        parseFeatureWorkspace(project.blueprint.featureWorkspace).records.some(
+          (r) => r.draft.id === draft.id && r.status === "approved",
+        )
+      )
+        return "plan";
+      const saved = storage.getItem(key + ":stage");
+      return draft.request.trim() &&
+        ["input", "discover", "summary", "plan"].includes(saved || "")
+        ? (saved as "input" | "discover" | "summary" | "plan")
+        : "input";
+    },
+  );
+  const [view, setView] = useState<FeatureView>("Overview"),
+    [answer, setAnswer] = useState(""),
+    [pending, setPending] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [taskId, setTaskId] = useState(""),
+    [observedError, setObservedError] = useState(""),
+    [implementation, setImplementation] = useState("");
+  const locked = useRef(false),
+    active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    storage.setItem(key + ":stage", stage);
+  }, [key, stage]);
+  useEffect(() => {
+    storage.setItem(key, JSON.stringify(draft));
+  }, [key, draft]);
+  const source = useMemo(() => getProductPlan(project), [project]);
+  const questions = useMemo(
+    () => featureQuestions(project, draft),
+    [project, draft],
+  );
+  useEffect(() => {
+    if (stage === "discover" && !questions.length && draft.request.trim())
+      setStage("summary");
+  }, [stage, questions.length]);
+  const plan = useMemo(
+    () =>
+      draft.request.trim()
+        ? planFeature(
+            project,
+            draft,
+            readRepositoryReport(user?.uid, project.id)?.findings.flatMap(
+              (f) => (f.path ? [f.path] : []),
+            ) || [],
+          )
+        : null,
+    [project, draft, user?.uid],
+  );
+  const record = parseFeatureWorkspace(
+      project.blueprint.featureWorkspace,
+    ).records.find((r) => r.draft.id === draft.id),
+    approved = record?.status === "approved";
+  const done = plan?.tasks.filter((t) => t.completed).length || 0,
+    total = plan?.tasks.length || 0,
+    next =
+      plan?.tasks.find((t) => t.id === taskId) ||
+      plan?.tasks.find((t) => !t.completed) ||
+      plan?.tasks[0];
+  async function persist(operation: () => Project, message: string) {
+    if (locked.current) return false;
+    locked.current = true;
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      await onUpdateProject(operation());
+      if (active.current) setNotice(message);
+      return true;
+    } catch (cause) {
+      if (active.current)
+        setError(
+          userFacingError(
+            cause,
+            "Could not save. Your previous project remains active and this draft is preserved.",
+          ),
+        );
+      return false;
+    } finally {
+      locked.current = false;
+      if (active.current) setPending(false);
+    }
+  }
+  const analyze = () => {
+    if (!draft.request.trim() || draft.request.length > 6000) return;
+    setError("");
+    setNotice("");
+    setStage(questions.length ? "discover" : "summary");
   };
-  const addToRoadmap=async()=>{if(!plan||saving||added)return;setSaving(true);setError('');try{const phaseId='adaptive_features';const hours=Math.max(1,Math.min(8,Math.ceil(plan.implementationSteps.length*0.75)));const task:RoadmapTask={id:`feature_${Date.now()}`,title:`Feature: ${plan.feature}`,description:plan.why,estimatedHours:hours,completed:false,criticalBeginnerPitfall:'Implement and verify one step at a time. Do not let AI replace unrelated working files.',deliverable:plan.definitionOfDone,reason:plan.why,difficulty:plan.difficulty==='Beginner'?'Easy':plan.difficulty==='Intermediate'?'Medium':'Hard',dependencies:[],definitionOfDone:plan.definitionOfDone,verificationMethod:plan.verification.join(' · '),relatedScreen:'feature_builder' as ScreenId,source:'User Added Feature' as const};const found=project.blueprint.roadmap.find(p=>p.id===phaseId);let roadmap:RoadmapPhase[];if(found)roadmap=project.blueprint.roadmap.map(p=>p.id===phaseId?{...p,estimatedHoursTotal:p.estimatedHoursTotal+hours,tasks:[...p.tasks,task]}:p);else roadmap=[...project.blueprint.roadmap,{id:phaseId,phaseNumber:Math.max(0,...project.blueprint.roadmap.map(p=>p.phaseNumber))+1,phaseName:'Accepted Feature Work',summary:'Features explicitly accepted by the user through Feature Builder.',estimatedHoursTotal:hours,tasks:[task]}];await onUpdateProject({...project,blueprint:{...project.blueprint,roadmap}});setAdded(true);if(user?.uid)recordActivity(user.uid,{type:'roadmap',title:'Feature added to roadmap',detail:plan.feature,projectId:project.id,screen:'roadmap',severity:'success'});}catch(e:unknown){setError(userFacingError(e, 'Could not save the feature to the roadmap.'));}finally{setSaving(false)}};
-  return <div className="max-w-7xl mx-auto pb-14 space-y-5">
-    <header className="rounded-[32px] border border-fuchsia-400/15 bg-[radial-gradient(circle_at_86%_12%,rgba(217,70,239,.14),transparent_30%),rgba(2,6,23,.96)] p-6 sm:p-8"><div className="text-[10px] uppercase tracking-[.24em] text-fuchsia-300">BEGINNER FEATURE PLANNING</div><h1 className="text-3xl font-bold text-white mt-2">Feature Builder</h1><p className="text-xs text-slate-400 mt-3 max-w-3xl leading-6">Describe one feature. Mentor AI analyzes which parts of this existing project are likely affected, what to build, what to test, and what risks to consider. It will not silently rewrite your code.</p></header>
-    <section className="rounded-3xl border border-white/6 bg-black/15 p-5"><label className="text-[10px] uppercase text-slate-600">Feature request</label><textarea value={request} onChange={e=>setRequest(e.target.value)} placeholder="Example: Add dark mode with System / Light / Dark preference" className="mt-2 w-full min-h-[120px] rounded-2xl bg-[#050814] border border-white/6 p-4 text-xs text-white"/><button onClick={build} disabled={!request.trim()||loading||saving} className="mt-3 px-4 py-2.5 rounded-xl bg-fuchsia-600 text-xs font-semibold text-white disabled:opacity-40 flex items-center gap-2">{loading?<Sparkles className="w-4 h-4 animate-spin"/>:<DevMentorLogoIcon className="w-4 h-4"/>}{loading?'Planning…':'Analyze Feature'}</button>{error&&<div className="text-xs text-rose-300 mt-3">{error}</div>}</section>
-    {plan&&<><section className="grid lg:grid-cols-[1.1fr_.9fr] gap-4"><div className="rounded-3xl border border-fuchsia-400/12 bg-fuchsia-500/[.025] p-5"><div className="text-[9px] uppercase text-fuchsia-300">FEATURE</div><h2 className="text-2xl font-bold text-white mt-2">{plan.feature}</h2><p className="text-xs text-slate-400 mt-3 leading-6">{plan.why}</p><div className="grid sm:grid-cols-3 gap-2 mt-4"><Meta label="Difficulty" value={plan.difficulty}/><Meta label="Security impact" value={plan.securityImpact}/><Meta label="Database impact" value={plan.databaseImpact}/></div></div><div className="rounded-3xl border border-white/6 bg-black/15 p-5"><div className="flex items-center gap-2 text-xs font-bold text-white"><Layers3 className="w-4 h-4 text-cyan-300"/> Architecture impact</div><div className="flex flex-wrap gap-2 mt-4">{plan.affectedAreas.map(x=><span key={x} className="px-2.5 py-1.5 rounded-lg border border-cyan-400/12 text-[9px] text-cyan-100">{x}</span>)}</div><div className="text-[9px] uppercase text-slate-600 mt-5">Likely files / areas</div><div className="space-y-1.5 mt-2">{plan.likelyFiles.map(x=><code key={x} className="block text-[10px] text-slate-400">{x}</code>)}</div></div></section><section className="grid lg:grid-cols-2 gap-4"><List title="Implementation steps" rows={plan.implementationSteps}/><List title="Testing & verification" rows={[...plan.testing,...plan.verification]}/></section><section className="rounded-3xl border border-emerald-400/12 bg-emerald-500/[.025] p-5"><div className="flex items-center gap-2 text-xs font-bold text-white"><CheckCircle2 className="w-4 h-4 text-emerald-300"/> Definition of done</div><p className="text-xs text-slate-300 mt-3 leading-6">{plan.definitionOfDone}</p><div className="flex flex-wrap gap-2 mt-4"><button onClick={addToRoadmap} disabled={added||saving} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white disabled:opacity-50">{saving?'Saving…':added?'Added to Roadmap':'Accept & Add to Roadmap'}</button>{added&&<button onClick={()=>onNavigate('roadmap')} className="px-4 py-2.5 rounded-xl border border-emerald-400/15 text-xs text-emerald-100 flex items-center gap-2">Open Roadmap <ArrowRight className="w-4 h-4"/></button>}</div></section></>}
-  </div>;
+  function reply(value: string) {
+    const q = questions[0];
+    if (!q || !value.trim()) return;
+    const updated = answerFeature(draft, q, value);
+    setDraft(updated);
+    setAnswer("");
+    setNotice(
+      /not sure/i.test(value)
+        ? "No problem — the plan will use the stated recommendation, which you can review before approval."
+        : "",
+    );
+    if (!featureQuestions(project, updated).length) setStage("summary");
+  }
+  function fresh(request = "") {
+    setDraft(newFeatureDraft(request));
+    setStage("input");
+    setView("Overview");
+    setError("");
+    setNotice("");
+    setTaskId("");
+  }
+  function load(saved: FeatureRecord) {
+    setDraft(saved.draft);
+    setStage(
+      saved.status === "approved"
+        ? "plan"
+        : featureQuestions(project, saved.draft).length
+          ? "discover"
+          : "plan",
+    );
+    setView("Overview");
+    setError("");
+    setTaskId("");
+  }
+  async function changeTool(job: FeatureJob, id: string) {
+    const updated = { ...draft, tools: { ...draft.tools, [job]: id } };
+    if (!approved) {
+      setDraft(updated);
+      return;
+    }
+    const saved = await persist(
+      () =>
+        reconcileApprovedFeatures(
+          saveFeatureRecord(project, { ...record!, draft: updated }),
+        ),
+      "Feature instructions updated.",
+    );
+    if (saved) setDraft(updated);
+  }
+  function startGuided() {
+    if (!plan || !approved) return;
+    const task = plan.tasks.find((t) => !t.completed) || plan.tasks[0];
+    storage.setItem(
+      `devmentor_guided_task:${project.ownerId || "local"}:${project.id}`,
+      task.id,
+    );
+    storage.setItem(
+      `devmentor_build_mode:${project.ownerId || "local"}:${project.id}`,
+      "guided",
+    );
+    onNavigate("build_guide");
+  }
+  async function mark() {
+    if (!next || !approved) return;
+    const saved = await persist(
+      () => completeBuildTask(project, next.id, !next.completed),
+      "Task progress saved.",
+    );
+    if (saved && !next.completed)
+      setTaskId(
+        plan?.tasks.find((t) => t.id !== next.id && !t.completed)?.id ||
+          next.id,
+      );
+  }
+  function stuck() {
+    if (!plan) return;
+    storage.setItem(
+      `devmentor_copilot_prefill:${project.ownerId || "anonymous"}:${project.id}`,
+      featureDebugPrompt(
+        project,
+        plan,
+        observedError,
+        implementation,
+        next?.id,
+      ),
+    );
+    onNavigate("ai_copilot");
+  }
+  const summary = plan && (
+    <>
+      <div className="implementation-grid">
+        <article className="product-card">
+          <span className="product-kicker">FEATURE SUMMARY</span>
+          <h2>{plan.name}</h2>
+          <p>{plan.purpose}</p>
+          <dl className="implementation-facts">
+            <div>
+              <dt>Primary users</dt>
+              <dd>{plan.user}</dd>
+            </div>
+            <div>
+              <dt>Complexity</dt>
+              <dd>
+                {plan.complexity} · {source.requirements.userSkillLevel}{" "}
+                guidance
+              </dd>
+            </div>
+            <div>
+              <dt>New infrastructure</dt>
+              <dd>
+                {plan.newInfrastructure.join(", ") ||
+                  "No additional platform proposed"}
+              </dd>
+            </div>
+            <div>
+              <dt>Potential cost</dt>
+              <dd>
+                {plan.ai
+                  ? "Model usage plus relevant hosting/storage; verify provider quotas and current pricing."
+                  : plan.kind === "subscription"
+                    ? "Provider transaction and hosting costs depend on region and plan."
+                    : "Use the selected platforms; verify current hosting/storage allowances."}
+              </dd>
+            </div>
+          </dl>
+        </article>
+        <article className="product-card">
+          <span className="product-kicker">RECOMMENDED BUILD TOOL</span>
+          <h2>{plan.tools.coding.name}</h2>
+          <p>
+            {plan.tools.coding.responsibility} for {plan.name}; the feature
+            touches {plan.areas.join(", ")}.
+          </p>
+          <p>
+            Design: {plan.tools.design.name} · AI UI: {plan.tools.ui.name}
+          </p>
+          <p className="product-note">
+            Selected project stack:{" "}
+            {source.decisions
+              .filter((d) =>
+                [
+                  "frontend",
+                  "backend",
+                  "database",
+                  "authentication",
+                  "ai",
+                ].includes(d.category),
+              )
+              .map((d) => d.selected.name)
+              .join(" + ")}
+          </p>
+        </article>
+      </div>
+      <ol className="implementation-flow" aria-label="Feature data flow">
+        {plan.flow.map((s, i) => (
+          <li key={s.label}>
+            <span>{i + 1}</span>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <details>
+        <summary>Recommended MVP and later scope</summary>
+        <h3>Build first</h3>
+        <FeatureList items={plan.mvp} />
+        <h3>Build later</h3>
+        <FeatureList items={plan.later} />
+      </details>
+      <details>
+        <summary>Dependencies and architecture impact</summary>
+        <FeatureList items={plan.dependencies} />
+        <h3>Estimated build areas</h3>
+        <FeatureList items={plan.areas} />
+        <p>
+          File counts cannot be verified without a current repository inventory.
+          Paths shown in the plan are explicitly marked as proposed, observed in
+          a prior scan, or responsibilities to locate.
+        </p>
+      </details>
+    </>
+  );
+  return (
+    <section
+      className="product-workspace implementation-guide feature-workspace"
+      aria-label="Feature implementation workspace"
+    >
+      <header className="product-header">
+        <span className="product-kicker">
+          UNDERSTAND → PLAN → CHOOSE TOOLS → BUILD → TEST → COMPLETE
+        </span>
+        <h1>Feature Implementation Workspace</h1>
+        <p>
+          {project.title} · Turn one feature into a scoped, reviewable build
+          plan.
+        </p>
+        <p className="product-note">
+          Project-aware planning runs locally from your saved requirements. Live
+          Mentor AI is available through “I’m stuck”; planning does not need a
+          model response.
+        </p>
+      </header>
+      {error && (
+        <div className="product-error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {pending && <p role="status">Saving to your project…</p>}
+      <details>
+        <summary>Saved features and previous plans</summary>
+        {parseFeatureWorkspace(project.blueprint.featureWorkspace).records.map(
+          (r) => (
+            <button
+              type="button"
+              key={r.draft.id}
+              disabled={pending}
+              onClick={() => load(r)}
+            >
+              {r.title} · {r.status}
+            </button>
+          ),
+        )}
+        <button type="button" disabled={pending} onClick={() => fresh()}>
+          Plan another feature
+        </button>
+        {project.blueprint.roadmap
+          .filter(
+            (p) =>
+              p.tasks.some((t) => t.source === "User Added Feature") &&
+              !parseFeatureWorkspace(
+                project.blueprint.featureWorkspace,
+              ).records.some((r) => r.draft.id === p.id),
+          )
+          .map((p) => (
+            <details key={p.id}>
+              <summary>Previous accepted feature work · {p.phaseName}</summary>
+              {p.tasks.map((t) => (
+                <p key={t.id}>
+                  <strong>{t.title}</strong> · {t.description} · {t.deliverable}
+                </p>
+              ))}
+              <button type="button" onClick={() => onNavigate("roadmap")}>
+                Open original roadmap
+              </button>
+            </details>
+          ))}
+      </details>
+      {stage === "input" && (
+        <article className="product-card">
+          <label htmlFor={`${uid}-request`}>Feature request</label>
+          <textarea
+            id={`${uid}-request`}
+            aria-label="Feature request"
+            value={draft.request}
+            maxLength={6000}
+            onChange={(e) => setDraft({ ...draft, request: e.target.value })}
+            placeholder="Describe a feature naturally — for example, users upload a resume and get AI feedback."
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                analyze();
+              }
+            }}
+          />
+          <div className="product-actions">
+            <button
+              type="button"
+              disabled={!draft.request.trim() || pending}
+              className="product-primary"
+              onClick={analyze}
+            >
+              Analyze Feature
+            </button>
+            <button
+              type="button"
+              disabled={!draft.request.trim() || pending}
+              onClick={() =>
+                persist(
+                  () =>
+                    saveFeatureRecord(project, {
+                      version: 1,
+                      draft,
+                      title: draft.request.slice(0, 100),
+                      status: "draft",
+                    }),
+                  "Draft saved without changing architecture.",
+                )
+              }
+            >
+              Save draft
+            </button>
+          </div>
+          <details>
+            <summary>Examples or an existing project feature</summary>
+            {[
+              "Users upload a resume, AI analyzes it and suggests improvements",
+              "Add real-time project chat",
+              "Add monthly payment subscriptions",
+              "Add search and filters",
+              "Add booking for appointments",
+            ].map((example) => (
+              <button
+                type="button"
+                key={example}
+                onClick={() => setDraft(newFeatureDraft(example))}
+              >
+                {example}
+              </button>
+            ))}
+            <label>
+              Existing approved requirement
+              <select
+                aria-label="Existing project feature"
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value) setDraft(newFeatureDraft(e.target.value));
+                }}
+              >
+                <option value="">Choose a feature…</option>
+                {source.requirements.mustHaveFeatures.map((f) => (
+                  <option key={f.id} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
+        </article>
+      )}
+      {stage === "discover" && questions[0] && (
+        <article className="product-card" aria-label="Feature discovery">
+          <span className="product-kicker">ONE IMPORTANT DETAIL</span>
+          <h2>{questions[0].text}</h2>
+          <div className="product-actions">
+            {questions[0].options.map((option) => (
+              <button type="button" key={option} onClick={() => reply(option)}>
+                {option}
+              </button>
+            ))}
+          </div>
+          <label>
+            Your answer
+            <textarea
+              aria-label="Your feature answer"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  reply(answer);
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => reply(answer)}
+            disabled={!answer.trim()}
+          >
+            Continue
+          </button>
+          <details>
+            <summary>Help me decide</summary>
+            <p>{questions[0].recommendation}</p>
+          </details>
+          <button type="button" onClick={() => setStage("input")}>
+            Edit feature request
+          </button>
+        </article>
+      )}
+      {stage === "summary" && plan && (
+        <>
+          {summary}
+          <div className="product-actions">
+            <button
+              type="button"
+              className="product-primary"
+              onClick={() => setStage("plan")}
+            >
+              Start Planning
+            </button>
+            <button type="button" onClick={() => setStage("input")}>
+              Edit Feature
+            </button>
+            <button type="button" onClick={() => fresh()}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+      {stage === "plan" && plan && (
+        <>
+          <article className="product-card feature-next">
+            <div>
+              <span className="product-kicker">WHAT SHOULD I DO NOW?</span>
+              <h2>{next?.title || "Review the completed feature"}</h2>
+              <p>
+                Tool:{" "}
+                {next === plan.tasks[0]
+                  ? plan.tools.design.name
+                  : plan.tools.coding.name}{" "}
+                · Expected result: {next?.expectedResult[0]}
+              </p>
+              <p>
+                {done} / {total} tasks complete ·{" "}
+                {total ? Math.round((done / total) * 100) : 0}%{" "}
+                {approved
+                  ? "· Progress saved with the project"
+                  : "· Approve the plan to track progress"}
+              </p>
+              <progress
+                aria-label="Feature build progress"
+                value={done}
+                max={Math.max(1, total)}
+              />
+            </div>
+            <div className="product-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setTaskId(next?.id || "");
+                  setView("Build Steps");
+                }}
+              >
+                Start Step
+              </button>
+              <button
+                type="button"
+                disabled={!approved || pending}
+                onClick={startGuided}
+              >
+                Start Building This Feature
+              </button>
+            </div>
+          </article>
+          {!approved ? (
+            <article className="product-card">
+              <span className="product-kicker">
+                FEATURE PLAN READY · APPROVAL REQUIRED
+              </span>
+              <h2>Review the proposed project changes</h2>
+              <p>
+                {plan.page.path} · {plan.endpoints.length} proposed API
+                contracts · {plan.tables.length} entity contracts to add or
+                extend. Existing infrastructure selections are preserved; new
+                dependencies are shown above.
+              </p>
+              <div className="product-actions">
+                <button
+                  type="button"
+                  className="product-primary"
+                  disabled={pending}
+                  onClick={() =>
+                    persist(
+                      () => approveFeature(project, draft),
+                      "Feature plan approved. Architecture and build tasks saved.",
+                    )
+                  }
+                >
+                  Approve Feature Plan
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    persist(
+                      () =>
+                        saveFeatureRecord(project, {
+                          version: 1,
+                          draft,
+                          title: plan.name,
+                          status: "draft",
+                        }),
+                      "Draft saved without changing architecture.",
+                    )
+                  }
+                >
+                  Save plan draft
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setStage("input")}
+                >
+                  Edit Feature
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => fresh()}
+                >
+                  Cancel
+                </button>
+              </div>
+            </article>
+          ) : (
+            <p role="status">
+              Approved feature · Shared page, data, API, security and roadmap
+              guidance is updated. Implementation is still subject to its
+              acceptance checks.
+            </p>
+          )}
+          <nav
+            className="implementation-tabs"
+            role="tablist"
+            aria-label="Feature plan sections"
+          >
+            {featureViews.map((label, index) => (
+              <button
+                type="button"
+                role="tab"
+                id={`${uid}-tab-${index}`}
+                aria-controls={`${uid}-panel`}
+                tabIndex={view === label ? 0 : -1}
+                aria-selected={view === label}
+                key={label}
+                onClick={() => setView(label)}
+                onKeyDown={(e) => {
+                  const i = index;
+                  let next = i;
+                  if (e.key === "ArrowRight")
+                    next = (i + 1) % featureViews.length;
+                  else if (e.key === "ArrowLeft")
+                    next = (i - 1 + featureViews.length) % featureViews.length;
+                  else if (e.key === "Home") next = 0;
+                  else if (e.key === "End") next = featureViews.length - 1;
+                  else return;
+                  e.preventDefault();
+                  setView(featureViews[next]);
+                  document.getElementById(`${uid}-tab-${next}`)?.focus();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div
+            role="tabpanel"
+            tabIndex={0}
+            id={`${uid}-panel`}
+            aria-labelledby={`${uid}-tab-${featureViews.indexOf(view)}`}
+          >
+            {view === "Overview" ? (
+              summary
+            ) : view === "Tools" ? (
+              <FeatureToolkit
+                plan={plan}
+                onChange={(job, id) => void changeTool(job, id)}
+                disabled={pending}
+              />
+            ) : view === "Build Steps" ? (
+              <>
+                <h2>Small tasks in build order</h2>
+                <label>
+                  Current task
+                  <select
+                    aria-label="Feature build task"
+                    value={next?.id || ""}
+                    onChange={(e) => setTaskId(e.target.value)}
+                  >
+                    {plan.tasks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.completed ? "✓ " : ""}
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {next && (
+                  <article className="product-card">
+                    <h3>{next.title}</h3>
+                    <p>
+                      <strong>Goal:</strong> {next.goal}
+                    </p>
+                    <details>
+                      <summary>Why, files and implementation steps</summary>
+                      <p>{next.why}</p>
+                      <FeatureList
+                        items={[...next.filesToCreate, ...next.filesToModify]}
+                      />
+                      <FeatureList items={next.implementation} />
+                    </details>
+                    <details>
+                      <summary>
+                        Expected result, tests and done criteria
+                      </summary>
+                      <FeatureList items={next.expectedResult} />
+                      <FeatureList items={next.tests} />
+                      <FeatureList items={next.definitionOfDone} />
+                    </details>
+                    <GuidePromptCard
+                      prompt={{
+                        title: "Current task prompt",
+                        tool:
+                          next === plan.tasks[0]
+                            ? plan.tools.design.name
+                            : plan.tools.coding.name,
+                        text: featurePrompt(
+                          project,
+                          plan,
+                          next === plan.tasks[0] ? "design" : "coding",
+                          next.title,
+                        ),
+                      }}
+                    />
+                    <div className="product-actions">
+                      <button
+                        type="button"
+                        disabled={!approved || pending}
+                        onClick={async () => {
+                          await mark();
+                        }}
+                      >
+                        {" "}
+                        {next.completed ? "Reopen task" : "Mark Complete"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTaskId(
+                            plan.tasks[
+                              (plan.tasks.indexOf(next) + 1) % plan.tasks.length
+                            ].id,
+                          )
+                        }
+                      >
+                        Next task
+                      </button>
+                    </div>
+                    <label>
+                      Observed error
+                      <textarea
+                        aria-label="Current feature task error"
+                        value={observedError}
+                        onChange={(e) => setObservedError(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Relevant implementation
+                      <textarea
+                        aria-label="Current feature task implementation"
+                        value={implementation}
+                        onChange={(e) => setImplementation(e.target.value)}
+                      />
+                    </label>
+                    <button type="button" onClick={stuck}>
+                      I’m Stuck
+                    </button>
+                    <details>
+                      <summary>Explain this · Build terms</summary>
+                      <p>
+                        An API endpoint is an address your frontend calls to
+                        request a trusted action. A schema defines allowed data
+                        fields. A migration changes that structure in a reviewed
+                        version. Authorization checks access to this exact
+                        resource.
+                      </p>
+                    </details>
+                  </article>
+                )}
+              </>
+            ) : (
+              <FeaturePlanViews
+                key={`${plan.id}:${view}`}
+                project={project}
+                plan={plan}
+                view={view}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
 };
-const Meta=({label,value}:{label:string;value:string})=><div className="rounded-xl border border-white/5 bg-black/20 p-3"><div className="text-[8px] uppercase text-slate-600">{label}</div><div className="text-[10px] text-slate-300 mt-1">{value}</div></div>;
-const List=({title,rows}:{title:string;rows:string[]})=><section className="rounded-3xl border border-white/6 bg-black/15 p-5"><div className="flex items-center gap-2 text-xs font-bold text-white"><ListChecks className="w-4 h-4 text-violet-300"/>{title}</div><div className="space-y-2 mt-4">{rows.map((x,i)=><div key={`${x}-${i}`} className="rounded-xl border border-white/5 bg-slate-950/60 p-3 text-[10px] text-slate-400"><span className="text-violet-300 mr-2">{String(i+1).padStart(2,'0')}</span>{x}</div>)}</div></section>;

@@ -1,4 +1,9 @@
 import {
+  reconcileApprovedFeatures,
+  withApprovedFeatureTasks,
+  persistedBuildTasks,
+} from "../features/planning/featureIntegration";
+import {
   frontendPagePath,
   serverLayout,
   databasePaths,
@@ -1203,7 +1208,7 @@ export function buildTasks(
       id = `product_${phase}`;
     const done = [c.goal, ...c.tests];
     const dataFlow = r.coreUserJourney.map((s) => s.label);
-    const prompt = `Work in the existing project. Inspect its structure first and preserve unrelated functionality.\n\nAPPROVED REQUIREMENTS\n${JSON.stringify(r, null, 2)}\n\nSELECTED TOOLS (these override earlier vendor hints in the original idea)\n${decisions.map((d) => `${d.category}: ${d.selected.name} (${d.selected.responsibility})`).join("\n")}\n\nCURRENT TASK\n${c.title}\nGoal: ${c.goal}\nSuggested files (adapt to the repository): ${c.files.join(", ")}\n${c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nCONTRACTS\n${phase === "database" ? JSON.stringify(tables) : phase === "frontend" ? JSON.stringify(pages) : dataFlow.join(" → ")}\n\nVERIFICATION / DONE\n${c.tests.join("\n")}\nExplain at ${r.userSkillLevel} level. Label assumptions and show verification evidence. Never fabricate secrets, live metrics or completed integrations.`;
+    const prompt = `Work in the existing project. Inspect its structure first and preserve unrelated functionality.\n\nAPPROVED REQUIREMENTS\n${JSON.stringify(r)}\n\nSELECTED TOOLS (these override earlier vendor hints in the original idea)\n${decisions.map((d) => `${d.category}: ${d.selected.name} (${d.selected.responsibility})`).join("\n")}\n\nCURRENT TASK\n${c.title}\nGoal: ${c.goal}\nSuggested files (adapt to the repository): ${c.files.join(", ")}\n${c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nCONTRACTS\n${phase === "database" ? JSON.stringify(tables) : phase === "frontend" ? JSON.stringify(pages) : dataFlow.join(" → ")}\n\nVERIFICATION / DONE\n${c.tests.join("\n")}\nExplain at ${r.userSkillLevel} level. Label assumptions and show verification evidence. Never fabricate secrets, live metrics or completed integrations.`;
     return {
       id,
       phase,
@@ -1342,7 +1347,14 @@ export function createProductPlan(
     generatedFrom: previous?.generatedFrom || "discovery",
   };
 }
-export function getProductPlan(project: Project): ProductPlan {
+export function getProductPlan(
+  project: Project,
+  includeFeatureTasks = true,
+): ProductPlan {
+  const base = coreProductPlan(project);
+  return includeFeatureTasks ? withApprovedFeatureTasks(project, base) : base;
+}
+function coreProductPlan(project: Project): ProductPlan {
   const saved = project.blueprint.productPlan;
   if (isProductPlan(saved)) {
     // Add newly introduced guidance without rewriting recorded requirements,
@@ -1741,6 +1753,16 @@ export function applyProductPlan(
             : dbId === "d1"
               ? "SQLite"
               : "PostgreSQL";
+  // Approved feature records own their granular tasks. Do not create a second,
+  // generic task for the same requirement when a platform choice changes.
+  const approvedFeatureIds = new Set(
+    (b.featureWorkspace?.records || [])
+      .filter((record) => record.status === "approved")
+      .map((record) => record.draft.id),
+  );
+  plan.tasks = plan.tasks.filter(
+    (task) => !approvedFeatureIds.has(task.id.replace(/^product_/, "")),
+  );
   const phases = plan.tasks.map((task, index) => ({
     id: `product_phase_${task.id}`,
     phaseNumber: index + 1,
@@ -2128,7 +2150,47 @@ export function applyProductPlan(
         (test) => !next.blueprint.testing.some((saved) => saved.id === test.id),
       ),
     );
-  return next;
+  // Regenerating the base plan must not replace approved feature fields with
+  // generic domain scaffolding. The feature overlay adapts these contracts.
+  const ownedFeatureTables = b.database.tables.filter((table) =>
+    (b.featureWorkspace?.records || []).some(
+      (record) =>
+        record.status === "approved" &&
+        table.id.startsWith(record.draft.id + "_"),
+    ),
+  );
+  next.blueprint.database.tables = next.blueprint.database.tables.map(
+    (table) =>
+      ownedFeatureTables.find((saved) => saved.name === table.name) || table,
+  );
+  const infrastructureChanged =
+    previous &&
+    [
+      "frontend",
+      "backend",
+      "database",
+      "authentication",
+      "ai",
+      "storage",
+      "payments",
+      "deployment",
+    ].some(
+      (category) =>
+        previous.decisions.find((d) => d.category === category)?.selected.id !==
+        plan.decisions.find((d) => d.category === category)?.selected.id,
+    );
+  if (infrastructureChanged && next.blueprint.featureWorkspace?.records.length)
+    next.blueprint.roadmap = next.blueprint.roadmap.map((phase) => ({
+      ...phase,
+      tasks: phase.tasks.map((task) =>
+        next.blueprint.featureWorkspace!.records.some((r) =>
+          task.id.startsWith(r.draft.id + "_task_"),
+        )
+          ? { ...task, completed: false }
+          : task,
+      ),
+    }));
+  return reconcileApprovedFeatures(next);
 }
 
 export function completeBuildTask(
@@ -2174,7 +2236,7 @@ export function completeBuildTask(
     updatedAt: new Date().toISOString(),
     blueprint: {
       ...project.blueprint,
-      productPlan: { ...plan, tasks },
+      productPlan: { ...plan, tasks: persistedBuildTasks(project, tasks) },
       roadmap,
       buildGuidance: project.blueprint.buildGuidance
         ? {

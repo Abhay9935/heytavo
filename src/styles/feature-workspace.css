@@ -1,0 +1,106 @@
+.feature-workspace textarea,
+.feature-workspace select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid #64748b66;
+  border-radius: 12px;
+  background: #060c18;
+  color: #e2e8f0;
+  padding: 12px;
+  margin: 8px 0 14px;
+  font: inherit;
+  line-height: 1.6;
+}
+.feature-workspace textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.feature-workspace label {
+  display: block;
+  font-size: 13px;
+  color: #bdcce0;
+  margin-top: 14px;
+}
+.feature-workspace button {
+  min-height: 42px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.feature-workspace details > button {
+  margin: 6px 8px 6px 0;
+}
+.feature-next {
+  border-color: #22d3ee55;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+.feature-next progress {
+  width: 100%;
+  height: 9px;
+  accent-color: #8b5cf6;
+}
+.feature-wireframe {
+  border: 1px dashed #a78bfa88;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 20px 0;
+  background: #080f20;
+  max-width: 750px;
+}
+.feature-wireframe header {
+  font-size: 19px;
+  font-weight: 700;
+  color: #e0e7ff;
+  margin-bottom: 14px;
+}
+.feature-wireframe > div {
+  padding: 14px;
+  border: 1px solid #67e8f944;
+  border-radius: 12px;
+}
+.feature-wireframe-result {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.feature-wireframe-result span {
+  display: block;
+  background: #18233c;
+  padding: 12px;
+  border-radius: 8px;
+}
+.feature-workspace .product-card p {
+  margin-block: 10px;
+}
+.feature-workspace .implementation-flow li {
+  flex-basis: 130px;
+}
+.feature-workspace [role="tabpanel"] {
+  outline-offset: 4px;
+}
+.feature-workspace summary {
+  list-style: disclosure-closed;
+}
+.feature-workspace details[open] > summary {
+  list-style: disclosure-open;
+}
+@media (max-width: 650px) {
+  .feature-next {
+    grid-template-columns: 1fr;
+  }
+  .feature-next .product-actions {
+    margin: 0;
+  }
+  .feature-next button {
+    width: 100%;
+  }
+  .feature-workspace .product-header {
+    padding: 20px;
+  }
+  .feature-workspace .implementation-tabs button {
+    flex: 1 1 120px;
+  }
+}
