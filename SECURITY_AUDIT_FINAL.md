@@ -86,7 +86,7 @@ The full browser regression found an existing fresh-feature handoff problem: a n
 
 Work is isolated on the security branch. No Firebase CLI deployment, deploy token, service-account key request, temporary tunnel or destructive production test was used. The existing Hosting Actions workflows are preserved, with security header preparation added. Publishing Hosting does not by itself deploy a separate Node/Cloud Run/execution gateway runtime.
 
-At the time of this report, GitHub Actions API inspection is forbidden and this workspace's HTTP proxy rejects the permanent URL. Those are workspace verification restrictions, not evidence that Firebase App Check or the site is failing. Branch/PR publication status is reported separately when observed.
+At the time of this report, GitHub Actions API inspection is forbidden and this workspace's HTTP proxy rejects the permanent URL. Those are workspace verification restrictions, not evidence that Firebase App Check or the site is failing. Hardening code commit `bc4f79e` was pushed successfully to `origin/security/owasp-hardening`. Draft PR creation was attempted normally and outside the sandbox; both GitHub GraphQL requests were forbidden. No PR number or successful CI result can be claimed. Open https://github.com/Abhay9935/devmentor-ai/compare/main...security/owasp-hardening?expand=1 to review/create the PR. The permanent Firebase URL updates only after reviewed changes reach main and the Hosting workflow succeeds.
 
 Before production sign-off:
 
