@@ -1,3 +1,5 @@
+import { logServerFailure } from "./server/securityLog";
+import { securityHeaders } from "./security/headers.mjs";
 import 'dotenv/config';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -9,6 +11,9 @@ function geminiApiPlugin(): Plugin {
     name: 'gemini-api-plugin',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        if (req.url?.startsWith('/sandbox/')) {
+          for (const [key, value] of Object.entries(securityHeaders({ sandbox: true }))) res.setHeader(key, value);
+        }
         if (req.url?.startsWith('/api/integrations/')) {
           const {handlePracticeIntegration}=await import('./server/integrations/handler.ts');
           await handlePracticeIntegration(req,res);
@@ -20,37 +25,37 @@ function geminiApiPlugin(): Plugin {
             const { handleGenerateBlueprintRequest } = await import('./server/apiHandler.ts');
             await handleGenerateBlueprintRequest(req, res);
           } catch (err: any) {
-            console.error('[geminiApiPlugin] Blueprint middleware error:', err);
+            logServerFailure('[geminiApiPlugin] Blueprint middleware error:', err);
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: false, error: err.message }));
+            res.end(JSON.stringify({ success: false, error: 'The API service is unavailable.' }));
           }
         } else if (req.url === '/api/project-assistant' || req.url?.startsWith('/api/project-assistant?')) {
           try {
             const { handleProjectAssistantRequest } = await import('./server/assistantHandler.ts');
             await handleProjectAssistantRequest(req, res);
           } catch (err: any) {
-            console.error('[geminiApiPlugin] Assistant middleware error:', err);
+            logServerFailure('[geminiApiPlugin] Assistant middleware error:', err);
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: false, error: err.message }));
+            res.end(JSON.stringify({ success: false, error: 'The API service is unavailable.' }));
           }
         } else if (req.url === '/api/repository-audit' || req.url?.startsWith('/api/repository-audit?')) {
           try {
             const { handleRepositoryAuditRequest } = await import('./server/repositoryAuditHandler.ts');
             await handleRepositoryAuditRequest(req, res);
           } catch (err: any) {
-            console.error('[geminiApiPlugin] Repository audit middleware error:', err);
+            logServerFailure('[geminiApiPlugin] Repository audit middleware error:', err);
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: false, error: err.message }));
+            res.end(JSON.stringify({ success: false, error: 'The API service is unavailable.' }));
           }
         } else if (req.url === '/api/notifications/project-created' || req.url?.startsWith('/api/notifications/project-created?')) {
           try {
             const { handleProjectNotificationRequest } = await import('./server/notificationHandlers.ts');
             await handleProjectNotificationRequest(req, res);
           } catch (err: any) {
-            console.error('[notifications] Project event middleware error:', err);
+            logServerFailure('[notifications] Project event middleware error:', err);
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ success: false, error: 'Notification event failed.' }));
@@ -60,7 +65,7 @@ function geminiApiPlugin(): Plugin {
             const { handleAchievementSyncRequest } = await import('./server/notificationHandlers.ts');
             await handleAchievementSyncRequest(req, res);
           } catch (err: any) {
-            console.error('[notifications] Achievement sync middleware error:', err);
+            logServerFailure('[notifications] Achievement sync middleware error:', err);
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ success: false, error: 'Achievement sync failed.' }));
