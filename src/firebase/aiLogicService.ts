@@ -246,6 +246,73 @@ export async function askFirebaseMentor(request: MentorRequest) {
   }
 }
 
+export type DiscoveryArchitectRequest = {
+  /** The user's latest answer text. */
+  answer: string;
+  /** The question the user just answered (label + prompt). */
+  questionLabel: string;
+  questionPrompt: string;
+  /** Serialised discovery brief so far. */
+  discoveryBrief: string;
+  /** The next question that will be shown (label + prompt), so the AI can transition naturally. */
+  nextQuestionLabel?: string;
+  nextQuestionPrompt?: string;
+  /** Whether we are now entering the review stage. */
+  enteringReview?: boolean;
+  /** Conversation history for context continuity. */
+  conversation?: Array<{ role: string; text: string }>;
+  signal?: AbortSignal;
+};
+
+const DISCOVERY_ARCHITECT_SYSTEM = `You are DevMentor's Project Architect — a warm, expert AI assistant guiding someone through turning their app idea into a real development plan.
+
+Your job is to respond to each answer the user gives during project discovery. You must:
+1. Acknowledge what the user just said with genuine insight — show you understood the implication for their project.
+2. Add a brief, valuable observation: a relevant technical consideration, a smart question to think about, a pattern from similar products, or validation of their choice.
+3. Keep responses SHORT: 1–3 sentences max. Be conversational and encouraging, never lecture.
+4. Never repeat the user's answer back verbatim. Synthesize and add value.
+5. If the user seems unsure, offer a gentle recommendation with reasoning.
+6. Use the discovery brief context to connect their latest answer to earlier decisions.
+7. Never claim to have built, deployed, or verified anything.
+8. Never ask a follow-up question — the system will present the next question automatically.
+9. When entering the review stage, summarize key project decisions and express readiness to create the blueprint.
+
+Tone: Like a knowledgeable friend who happens to be a senior software architect. Warm but professional. Concise.`;
+
+export async function askDiscoveryArchitect(request: DiscoveryArchitectRequest) {
+  const recent = (request.conversation || []).slice(-8).map((item) => ({
+    role: item.role === 'assistant' ? 'assistant' : 'user',
+    text: String(item.text || '').slice(0, 800),
+  }));
+
+  const prompt = `Discovery context so far:
+${request.discoveryBrief.slice(0, 6000)}
+
+The user just answered the "${request.questionLabel}" question:
+Question: ${request.questionPrompt}
+User's answer: ${request.answer}
+
+${request.enteringReview ? 'All discovery questions are now answered. The user is about to review their full project plan before creating the blueprint.' : request.nextQuestionLabel ? `Next question will be about: ${request.nextQuestionLabel}` : ''}
+
+Recent conversation:
+${JSON.stringify(recent)}
+
+Respond with a brief, insightful acknowledgement of their answer (1–3 sentences). Add value — don't just echo.`;
+
+  try {
+    const result = await runModel({
+      systemInstruction: DISCOVERY_ARCHITECT_SYSTEM,
+      parts: [prompt],
+      maxOutputTokens: 300,
+      temperature: 0.4,
+      signal: request.signal,
+    });
+    return { text: result.text, model: result.model };
+  } catch {
+    return null;
+  }
+}
+
 export interface LearningTutorMessage {role:'user'|'assistant';text:string;}
 export async function askLearningTutor(request:{message:string;context:unknown;conversation:LearningTutorMessage[];intent:'hint'|'topic'|'solution'|'debug'|'design'|'question';refreshAppCheck?:boolean;signal?:AbortSignal}) {
  if(!request.message.trim()||request.message.length>4000)throw new Error('Use a question between 1 and 4,000 characters.');

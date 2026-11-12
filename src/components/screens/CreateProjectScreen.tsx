@@ -17,7 +17,10 @@ import type {
 } from "../../types/blueprint";
 import { useAuth } from "../../firebase/authContext";
 import { createProjectWithBlueprint } from "../../firebase/firestoreService";
-import { generateBlueprintWithFirebaseAI } from "../../firebase/aiLogicService";
+import {
+  generateBlueprintWithFirebaseAI,
+  askDiscoveryArchitect,
+} from "../../firebase/aiLogicService";
 import { session } from "../../utils/browserStorage";
 import { userFacingError } from "../../utils/userFacingError";
 import {
@@ -52,6 +55,9 @@ import {
   projectFromDiscovery,
   validGeneratedBlueprint,
 } from "../discovery/discoveryProject";
+import {
+  discoveryBrief,
+} from "../discovery/discoveryEngine";
 import "../../styles/discovery.css";
 
 interface CreateProjectScreenProps {
@@ -85,6 +91,9 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({
     name: string;
   } | null>(null);
   const [referenceBusy, setReferenceBusy] = useState(false);
+  const [aiResponses, setAiResponses] = useState<Record<string, string>>({});
+  const [aiThinking, setAiThinking] = useState(false);
+  const aiAbortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const questionRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
