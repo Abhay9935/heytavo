@@ -24,7 +24,7 @@ export const PageNavigationBar: React.FC<{ currentScreen: ScreenId; canGoBack: b
   const parent = parentScreen[currentScreen];
   const backLabel = canGoBack ? 'Back' : parent ? `Back to ${labels[parent]}` : 'Back';
   return (
-    <div className="mb-5 py-2 px-1 -mx-1 rounded-2xl bg-slate-950/55 backdrop-blur-xl flex flex-col gap-2" aria-label="Page navigation">
+    <div className={`${currentScreen === 'login' ? 'mb-6' : 'mb-5'} py-2 px-1 -mx-1 rounded-2xl bg-slate-950/55 backdrop-blur-xl flex flex-col gap-2`} aria-label="Page navigation">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button onClick={onBack} disabled={!canGoBack && !parent} className="min-h-10 px-3 rounded-xl glass-panel flex items-center gap-2 text-xs text-slate-300 hover:text-white disabled:opacity-40" aria-label={backLabel}>
           <ArrowLeft className="w-4 h-4" /> {backLabel}

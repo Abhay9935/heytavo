@@ -436,7 +436,14 @@ html[data-devmentor-theme="light"] .spatial-app select { background:rgba(255,255
 .dm-logo-orbit-labels span { position:absolute; padding:.35rem .55rem; border-radius:.58rem; border:1px solid rgba(129,140,248,.18); background:rgba(5,7,14,.74); backdrop-filter:blur(10px); font:600 9px var(--font-mono); color:#94a3b8; box-shadow:0 8px 22px rgba(0,0,0,.22); }
 .dm-logo-orbit-labels span:nth-child(1){left:0;top:10%}.dm-logo-orbit-labels span:nth-child(2){right:3%;top:18%}.dm-logo-orbit-labels span:nth-child(3){right:-1%;top:49%;color:#67e8f9}.dm-logo-orbit-labels span:nth-child(4){right:6%;bottom:10%}.dm-logo-orbit-labels span:nth-child(5){left:3%;bottom:13%}.dm-logo-orbit-labels span:nth-child(6){left:-2%;top:47%}
 .dm-logo-loading .dm-logo-mark { animation:dm-loading-pulse 2.2s ease-in-out infinite; }
-.dm-auth-hero { width:230px !important; height:230px !important; }
+.dm-logo.dm-auth-hero {
+  --dm-auth-hero-size: clamp(10rem, 23svh, 230px);
+  width: var(--dm-auth-hero-size);
+  height: var(--dm-auth-hero-size);
+}
+.dm-auth-wordmark { max-width: 100%; }
+.dm-auth-wordmark .dm-logo-mark { flex-shrink: 0; }
+.dm-auth-wordmark .dm-logo-wordmark { white-space: normal; }
 html[data-devmentor-theme="light"] .dm-logo-wordmark strong { color:#111827; }
 html[data-devmentor-theme="light"] .dm-logo-wordmark small { color:#64748b; }
 @keyframes dm-hero-float { 0%,100%{translate:0 0} 50%{translate:0 -7px} }

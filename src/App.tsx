@@ -561,16 +561,17 @@ function AppContent() {
 
       {/* Main Workspace */}
       {isStandaloneScreen ? (
-        <main data-screen={currentScreen} className="flex-1 w-full">
-          {!['landing', 'create_project'].includes(currentScreen) && (
-            <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-10 pt-4">
-              <PageNavigationBar
-                currentScreen={currentScreen}
-                canGoBack={canGoBack}
-                onBack={goBack}
-                onNavigate={navigateTo}
-              />
-            </div>
+        <main
+          data-screen={currentScreen}
+          className={`flex-1 w-full ${currentScreen === 'login' ? 'mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6 lg:px-10' : ''}`}
+        >
+          {currentScreen === 'login' && (
+            <PageNavigationBar
+              currentScreen={currentScreen}
+              canGoBack={canGoBack}
+              onBack={goBack}
+              onNavigate={navigateTo}
+            />
           )}
           <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
             <Suspense fallback={<ScreenLoader />}>{renderActiveScreen()}</Suspense>
