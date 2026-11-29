@@ -1,25 +1,21 @@
-import { session } from '../../utils/browserStorage';
 import React from 'react';
 import {
   Sparkles,
   ShieldCheck,
   Database,
-  ArrowRight,
   AlertCircle,
   Key,
   LockKeyhole,
   Cloud,
 } from 'lucide-react';
 import { useAuth } from '../../firebase/authContext';
-import { ScreenId } from '../../types/blueprint';
 import { DevMentorLogo } from '../brand/DevMentorLogo';
 
 interface LoginScreenProps {
-  onNavigate: (screen: ScreenId) => void;
   redirectNotice?: string;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate, redirectNotice }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ redirectNotice }) => {
   const { signInWithGoogle, loading, authError, isConfigured, clearError } = useAuth();
 
   const handleSignIn = async () => {
@@ -112,8 +108,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate, redirectNo
           </button>
 
           <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-slate-600"><LockKeyhole className="w-3 h-3 text-emerald-400" /> Firebase ID tokens · owner-scoped Firestore rules</div>
-
-          <button onClick={() => onNavigate('landing')} className="mt-6 w-full py-2.5 text-xs text-slate-500 hover:text-slate-200 flex items-center justify-center gap-1">Back to DevMentor AI <ArrowRight className="w-3.5 h-3.5" /></button>
         </div>
       </section>
     </div>

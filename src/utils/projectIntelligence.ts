@@ -1,9 +1,8 @@
 import { storage } from './browserStorage';
 import type { Project, ScreenId } from '../types/blueprint';
-import type { CourseProgressRecord, PracticeProgressRecord } from '../firebase/academyService';
 import { readActivities } from './activityStore';
 
-export type RecommendationSource = 'Error Center' | 'Repository Scanner' | 'QA Failure' | 'Roadmap' | 'Architecture' | 'Deployment' | 'Learning' | 'UX';
+export type RecommendationSource = 'Error Center' | 'Repository Scanner' | 'QA Failure' | 'Roadmap' | 'Architecture' | 'Deployment' | 'UX';
 
 export interface NextActionRecommendation {
   title: string;
@@ -18,13 +17,6 @@ export interface NextActionRecommendation {
   source: RecommendationSource;
 }
 
-export interface SmartNotification {
-  id: string;
-  title: string;
-  description: string;
-  severity: 'critical' | 'warning' | 'info' | 'success';
-  screen: ScreenId;
-}
 
 export const qaStatusKey = (userId: string, projectId: string) => `devmentor_qa_status:${userId}:${projectId}`;
 export const deploymentStatusKey = (userId: string, projectId: string) => `devmentor_deployment_checks:${userId}:${projectId}`;
@@ -82,8 +74,6 @@ export function deriveNextAction(params: {
   project: Project;
   userId?: string | null;
   repositoryReport?: any | null;
-  courseProgress?: Record<string, CourseProgressRecord>;
-  practiceProgress?: Record<string, PracticeProgressRecord>;
 }): NextActionRecommendation {
   const { project, userId, repositoryReport } = params;
   const recordedError = unresolvedRecentError(userId, project.id);
@@ -92,7 +82,7 @@ export function deriveNextAction(params: {
     return {
       title: 'Resolve the latest application error',
       why: recordedError?.detail || lastError?.message || 'DevMentor recorded an application error. Blocking errors take priority before new feature work.',
-      where: 'Mentor AI Lab → Error Decoder',
+      where: 'AI Experiments → Error Decoder',
       difficulty: 'Medium', effort: '10–30 min', prerequisites: ['Copy the exact error message and reproduction steps'],
       definitionOfDone: 'The error no longer reproduces and the affected screen loads normally.',
       verify: 'Repeat the exact action that previously failed and confirm there is no new error.',
@@ -164,24 +154,12 @@ export function deriveNextAction(params: {
       return {
         title: 'Work through the production launch checklist',
         why: `${total - done} documented launch checks are still unverified.`,
-        where: 'Release Pipeline', difficulty: 'Medium', effort: '20–60 min', prerequisites: ['Stable core workflow', 'No known blocking QA failures'],
+        where: 'Deploy', difficulty: 'Medium', effort: '20–60 min', prerequisites: ['Stable core workflow', 'No known blocking QA failures'],
         definitionOfDone: 'Every documented launch gate is explicitly verified.',
         verify: 'Confirm all checklist items are checked and perform a final production smoke test.',
         screen: 'deployment', source: 'Deployment',
       };
     }
-  }
-
-  const completedLessons = Object.values(params.courseProgress || {}).filter((item) => item.completed).length;
-  if (completedLessons === 0) {
-    return {
-      title: 'Complete one project-relevant learning lesson',
-      why: 'There is no recorded completed learning activity yet, so a short foundation lesson can reduce trial-and-error during implementation.',
-      where: 'Learning Universe', difficulty: 'Easy', effort: '10–20 min', prerequisites: [],
-      definitionOfDone: 'Complete one lesson relevant to the stack or current project blocker.',
-      verify: 'Return to the project and explain or apply one concept from the lesson.',
-      screen: 'learn', source: 'Learning',
-    };
   }
 
   return {
@@ -192,34 +170,4 @@ export function deriveNextAction(params: {
     verify: 'Test the same flow on desktop and mobile, including keyboard interaction where relevant.',
     screen: 'uiux_planner', source: 'UX',
   };
-}
-
-export function deriveNotifications(params: { project: Project; userId?: string | null; repositoryReport?: any | null }): SmartNotification[] {
-  const { project, userId, repositoryReport } = params;
-  const items: SmartNotification[] = [];
-  const activeError = unresolvedRecentError(userId, project.id);
-  if (activeError) items.push({ id:`error:${activeError.id}`, title:'Unresolved application error', description:activeError.detail || activeError.title, severity:'critical', screen:'error_center' });
-  const serious = highRepositoryFindings(repositoryReport);
-  serious.slice(0, 3).forEach((finding: any, index: number) => items.push({
-    id: `repo:${finding.id || index}`,
-    title: `${finding.severity} repository finding`,
-    description: finding.title || finding.problem || 'Review the latest repository finding.',
-    severity: finding.severity === 'Critical' ? 'critical' : 'warning',
-    screen: 'repository_health',
-  }));
-
-  if (userId) {
-    const qa = readStatusMap<'todo' | 'passed' | 'failed'>(qaStatusKey(userId, project.id));
-    const failed = Object.entries(qa).filter(([, status]) => status === 'failed');
-    if (failed.length) items.push({ id: 'qa:failed', title: `${failed.length} QA scenario${failed.length === 1 ? '' : 's'} failing`, description: 'Fix failed scenarios before treating the build as release-ready.', severity: 'critical', screen: 'testing' });
-
-    const checks = readStatusMap<boolean>(deploymentStatusKey(userId, project.id));
-    const total = project.blueprint.deployment.preLaunchChecklist.length;
-    const done = Object.values(checks).filter(Boolean).length;
-    if (total && done < total) items.push({ id: 'deployment:incomplete', title: 'Release checklist incomplete', description: `${total - done} launch gate${total - done === 1 ? '' : 's'} still need verification.`, severity: 'info', screen: 'deployment' });
-  }
-
-  if (!repositoryReport) items.push({ id: 'repo:missing', title: 'Repository has not been scanned', description: 'Connect and scan the repository when you have code worth reviewing.', severity: 'info', screen: 'repository_health' });
-
-  return items.slice(0, 6);
 }

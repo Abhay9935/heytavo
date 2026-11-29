@@ -46,7 +46,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
 
   const openProject = (project: Project) => {
     onSelectProject(project);
-    onNavigate('dashboard');
+    onNavigate('project_overview');
   };
 
   const askAboutProject = (project: Project) => {
@@ -76,7 +76,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
       <header className="rounded-[30px] p-6 sm:p-8 border border-indigo-400/15 bg-[linear-gradient(135deg,rgba(30,27,75,.78),rgba(2,6,23,.97)_55%,rgba(8,47,73,.52))] relative overflow-hidden">
         <div className="absolute -right-12 -top-16 w-72 h-72 rounded-full bg-cyan-500/8 blur-3xl" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="max-w-2xl"><div className="text-[10px] uppercase tracking-[.25em] text-cyan-300">PROJECT LIBRARY</div><h1 className="text-3xl sm:text-4xl font-bold text-white mt-2">Every saved build in one place.</h1><p className="text-xs text-slate-400 mt-3 leading-6">Create, edit, switch, pause, complete, archive, reopen, or delete projects. Changes are persisted to your owner-protected Firebase records.</p></div>
+          <div className="max-w-2xl"><h1 className="text-3xl sm:text-4xl font-bold text-white mt-2">Workspaces</h1><p className="text-xs text-slate-400 mt-3 leading-6">Open or manage your saved projects.</p></div>
           <button onClick={() => onNavigate('create_project')} className="min-h-11 px-5 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 border border-violet-300/20 text-xs font-semibold text-white flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> New Project</button>
         </div>
       </header>

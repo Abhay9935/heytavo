@@ -5,7 +5,7 @@ const nodes = [
   ['Code','code'],
   ['Deploy','deploy'],
   ['Security','security'],
-  ['Learn','learn'],
+  ['Roadmap','roadmap'],
   ['AI','ai'],
 ] as const;
 

@@ -1,5 +1,7 @@
 # Practice diagnostics, GitHub and Codeforces
 
+The standalone Practice screen was retired. This is a reference for the retained backend integration endpoints and their setup.
+
 The permanent website remains https://devblueprint-ai-abk-1022.web.app. Firebase Hosting serves the frontend; authenticated integrations run on the optional Node gateway described in [c-runner-hosting.md](c-runner-hosting.md). Pushing main deploys the frontend through the existing GitHub Action. It does not provision an OAuth App, Render service or Judge0 account.
 
 ## What the editor does
@@ -69,6 +71,6 @@ Recent candidates must match handle, contest, index, timestamp after the assiste
 
 ## Verification and production limits
 
-`npm run test:practice` covers diagnostic parsing/safe fixes, real JS/TS parser diagnostics, GitHub OAuth state/UID isolation, exact source writes, conflict races/version paths, protected branches/PRs, credential/path restrictions, official Codeforces routes/rate cache/language/time matching and authenticated HTTP boundaries. `AUDIT_PRACTICE_ONLY=1 npm run test:browser` checks actual rendered editor markers, navigation, fix consent, stale markers, real JS parser/runtime mapping, public failures, controlled GitHub and Codeforces dialogs, clipboard, mobile and refresh. Controlled provider fixtures are not live external writes/submissions.
+`npm run test:practice` covers diagnostic parsing/safe fixes, real JS/TS parser diagnostics, GitHub OAuth state/UID isolation, exact source writes, conflict races/version paths, protected branches/PRs, credential/path restrictions, official Codeforces routes/rate cache/language/time matching and authenticated HTTP boundaries. Controlled provider fixtures are not live external writes/submissions.
 
 A genuine live GitHub publish requires the OAuth App/backend and a learner-approved repository. A genuine Codeforces verdict requires a reachable official API and a real manual official submission. Judge0 still requires its separately hosted/configured service. Never report these live behaviors verified just because the frontend or fixture tests passed. No passwords or deployment credentials need to be shared in chat.

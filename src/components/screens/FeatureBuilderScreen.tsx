@@ -51,6 +51,7 @@ export const FeatureBuilderScreen: React.FC<{
       prefill = storage.getItem(prefillKey);
     if (prefill) {
       storage.removeItem(prefillKey);
+      storage.removeItem(key + ":stage");
       return newFeatureDraft(prefill);
     }
     try {

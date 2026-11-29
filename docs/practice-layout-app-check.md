@@ -1,5 +1,7 @@
 # Practice layout and App Check investigation
 
+Historical record from before the standalone Learn and Practice screens were retired. The project UI/UX design reference remains available under Blueprints.
+
 The production website remains https://devblueprint-ai-abk-1022.web.app. Changes publish through main and the existing GitHub Actions workflow; no direct Firebase deployment is required.
 
 ## Layout

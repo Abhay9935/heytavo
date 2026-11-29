@@ -252,7 +252,7 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
     .locator(".product-task-layout article h2")
     .filter({ hasText: "first end-to-end vertical slice" })
     .waitFor();
-  // Preserve operational workspaces, including the default design library.
+  // Preserve operational workspaces and the contextual design reference.
   for (const [route, label, heading] of [
     [
       "uiux_planner",
@@ -266,6 +266,10 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
   ] as const) {
     await page.goto(`${base}/?screen=${route}`);
     await page.getByRole("tab", { name: label, exact: true }).click();
+    if (route === "uiux_planner") {
+      await page.getByRole("heading", { name: "UI/UX System", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Design reference", exact: true }).click();
+    }
     if (route === "testing" || route === "deployment")
       assert.ok((await page.getByRole("tabpanel").innerText()).length > 200);
     else

@@ -149,10 +149,10 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
     "Neon PostgreSQL",
   ])
     assert.ok(prompt.includes(part), `Stuck context includes ${part}`);
-  await page.goto(`${base}/?screen=dashboard`);
+  await page.goto(`${base}/?screen=project_overview`);
   await page.locator('[data-dashboard-layout="learning"]').waitFor();
   assert.ok(
-    await page.getByText(/not connected to its operational data/).count(),
+    await page.getByText(/describes the planned application/).count(),
   );
   await page.goto(`${base}/?screen=ai_tools`);
   await page

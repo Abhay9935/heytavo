@@ -345,7 +345,7 @@ export async function runLandingChecks(page: Page, base: string) {
     await page.goto(`${base}/?screen=landing`);
     await page.locator("#landing-hero-title").waitFor();
     const layout = await page.evaluate(() => {
-      const next = document.querySelector("#problem")!.getBoundingClientRect();
+      const next = document.querySelector("#workflow")!.getBoundingClientRect();
       const actions = [
         ...document.querySelectorAll(".landing-hero-actions button"),
       ].map((n) => n.getBoundingClientRect());

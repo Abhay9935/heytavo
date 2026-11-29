@@ -1,5 +1,7 @@
 # Learn, Practice and Design upgrade
 
+Historical record from before the standalone Learn and Practice screens were retired. The project UI/UX design reference remains available under Blueprints.
+
 Extends the existing routes, authentication, Firebase AI Logic and progress services. Existing project discovery, blueprints, languages and publishing workflow remain compatible.
 
 ## 1. Files created

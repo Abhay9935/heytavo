@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Project, ScreenId } from "../../types/blueprint";
 import { getProductPlan } from "../../project/productPlan";
 import "../../styles/playbook.css";
@@ -33,9 +33,7 @@ export function ProductDashboard({
           </button>
         </div>
         <p className="product-note">
-          Build progress: {done}/{plan.tasks.length} tasks marked complete.
-          Product workflow panels below describe the application you are
-          building; they are not connected to its operational data.
+          Build progress: {done}/{plan.tasks.length} tasks complete. The workflow below describes the planned application.
         </p>
         <label className="product-role-label">
           View workflow for
@@ -74,7 +72,6 @@ export function ProductDashboard({
                   {w.items.map((s) => (
                     <div key={s} className="product-board-column">
                       <strong>{s}</strong>
-                      <p className="product-note">No connected records</p>
                     </div>
                   ))}
                 </div>
@@ -102,18 +99,6 @@ export function ProductDashboard({
                     <li key={i}>{s}</li>
                   ))}
                 </ul>
-              )}
-              {w.kind === "ai" && (
-                <p className="product-empty">
-                  No generated insight yet. Define context and validate a real
-                  model response in your application before displaying advice.
-                </p>
-              )}
-              {w.kind === "data" && (
-                <p className="product-empty">
-                  No live data source is connected. Implement the documented
-                  ownership and access contract first.
-                </p>
               )}
               <button type="button" onClick={() => onNavigate(w.action.screen)}>
                 {w.action.label} →

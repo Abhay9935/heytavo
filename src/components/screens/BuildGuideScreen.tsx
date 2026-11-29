@@ -107,25 +107,9 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
   const sendToMentor = (step: BuildGuidanceStep) => {
     const prompt = `Guide me through this Build With DevMentor step for ${project.title}: ${step.title}. Explain WHAT, WHY, WHERE and HOW one step at a time. My expected result is: ${step.expectedResult.join(' | ')}. Do not claim it is complete until I verify it.`;
     try {
-      storage.setItem('devmentor_copilot_prefill_global', prompt);
+      storage.setItem(`devmentor_copilot_prefill:${project.ownerId || 'anonymous'}:${project.id}`, prompt);
     } catch {}
     onNavigate('ai_copilot');
-  };
-
-  const openRecommendedTool = (step: BuildGuidanceStep) => {
-    const query = step.phase === 'frontend' || step.phase === 'backend'
-      ? 'Cursor'
-      : step.phase === 'database' || step.phase === 'authentication'
-        ? 'Firebase'
-        : step.phase === 'ai'
-          ? 'Mentor AI'
-          : step.phase === 'deployment'
-            ? 'Firebase'
-            : step.recommendedTool.name.split(/[+/]/)[0].trim();
-    try {
-      storage.setItem('devmentor_ai_tool_prefill', query);
-    } catch {}
-    onNavigate('ai_tools');
   };
 
   return (
@@ -217,7 +201,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
               </div>
 
               <section className="rounded-2xl border border-cyan-400/12 bg-cyan-500/[.025] p-4 sm:p-5 min-w-0">
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4"><div className="min-w-0"><div className="text-[9px] uppercase tracking-[.18em] text-cyan-300">RECOMMENDED TOOL</div><div className="flex flex-wrap items-center gap-2 mt-1"><div className="text-sm font-bold text-white">{step.recommendedTool.name}</div><span className="px-2 py-0.5 rounded-md border border-cyan-400/12 bg-cyan-500/5 text-[8px] uppercase text-cyan-200">{step.recommendedTool.difficulty}</span></div><div className="text-[10px] text-cyan-100/80 mt-1">Best for: {step.recommendedTool.bestFor}</div></div><button onClick={() => openRecommendedTool(step)} className="shrink-0 px-3 py-2 rounded-xl border border-cyan-400/15 text-[10px] text-cyan-100">Open Tool</button></div>
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4"><div className="min-w-0"><div className="text-[9px] uppercase tracking-[.18em] text-cyan-300">RECOMMENDED TOOL</div><div className="flex flex-wrap items-center gap-2 mt-1"><div className="text-sm font-bold text-white">{step.recommendedTool.name}</div><span className="px-2 py-0.5 rounded-md border border-cyan-400/12 bg-cyan-500/5 text-[8px] uppercase text-cyan-200">{step.recommendedTool.difficulty}</span></div><div className="text-[10px] text-cyan-100/80 mt-1">Best for: {step.recommendedTool.bestFor}</div></div><button onClick={() => onNavigate('ai_tools')} className="shrink-0 px-3 py-2 rounded-xl border border-cyan-400/15 text-[10px] text-cyan-100">Open Tool</button></div>
                 <p className="text-[10px] text-slate-400 leading-5 mt-3">{step.recommendedTool.reason}</p>
                 <div className="grid md:grid-cols-3 gap-2 mt-4"><Small title="WHERE TO USE" items={[step.recommendedTool.whereToUse]} /><Small title="INPUT REQUIRED" items={step.recommendedTool.inputRequired} /><Small title="EXPECTED OUTPUT" items={step.recommendedTool.expectedOutput} /></div>
                 {step.recommendedTool.alternative && <div className="text-[9px] text-slate-600 mt-3">Alternative: {step.recommendedTool.alternative}</div>}

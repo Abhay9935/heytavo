@@ -4,6 +4,13 @@ import { resolveScreenId, type CanonicalScreenId } from './screenRegistry';
 import { storage } from '../utils/browserStorage';
 
 const depth = () => Number.isSafeInteger(history.state?.devmentorDepth) ? Math.max(0, history.state.devmentorDepth) : 0;
+const updateScreenUrl = (url: URL, screen: CanonicalScreenId) => {
+  url.searchParams.set('screen', screen);
+  for (const key of ['q', 'difficulty', 'topic', 'language', 'status', 'page', 'problem', 'course', 'lesson']) {
+    url.searchParams.delete(key);
+  }
+};
+
 const initialScreen = () => {
   const params = new URLSearchParams(location.search);
   return resolveScreenId(params.has('screen') ? params.get('screen') : storage.getItem('devmentor_current_screen')) || 'landing';
@@ -15,7 +22,7 @@ export function useScreenNavigation() {
 
   useEffect(() => {
     const url = new URL(location.href);
-    url.searchParams.set('screen', initialScreen());
+    updateScreenUrl(url, initialScreen());
     history.replaceState({ ...history.state, devmentorDepth: depth() }, '', url);
     const onPop = () => {
       updateScreen(resolveScreenId(new URLSearchParams(location.search).get('screen')) || 'landing');
@@ -30,11 +37,7 @@ export function useScreenNavigation() {
     if (!target) return;
     const url = new URL(location.href);
     if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
-    url.searchParams.set('screen', target);
-    if (target !== 'practice') {
-      ['q', 'difficulty', 'topic', 'language', 'status', 'page', 'problem'].forEach((key) => url.searchParams.delete(key));
-    }
-    if (target !== 'learn') ['course', 'lesson'].forEach((key) => url.searchParams.delete(key));
+    updateScreenUrl(url, target);
     const nextDepth = replace ? depth() : depth() + 1;
     history[replace ? 'replaceState' : 'pushState']({ ...history.state, devmentorDepth: nextDepth }, '', url);
     setDepth(nextDepth);

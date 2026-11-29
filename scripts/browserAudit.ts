@@ -1,7 +1,4 @@
 import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
-import {runPracticeLayoutChecks} from './practiceLayoutBrowser';
-import {runSmartPracticeChecks} from './smartPracticeBrowser';
-import {runLearningStudioChecks} from './learningStudioBrowser';
 import {runImplementationGuideChecks} from './implementationGuideBrowser';
 import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
@@ -14,7 +11,6 @@ import { chromium, type Page } from 'playwright-core';
 import { createServer, loadConfigFromFile, mergeConfig } from 'vite';
 import { generateCustomBlueprint } from '../src/utils/blueprintGenerator';
 import { createEmptyBlueprint } from '../src/data/emptyProject';
-import { academyCourses } from '../src/data/academy/learningCatalog';
 import { screenRegistry, type CanonicalScreenId } from '../src/navigation/screenRegistry';
 
 const root = process.cwd();
@@ -29,7 +25,8 @@ const config = await loadConfigFromFile({ command: 'serve', mode: 'development' 
 assert.ok(config);
 const server = await createServer(mergeConfig(config.config, {
   configFile: false, root, logLevel: 'warn',
-  server: { port, host: '127.0.0.1', strictPort: true },
+  cacheDir: '.debug/vite-browser-audit',
+  server: { port, host: '127.0.0.1', strictPort: true, hmr: false },
   plugins: [{ name: 'isolated-audit-services', enforce: 'pre', load(id: string) {
     if (id === `${root}/src/firebase/projectWorkspaceStateService.ts`) return `
       const key=(uid,pid)=>'__audit_workspace:'+uid+':'+pid;
@@ -50,19 +47,9 @@ const server = await createServer(mergeConfig(config.config, {
       const key=uid=>'__audit_design:'+uid;
       export const getDesignWorkspace=async uid=>parseDesignWorkspace(JSON.parse(localStorage.getItem(key(uid))||'null'));
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
-    if(id===`${root}/src/firebase/academyService.ts`)return `
-      import {nextNativePracticeProgress} from '/src/utils/practiceProgress.ts';
-      export async function recordNativePracticeResult(uid,problemId,language,accepted){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');const all=read('practice',uid);const next=nextNativePracticeProgress(all[problemId],problemId,language,accepted);write('practice',uid,{...all,[problemId]:next});return next;}
-      const read=(kind,uid)=>JSON.parse(localStorage.getItem('__audit_academy:'+kind+':'+uid)||'{}');
-      const write=(kind,uid,value)=>localStorage.setItem('__audit_academy:'+kind+':'+uid,JSON.stringify(value));
-      export const getCourseProgress=async uid=>read('courses',uid);
-      export async function saveCourseProgress(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');write('courses',uid,{...read('courses',uid),[value.courseId+':'+value.lessonId]:{...value,lastOpenedAt:new Date().toISOString(),...(value.completed?{completedAt:new Date().toISOString()}: {})}});}
-      export const getPracticeProgress=async uid=>read('practice',uid);
-      export async function savePracticeProgress(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');write('practice',uid,{...read('practice',uid),[value.problemId]:{...value,lastOpenedAt:new Date().toISOString()}});}
-      export const getPracticeSubmissions=async uid=>Object.values(read('submissions',uid));
-      export async function recordPracticeSubmission(uid,value){if(window.__AUDIT_ACADEMY_ERROR__)throw new Error('Audit: academy save denied');const id=String(Date.now());write('submissions',uid,{...read('submissions',uid),[id]:{...value,id,submittedAt:new Date().toISOString()}});}`;
-    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
+    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function askDiscoveryArchitect(){throw new Error('Live architect unavailable in browser fixture');}
       export async function askLearningTutor(request){window.__AUDIT_TUTOR_REQUESTS__=[...(window.__AUDIT_TUTOR_REQUESTS__||[]),request];if(window.__AUDIT_TUTOR_ERROR__){const kind=window.__AUDIT_TUTOR_ERROR__;if(kind===true)throw new Error('Live AI is temporarily unavailable.');const entries={setup:[403,'SERVICE_DISABLED','ai/api-not-enabled'],'app-check':[401,'APP_CHECK_TOKEN_INVALID','ai/fetch-error'],quota:[429,'RESOURCE_EXHAUSTED','ai/fetch-error'],model:[404,'NOT_FOUND','ai/fetch-error']};const [status,reason,code]=entries[kind]||[500,'UNKNOWN','ai/fetch-error'];throw Object.assign(new Error('Provider rejected fixture request'),{code,customErrorData:{status,errorDetails:[{reason}]}});}return {text:'Tutor fixture: '+request.intent+' — '+(request.context.problemTitle||request.context.currentLesson||request.context.selectedDesign?.title||'topic'),model:'audit-model'};}
       export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
       export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
@@ -96,7 +83,7 @@ let featureAnswer = '{}';
 let labMode = 'success';
 let blueprintMode = 'success';
 const watch = (page: Page) => {
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
   page.on('console', (message) => { const text=message.text(); const expectedBlueprint503=blueprintMode==='unavailable'&&text.includes('503'); if (message.type() === 'error' && !text.includes('Audit: save denied') && !expectedBlueprint503 && !(text.includes('503') && message.location().url.endsWith('/api/code-execution')) && !(text.includes('409') && message.location().url.endsWith('/api/integrations/github/push')) && !(blueprintMode==='network-failure'&&text.includes('net::ERR_FAILED'))) errors.push(text); });
 };
 async function ready(page: Page, screen: string) {
@@ -108,7 +95,9 @@ async function ready(page: Page, screen: string) {
 
 async function qualityFlows(page: Page) {
   await page.setViewportSize({width:1440,height:1000});
-  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
+  await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');
+  await page.getByLabel('Active project').selectOption('audit-alpha');
+  await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByLabel('Experiment name',{exact:true}).fill('Owner access experiment');
   await page.getByLabel('Goal',{exact:true}).fill('Validate project ownership in a safe review');
   await page.getByLabel('Expected output',{exact:true}).fill('An ownership review and verification plan');
@@ -160,7 +149,7 @@ async function qualityFlows(page: Page) {
   assert.ok(await page.getByPlaceholder('Tell Mentor AI what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
-  assert.ok((await page.locator('main textarea').first().inputValue()).includes('Audit output A'));
+  assert.ok((await page.getByLabel('Feature request', { exact: true }).inputValue()).includes('Audit output A'));
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));
   await page.getByRole('button',{name:'Save experiment',exact:true}).click();
@@ -240,19 +229,19 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_PRACTICE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_LEARNING_ONLY === '1';
-  const learningOnly = process.env.AUDIT_LEARNING_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
-  for (const mode of onlyFlows ? ['populated'] : ['populated', 'empty', 'malformed']) {
+  for (const mode of onlyFlows ? ['populated'] : ['empty', 'malformed', 'populated']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-    await context.addInitScript(({ fixtures, mode }) => {
-      if (window.top !== window.self) return;
-      sessionStorage.removeItem('__audit_project_state_read');
-      window.addEventListener('audit-project-state-read', (event) => sessionStorage.setItem('__audit_project_state_read', (event as CustomEvent<{projectId:string}>).detail.projectId));
+    await context.addInitScript(({ fixtures, mode, origin }) => {
+      if (window.top !== window.self || location.origin !== origin) return;
+      window.addEventListener('audit-project-state-read', (event) => {
+        Reflect.set(window, '__AUDIT_PROJECT_STATE_READ__', (event as CustomEvent<{ projectId: string }>).detail.projectId);
+      });
       Object.assign(window, { __AUDIT_PROJECTS__: mode === 'empty' ? [] : mode === 'malformed' ? [{ id: 'audit-alpha', ownerId: 'audit-user', title: 'Legacy project', blueprint: { overview: { recommendedStack: null }, pages: [null, {}], frontend: { componentTree: [null, {}] }, backend: { endpoints: null }, database: { tables: [{}] }, roadmap: [{}, null], uiux: null, deployment: { primaryPlatform: null } } }] : fixtures, __AUDIT_FEATURE_ANSWER__: '{}', __AUDIT_LAB_MODE__: 'success', __AUDIT_BLUEPRINT_MODE__: 'success' });
-      if (mode === 'malformed') for (const [key, value] of Object.entries({ devmentor_sidebar_collapsed_groups: 'null', devmentor_ai_toolkit: 'null', devmentor_ai_recent: '{}', 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
-    }, { fixtures, mode });
+      if (mode === 'malformed') for (const [key, value] of Object.entries({ 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
+    }, { fixtures, mode, origin: base });
     await context.route('**/api/**', (route) => {
       const url=route.request().url();
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='network-failure')return route.abort('failed');
@@ -268,8 +257,6 @@ try {
     const page = await context.newPage(); watch(page);
     if(process.env.AUDIT_FEATURE_ONLY==='1'){try{await runFeatureWorkspaceChecks(page,base);}catch(error){await page.screenshot({path:'.debug/feature-workspace/failure.png',fullPage:true});await writeFile('.debug/feature-workspace/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_GUIDE_ONLY==='1'){try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:'.debug/implementation-guide/failure.png',fullPage:true});await writeFile('.debug/implementation-guide/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
-    if(process.env.AUDIT_PRACTICE_ONLY==='1'){try{await runSmartPracticeChecks(page,base);await runPracticeLayoutChecks(page,base);}catch(error){await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());console.log('BROWSER ERRORS',errors);throw error;}await context.close();continue;}
-    if(learningOnly){try{await runLearningStudioChecks(page,base);}catch(error){await page.screenshot({path:'.debug/learning-upgrade/failure.png',fullPage:true});await writeFile('.debug/learning-upgrade/failure.txt',await page.locator('main').innerText());throw error;}await context.close();continue;}
     if(productOnly){
       await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');
       await completeDiscovery(page,'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.','Notes Companion');
@@ -279,17 +266,25 @@ try {
     for (const id of ids) {
       await page.goto(`${base}/?screen=${id}`, { waitUntil: 'domcontentloaded' });
       await ready(page, id === 'login' ? 'dashboard' : id);
-      if (mode === 'empty' && id === 'error_center') assert.equal(await page.evaluate(() => sessionStorage.getItem('__audit_project_state_read')), null, 'Global Error Center must not request project state without a selected project');
+      if (mode === 'empty' && id === 'error_center') assert.equal(await page.evaluate(() => Reflect.get(window, '__AUDIT_PROJECT_STATE_READ__') ?? null), null, 'Global Error Center must not request project state without a selected project');
       const widths = mode === 'populated' ? [1920, 1440, 1280, 1024, 768, 430, 390, 360] : [1440];
       for (const width of widths) {
         await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${mode}/${id} overflows at ${width}px`);
+        const overflow = await page.evaluate(() => {
+          if (document.documentElement.scrollWidth <= innerWidth + 1) return [];
+          return Array.from(document.querySelectorAll('header *, main *'))
+            .filter((node) => node.getBoundingClientRect().right > innerWidth + 1)
+            .slice(0, 6).map((node) => node instanceof HTMLElement ? node.className : node.tagName);
+        });
+        assert.deepEqual(overflow, [], `${mode}/${id} overflows at ${width}px`);
         if(mode==='populated'&&['landing','dashboard','ai_lab','error_center','architecture_spec','build_guide','profile','settings'].includes(id)&&[360,1440].includes(width)) {await mkdir('.debug/screenshots',{recursive:true});await page.screenshot({path:`.debug/screenshots/${id}-${width}.png`,animations:'disabled'});}
       }
       results.push({ mode, id, heading: await page.locator('main h1').allTextContents(), widths });
     }
     if (mode === 'empty') {
-      await page.addInitScript((project) => { if (window.top === window.self) Object.assign(window, { __AUDIT_PROJECTS__: [project] }); }, { ...fixtures[0], blueprint: createEmptyBlueprint(), blueprintStatus: 'missing' });
+      await page.evaluate((project) => {
+        localStorage.setItem('__audit_cloud_projects', JSON.stringify([project]));
+      }, { ...fixtures[0], blueprint: createEmptyBlueprint(), blueprintStatus: 'missing' });
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.getByRole('alert').filter({ hasText: 'saved blueprint for Audit Alpha is unavailable' }).waitFor();
       assert.equal(await page.getByRole('heading', { name: 'Select a project for Dashboard.' }).count(), 0, 'Missing blueprint must not erase the selected project');
@@ -299,20 +294,24 @@ try {
     if (mode === 'populated') {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
+      const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
+      assert.deepEqual((await primaryNav.getByRole('button').allTextContents()).map(label => label.trim()),
+        ['Dashboard', 'Workspaces', 'Blueprints', 'AI Mentor', 'Roadmap', 'Deploy', 'Settings']);
       const links = await page.locator('[data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
-        if (!await link.isVisible()) await link.locator('xpath=ancestor::section').locator('.dm-nav-section-head').click();
         await link.click(); await ready(page, id);
         assert.equal(new URL(page.url()).searchParams.get('screen'), id);
       }
-      await page.locator('[data-screen-link="profile"]').click(); await ready(page, 'profile');
+      await page.getByRole('button', { name: 'Account profile' }).click(); await ready(page, 'profile');
       await page.locator('[data-screen-link="settings"]').click(); await ready(page, 'settings');
       await page.goBack(); await ready(page, 'profile'); await page.goForward(); await ready(page, 'settings');
       await page.reload(); await ready(page, 'settings');
-      await page.locator('[data-screen-link="practice"]').click(); await ready(page, 'practice');
-      assert.equal(new URL(page.url()).searchParams.get('screen'), 'practice');
-      await page.reload(); await ready(page, 'practice');
+      await page.goto(`${base}/?screen=practice&problem=legacy`); await ready(page, 'projects');
+      assert.equal(new URL(page.url()).searchParams.get('screen'), 'projects');
+      assert.equal(new URL(page.url()).searchParams.has('problem'), false);
+      await page.goto(`${base}/?screen=learn&course=legacy`); await ready(page, 'build_guide');
+      assert.equal(new URL(page.url()).searchParams.has('course'), false);
       await page.goto(`${base}/?screen=vibe_workspace`); await ready(page, 'vibe_workspace');
       await page.locator('main textarea').first().fill('<main>Alpha draft only</main>');
       await page.locator('header select').selectOption('audit-beta'); await ready(page, 'vibe_workspace');
@@ -366,11 +365,14 @@ try {
       blueprintMode='success';
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'success' }));
 
-      await page.locator('[data-screen-link="learn"]').click(); await ready(page, 'learn');
-      await page.evaluate((target) => { localStorage.setItem('devmentor_academy_target',target); window.dispatchEvent(new CustomEvent('devmentor-content-target',{detail:{screen:'learn'}})); }, `${academyCourses[0].id}:${academyCourses[0].lessons[0].id}`);
-      await page.getByRole('heading', { name: academyCourses[0].lessons[0].title, exact: true }).waitFor();
-      await page.reload(); await ready(page, 'learn');
-      await page.getByRole('heading', { name: academyCourses[0].lessons[0].title, exact: true }).waitFor();
+      await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
+      await page.getByRole('button', { name: 'Open workspace' }).click(); await ready(page, 'project_overview');
+      await page.getByRole('button', { name: 'Search DevMentor', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Search DevMentor' }).fill('Audit Beta');
+      await page.getByRole('button', { name: /Audit Beta.*Workspace/ }).click();
+      await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
+      await page.reload(); await ready(page, 'project_overview');
+      await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
       // Phone drawer, notification popover and export controls remain reachable.
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.setViewportSize({ width: 360, height: 640 });
@@ -378,7 +380,7 @@ try {
       await menu.click();
       assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
       for(let i=0;i<45;i++)await page.keyboard.press('Tab');
-      assert.ok(await page.evaluate(()=>Boolean(document.querySelector('.dm-sidebar')?.contains(document.activeElement))),'Drawer must contain keyboard focus');
+      assert.ok(await page.evaluate(()=>Boolean(document.querySelector('#workspace-navigation')?.contains(document.activeElement))),'Drawer must contain keyboard focus');
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
       assert.ok(await menu.evaluate(node=>node===document.activeElement),'Focus returns to the menu button');
@@ -391,12 +393,16 @@ try {
       await page.getByRole('button', { name: 'Download', exact: true }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
-      await runDiscoveryChecks(page, base, async mode => { blueprintMode = mode; await page.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode); });
+      const discoveryPage = await context.newPage(); watch(discoveryPage);
+      await runDiscoveryChecks(discoveryPage, base, async mode => {
+        blueprintMode = mode;
+        await discoveryPage.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode);
+      });
+      await discoveryPage.close();
       const productPage = await context.newPage(); watch(productPage);
       await runProductPlaybookChecks(productPage, base);
       await runImplementationGuideChecks(productPage, base);
       await productPage.close();
-      const learningPage=await context.newPage();watch(learningPage);await runLearningStudioChecks(learningPage,base);await learningPage.close();
     }
     await context.close();
   }
@@ -407,6 +413,25 @@ try {
   await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
   const page = await context.newPage(); watch(page);
   await page.goto(`${base}/?screen=architecture_spec`); await ready(page, 'login');
+  for (const [width, height] of [[1366, 768], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.locator('main[data-screen="login"]').evaluate((main) => {
+      const nav = main.querySelector('[aria-label="Page navigation"]')!.getBoundingClientRect();
+      const header = document.querySelector('.spatial-header')!.getBoundingClientRect();
+      const [identity, google] = Array.from(main.querySelectorAll('section'), (card) => card.getBoundingClientRect());
+      const firstCard = Math.min(identity.top, google.top);
+      return {
+        gap: firstCard - nav.bottom,
+        headerClearance: nav.top - header.bottom,
+        aligned: identity.top === google.top && identity.height === google.height,
+        stackGap: identity.top - google.bottom,
+      };
+    });
+    assert.equal(layout.gap, 24);
+    assert.ok(layout.headerClearance >= 0);
+    if (width >= 768) assert.equal(layout.aligned, true);
+    else assert.equal(layout.stackGap, 20);
+  }
   await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'architecture_spec');
   await context.close();
   // The public CTA starts discovery immediately. Sign-in is deferred until save,

@@ -333,6 +333,7 @@ export type ScreenId =
   | 'login'
   | 'create_project'
   | 'dashboard'
+  | 'project_overview'
   | 'architecture_spec'
   | 'specification'
   | 'pages_planner'

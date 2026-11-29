@@ -8,9 +8,9 @@ import { useAuth } from '../../firebase/authContext';
 import { deleteReadNotification, loadNotificationPage, markNotificationRead, markNotificationsRead } from '../../firebase/notificationService';
 import { NotificationItem } from '../notifications/NotificationItem';
 
-type FilterId='all'|'unread'|'important'|'product_update'|'learning'|'projects'|'security'|'achievements';
-const filters:Array<[FilterId,string]>=[['all','All'],['unread','Unread'],['important','Important'],['product_update','Product Updates'],['learning','Learning'],['projects','Projects'],['security','Security'],['achievements','Achievements']];
-const match=(item:AppNotification,filter:FilterId)=>filter==='all'||(filter==='unread'&&!item.read)||(filter==='important'&&(item.category==='important'||item.priority==='critical'||item.priority==='high'))||(filter==='projects'&&['project','repository'].includes(item.category))||(filter==='achievements'&&item.category==='achievement')||item.category===filter as NotificationCategory;
+type FilterId='all'|'unread'|'important'|'product_update'|'projects'|'security';
+const filters:Array<[FilterId,string]>=[['all','All'],['unread','Unread'],['important','Important'],['product_update','Product Updates'],['projects','Projects'],['security','Security']];
+const match=(item:AppNotification,filter:FilterId)=>filter==='all'||(filter==='unread'&&!item.read)||(filter==='important'&&(item.category==='important'||item.priority==='critical'||item.priority==='high'))||(filter==='projects'&&['project','repository'].includes(item.category))||item.category===filter as NotificationCategory;
 
 export const NotificationsScreen:React.FC<{onNavigate:(screen:ScreenId)=>void}> = ({onNavigate}) => {
   const {user}=useAuth(); const [items,setItems]=useState<AppNotification[]>([]); const [cursor,setCursor]=useState<QueryDocumentSnapshot<DocumentData>>(); const [hasMore,setHasMore]=useState(false); const [loading,setLoading]=useState(true); const [filter,setFilter]=useState<FilterId>('all'); const [notice,setNotice]=useState('');

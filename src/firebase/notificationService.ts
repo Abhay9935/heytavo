@@ -4,16 +4,12 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import type { AppNotification, ProductUpdate } from '../types/notifications';
-import type { ScreenId } from '../types/blueprint';
-
-const VALID_SCREENS = new Set<ScreenId>([
-  'landing','login','create_project','dashboard','architecture_spec','specification','pages_planner','frontend_planner','backend_planner','database_planner','auth_planner','uiux_planner','learn','courses','practice','code_editor','projects','skills','profile','achievements','analytics','settings','ai_tools','ai_copilot','ai_lab','prompt_generator','build_guide','roadmap','security','testing','deployment','repository_health','project_doctor','error_center','feature_builder','vibe_workspace','notifications','whats_new',
-]);
+import { resolveScreenId, screenAliases, type CanonicalScreenId } from '../navigation/screenRegistry';
 
 const toIso = (value: any) => value?.toDate ? value.toDate().toISOString() : value instanceof Date ? value.toISOString() : typeof value === 'string' ? value : new Date().toISOString();
 const mapNotification = (snapshot: QueryDocumentSnapshot<DocumentData>): AppNotification => {
   const data = snapshot.data();
-  const screen = VALID_SCREENS.has(data.actionScreen as ScreenId) ? data.actionScreen as ScreenId : undefined;
+  const screen = isSafeNotificationScreen(data.actionScreen) ? data.actionScreen : undefined;
   return {
     id:snapshot.id,userId:String(data.userId||''),title:String(data.title||''),message:String(data.message||''),
     category:data.category,priority:data.priority,channel:data.channel||'in_app',read:Boolean(data.read),actionLabel:data.actionLabel?String(data.actionLabel):undefined,
@@ -65,7 +61,9 @@ export async function loadProductUpdates(pageSize=30):Promise<ProductUpdate[]> {
   if(!isFirebaseConfigured||!db)return [];
   const q=query(collection(db,'productUpdates'),where('published','==',true),orderBy('publishedAt','desc'),limit(pageSize));
   const snap=await getDocs(q);
-  return snap.docs.map((item)=>{const data=item.data();return {id:item.id,title:String(data.title||''),summary:String(data.summary||''),description:String(data.description||''),category:data.category,version:data.version?String(data.version):undefined,actionScreen:VALID_SCREENS.has(data.actionScreen as ScreenId)?data.actionScreen:undefined,published:true,publishedAt:toIso(data.publishedAt)};});
+  return snap.docs.map((item)=>{const data=item.data();return {id:item.id,title:String(data.title||''),summary:String(data.summary||''),description:String(data.description||''),category:data.category,version:data.version?String(data.version):undefined,actionScreen:isSafeNotificationScreen(data.actionScreen)?data.actionScreen:undefined,published:true,publishedAt:toIso(data.publishedAt)};});
 }
 
-export function isSafeNotificationScreen(value:unknown):value is ScreenId { return VALID_SCREENS.has(value as ScreenId); }
+export function isSafeNotificationScreen(value: unknown): value is CanonicalScreenId {
+  return typeof value === 'string' && !Object.hasOwn(screenAliases, value) && resolveScreenId(value) !== null;
+}

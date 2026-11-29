@@ -1,57 +1,22 @@
-import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, FolderKanban, Home, LayoutDashboard, MoreHorizontal, X } from 'lucide-react';
-import type { ScreenId } from '../../types/blueprint';
-import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 
-import { screenRegistry, screenAliases, screenLabels as labels } from '../../navigation/screenRegistry';
-
-export const parentScreen = Object.fromEntries([...Object.entries(screenRegistry).filter(([id]) => id !== 'landing').map(([id, entry]) => [id, entry.parent]), ...Object.entries(screenAliases)]) as Partial<Record<ScreenId, ScreenId>>;
-
-function breadcrumbTrail(screen: ScreenId): ScreenId[] {
-  const chain: ScreenId[] = [];
-  let cursor: ScreenId | undefined = screen;
-  const seen = new Set<ScreenId>();
-  while (cursor && !seen.has(cursor)) {
-    seen.add(cursor); chain.unshift(cursor); cursor = parentScreen[cursor];
-  }
-  if (chain[0] !== 'landing') chain.unshift('landing');
-  return chain;
+interface PageNavigationBarProps {
+  canGoBack: boolean;
+  onBack: () => void;
+  onHome: () => void;
 }
 
-export const PageNavigationBar: React.FC<{ currentScreen: ScreenId; canGoBack: boolean; onBack: () => void; onNavigate: (screen: ScreenId) => void }> = ({ currentScreen, canGoBack, onBack, onNavigate }) => {
-  if (currentScreen === 'landing') return null;
-  const crumbs = breadcrumbTrail(currentScreen);
-  const parent = parentScreen[currentScreen];
-  const backLabel = canGoBack ? 'Back' : parent ? `Back to ${labels[parent]}` : 'Back';
+export function PageNavigationBar({ canGoBack, onBack, onHome }: PageNavigationBarProps) {
   return (
-    <div className={`${currentScreen === 'login' ? 'mb-6' : 'mb-5'} py-2 px-1 -mx-1 rounded-2xl bg-slate-950/55 backdrop-blur-xl flex flex-col gap-2`} aria-label="Page navigation">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button onClick={onBack} disabled={!canGoBack && !parent} className="min-h-10 px-3 rounded-xl glass-panel flex items-center gap-2 text-xs text-slate-300 hover:text-white disabled:opacity-40" aria-label={backLabel}>
-          <ArrowLeft className="w-4 h-4" /> {backLabel}
-        </button>
-        <div className="flex items-center gap-1.5">
-          <button onClick={() => onNavigate('landing')} className="min-h-10 px-3 rounded-xl border border-white/5 bg-black/10 text-xs text-slate-400 hover:text-white flex items-center gap-1.5"><Home className="w-3.5 h-3.5" /> Home</button>
-          <button onClick={() => onNavigate('dashboard')} className="min-h-10 px-3 rounded-xl border border-white/5 bg-black/10 text-xs text-slate-400 hover:text-white flex items-center gap-1.5"><LayoutDashboard className="w-3.5 h-3.5" /> Dashboard</button>
-        </div>
-      </div>
-      <nav className="flex items-center gap-1 text-[10px] text-slate-600 overflow-x-auto" aria-label="Breadcrumb">
-        {crumbs.map((crumb, index) => <React.Fragment key={crumb}><button onClick={() => onNavigate(crumb)} aria-current={crumb === currentScreen ? 'page' : undefined} className={`whitespace-nowrap hover:text-violet-200 ${crumb === currentScreen ? 'text-slate-300 font-semibold' : ''}`}>{labels[crumb]}</button>{index < crumbs.length - 1 && <ChevronRight className="w-3 h-3 shrink-0" />}</React.Fragment>)}
+    <div className="mb-[24px] flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-slate-950/55 py-2 backdrop-blur-xl" aria-label="Page navigation">
+      <button onClick={onBack} className="glass-panel flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs text-slate-300 hover:text-white">
+        <ArrowLeft className="size-4" /> {canGoBack ? 'Back' : 'Back to Home'}
+      </button>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-slate-400">
+        <button onClick={onHome} className="hover:text-violet-200">Home</button>
+        <ChevronRight className="size-3" aria-hidden="true" />
+        <span aria-current="page" className="font-medium text-slate-200">Sign In</span>
       </nav>
     </div>
   );
-};
-
-export const MobileBottomNav: React.FC<{ currentScreen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ currentScreen, onNavigate }) => {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const main: Array<[ScreenId, string, React.ComponentType<{ className?: string }>]> = [['landing','Home',Home],['dashboard','Dashboard',LayoutDashboard],['ai_copilot','AI',DevMentorLogoIcon],['projects','Projects',FolderKanban]];
-  const more: Array<[ScreenId,string]> = [['build_guide','Build Guide'],['notifications','Notifications'],['whats_new',"What's New"],['learn','Learn'],['practice','Practice'],['vibe_workspace','Vibe Workspace'],['project_doctor','Project Doctor'],['error_center','Error Center'],['repository_health','Repository'],['roadmap','Roadmap'],['achievements','Achievements'],['settings','Settings']];
-  return <>
-    {moreOpen && <div className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={() => setMoreOpen(false)}><div className="absolute bottom-20 inset-x-3 glass-panel rounded-2xl p-3" onClick={(e)=>e.stopPropagation()}><div className="flex items-center justify-between px-2 py-1 text-xs font-semibold text-white">More destinations <button onClick={()=>setMoreOpen(false)} aria-label="Close more menu"><X className="w-4 h-4" /></button></div><div className="grid grid-cols-2 gap-2 mt-2">{more.map(([id,label])=><button key={id} onClick={()=>{onNavigate(id);setMoreOpen(false);}} className={`min-h-12 rounded-xl border text-xs ${currentScreen===id?'border-violet-400/30 bg-violet-500/12 text-violet-100':'border-white/5 bg-black/10 text-slate-400'}`}>{label}</button>)}</div></div></div>}
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 spatial-header border-t border-white/5 flex items-stretch justify-around px-1" aria-label="Mobile navigation">
-      {main.map(([id,label,Icon])=><button key={id} onClick={()=>onNavigate(id)} aria-current={currentScreen===id?'page':undefined} className={`min-w-0 flex-1 flex flex-col items-center justify-center gap-1 text-[9px] ${currentScreen===id?'text-violet-200':'text-slate-500'}`}><Icon className="w-4 h-4" /><span>{label}</span></button>)}
-      <button onClick={()=>setMoreOpen(true)} className="min-w-0 flex-1 flex flex-col items-center justify-center gap-1 text-[9px] text-slate-500"><MoreHorizontal className="w-4 h-4" /><span>More</span></button>
-    </nav>
-  </>;
-};
-
-export { labels as screenLabels };
+}

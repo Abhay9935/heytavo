@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Compass, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Compass, X } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
 import { storage } from '../../utils/browserStorage';
 
@@ -41,7 +41,7 @@ export function ProjectOnboardingGuide({
     { id: 'brief', title: 'Review the project brief', description: 'Confirm requirements, user behavior, validation, and acceptance criteria.', screen: 'specification' },
     { id: 'architecture', title: 'Review the architecture', description: 'Understand the major system decisions and boundaries before building.', screen: 'architecture_spec' },
     { id: 'roadmap', title: 'Review the roadmap', description: 'See the implementation sequence and the evidence required to finish each task.', screen: 'roadmap' },
-    { id: 'build', title: 'Start the first implementation task', description: 'Use Build With DevMentor for the first guided, verifiable build step.', screen: 'build_guide' },
+    { id: 'build', title: 'Start the first implementation task', description: 'Use the implementation guide for the first verifiable build step.', screen: 'build_guide' },
   ], []);
   const [state, setState] = useState<OnboardingState>(() => readState(key));
 
@@ -68,7 +68,7 @@ export function ProjectOnboardingGuide({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentScreen, key]);
 
-  if (state.skipped) return null;
+  if (state.skipped || currentScreen !== 'project_overview') return null;
   const completed = new Set(state.completed);
   completed.add('project');
   const done = steps.filter((step) => completed.has(step.id)).length;
@@ -95,26 +95,6 @@ export function ProjectOnboardingGuide({
             <X className="mr-1 inline h-3.5 w-3.5" /> Skip tour
           </button>
         </div>
-      </div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-5">
-        {steps.map((step, index) => {
-          const isDone = completed.has(step.id);
-          const isNext = nextStep.id === step.id;
-          return (
-            <button
-              key={step.id}
-              disabled={!step.screen || isDone}
-              onClick={() => step.screen && onNavigate(step.screen)}
-              className={`min-w-0 rounded-xl border p-2.5 text-left ${isDone ? 'border-emerald-400/12 bg-emerald-500/[.035]' : isNext ? 'border-violet-400/20 bg-violet-500/[.05]' : 'border-white/5 bg-black/15'} disabled:cursor-default`}
-              aria-label={`${index + 1}. ${step.title}${isDone ? ' complete' : ''}`}
-            >
-              <div className="flex items-center gap-2">
-                {isDone ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" /> : <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/10 text-[8px] text-slate-500">{index + 1}</span>}
-                <span className={`truncate text-[9px] ${isDone ? 'text-emerald-100' : isNext ? 'text-violet-100' : 'text-slate-500'}`}>{step.title}</span>
-              </div>
-            </button>
-          );
-        })}
       </div>
     </section>
   );

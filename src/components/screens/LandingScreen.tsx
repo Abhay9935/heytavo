@@ -5,10 +5,8 @@ import { LandingNav } from '../landing/LandingNav';
 import { HeroSection } from '../landing/HeroSection';
 import { IdeaDemo } from '../landing/IdeaDemo';
 import { DeveloperPipeline } from '../landing/DeveloperPipeline';
-import { ProductShowcase } from '../landing/ProductShowcase';
-import { MentorDemo, RepositorySection } from '../landing/MentorGrowthRepo';
+import { MentorSection, RepositorySection } from '../landing/MentorProduction';
 import { FinalCTA } from '../landing/FinalCTA';
-import { ProblemSection } from '../landing/ProblemSection';
 
 interface LandingScreenProps { onNavigate:(screen:ScreenId)=>void; }
 
@@ -18,11 +16,9 @@ export const LandingScreen:React.FC<LandingScreenProps>=({onNavigate})=>{
     <div className="landing-noise" aria-hidden="true"/>
     <LandingNav onNavigate={onNavigate}/>
     <HeroSection onNavigate={onNavigate}/>
-    <ProblemSection/>
     <DeveloperPipeline onNavigate={navigate}/>
     <IdeaDemo onNavigate={navigate}/>
-    <ProductShowcase onNavigate={navigate}/>
-    <MentorDemo onNavigate={navigate}/>
+    <MentorSection onNavigate={navigate}/>
     <RepositorySection onNavigate={navigate}/>
     <FinalCTA onNavigate={onNavigate}/>
   </div>;

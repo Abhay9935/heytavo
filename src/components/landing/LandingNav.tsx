@@ -5,7 +5,7 @@ import { useAuth } from '../../firebase/authContext';
 import { DevMentorLogo } from '../brand/DevMentorLogo';
 
 const anchors = [
-  ['workflow','How it works'],['product','Product'],['mentor-demo','Mentor AI'],['repository','Production'],
+  ['workflow','How it works'],['mentor-demo','AI Mentor'],['repository','Production'],
 ] as const;
 
 export const LandingNav: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = ({ onNavigate }) => {
@@ -34,7 +34,7 @@ export const LandingNav: React.FC<{ onNavigate:(screen:ScreenId)=>void }> = ({ o
         <button onClick={()=>onNavigate('create_project')} className="landing-nav-start">Start Building <span>→</span></button>
         <button ref={menuButton} aria-controls="landing-mobile-menu" onClick={()=>setOpen(v=>!v)} className="landing-nav-menu" aria-label="Toggle landing menu" aria-expanded={open}>{open?<X className="w-5 h-5"/>:<Menu className="w-5 h-5"/>}</button>
       </div>
-      {open&&<div id="landing-mobile-menu" className="landing-mobile-menu">{anchors.map(([id,label])=><button key={`${id}-${label}`} aria-current={activeAnchor===id?'location':undefined} onClick={()=>jump(id)}>{label}</button>)}{!user&&<button onClick={()=>{setOpen(false);onNavigate('login');}}>Sign In</button>}<button onClick={()=>{setOpen(false);onNavigate('create_project');}}>Start Building →</button></div>}
+      {open&&<div id="landing-mobile-menu" className="landing-mobile-menu">{anchors.map(([id,label])=><button key={`${id}-${label}`} aria-current={activeAnchor===id?'location':undefined} onClick={()=>jump(id)}>{label}</button>)}<button onClick={()=>{setOpen(false);onNavigate(user ? 'dashboard' : 'login');}}>{user ? 'Workspace' : 'Sign In'}</button><button onClick={()=>{setOpen(false);onNavigate('create_project');}}>Start Building →</button></div>}
     </div>
   </nav>;
 };

@@ -4,7 +4,8 @@ import { DesignDirection } from '../playbook/DesignDirection';
 import { getProductPlan } from '../../project/productPlan';
 import '../../styles/playbook.css';
 import { copyTextSafely } from '../../utils/copyText';
-import React, { useState } from 'react';
+import { storage } from '../../utils/browserStorage';
+import React, { useEffect, useState } from 'react';
 import { Palette, Type, Ruler, Eye, Smartphone, Copy, Check, LayoutGrid, AlertTriangle, MousePointer2, MessageSquareText, MonitorSmartphone } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 
@@ -33,4 +34,29 @@ const FontCard=({title,value}:{title:string;value?:string})=><div className="rou
 const ListPanel=({icon:Icon,title,rows}:{icon:any;title:string;rows:string[]})=><section className="rounded-3xl border border-white/6 bg-black/15 p-5"><div className="flex items-center gap-2 text-sm font-bold text-white"><Icon className="w-5 h-5 text-fuchsia-300"/>{title}</div><div className="space-y-2 mt-4">{rows.length?rows.map((x,i)=><div key={`${x}-${i}`} className="rounded-xl border border-white/5 bg-slate-950/60 p-3 text-[10px] text-slate-400"><span className="text-fuchsia-300 mr-2">{String(i+1).padStart(2,'0')}</span>{x}</div>):<Empty text="Not specified in blueprint."/>}</div></section>;
 const Empty=({text}:{text:string})=><div className="rounded-2xl border border-dashed border-white/8 p-5 text-[10px] text-slate-600 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0"/>{text}</div>;
 
-export const UIUXPlannerScreen:React.FC<{project:Project}>=(props)=>{const [view,setView]=useState<'library'|'project'>('library');return <><nav className="learning-studio studio-actions" aria-label="UI/UX workspaces"><button type="button" aria-pressed={view==='library'} onClick={()=>setView('library')}>Design library & learning</button>{props.project.id!==EMPTY_PROJECT_ID&&<button type="button" aria-pressed={view==='project'} onClick={()=>setView('project')}>Project visual system</button>}</nav>{view==='library'?<DesignLibrary projectTitle={props.project.title}/>:<ProjectVisualSystem {...props}/>}</>;};
+export function UIUXPlannerScreen({ project }: { project: Project }) {
+  const hasProject = project.id !== EMPTY_PROJECT_ID;
+  const [view, setView] = useState<'library' | 'project'>(() =>
+    hasProject && !storage.getItem('devmentor_design_target') ? 'project' : 'library',
+  );
+
+  useEffect(() => {
+    const openDesign = (event: Event) => {
+      if ((event as CustomEvent<{ screen?: string }>).detail?.screen === 'uiux_planner' && storage.getItem('devmentor_design_target')) {
+        setView('library');
+      }
+    };
+    window.addEventListener('devmentor-content-target', openDesign);
+    return () => window.removeEventListener('devmentor-content-target', openDesign);
+  }, []);
+
+  return (
+    <>
+      {hasProject && <nav className="learning-studio studio-actions" aria-label="UI/UX workspaces">
+        <button type="button" aria-pressed={view === 'project'} onClick={() => setView('project')}>Project visual system</button>
+        <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>Design reference</button>
+      </nav>}
+      {view === 'library' || !hasProject ? <DesignLibrary projectTitle={project.title} /> : <ProjectVisualSystem project={project} />}
+    </>
+  );
+}

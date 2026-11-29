@@ -1,5 +1,4 @@
 import type {ImplementationArea} from './project/implementationGuide';
-import {LearningContinuation} from './components/learning/LearningContinuation';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -15,8 +14,7 @@ import { AuthProvider, useAuth } from './firebase/authContext';
 import { deleteProjectForUser, getUserProjects, recordRoadmapProgress, updateProjectWithBlueprint } from './firebase/firestoreService';
 import { SpatialBackground } from './components/ui/SpatialBackground';
 import { DevMentorLogo } from './components/brand/DevMentorLogo';
-import { MobileBottomNav, PageNavigationBar, parentScreen } from './components/navigation/NavigationChrome';
-import { CopilotDock } from './components/copilot/CopilotDock';
+import { PageNavigationBar } from './components/navigation/NavigationChrome';
 import { ProjectOnboardingGuide } from './components/onboarding/ProjectOnboardingGuide';
 import { hydrateActivitiesFromFirestore, recordActivity, recordErrorActivity } from './utils/activityStore';
 import { hydrateProjectWorkspaceState } from './firebase/projectWorkspaceStateService';
@@ -33,6 +31,7 @@ const LandingScreen = screenRegistry.landing.component;
 const LoginScreen = screenRegistry.login.component;
 const CreateProjectScreen = screenRegistry.create_project.component;
 const DashboardScreen = screenRegistry.dashboard.component;
+const ProductDashboard = screenRegistry.project_overview.component;
 const ArchitectureSpecScreen = screenRegistry.architecture_spec.component;
 const SpecificationScreen = screenRegistry.specification.component;
 const PagesPlannerScreen = screenRegistry.pages_planner.component;
@@ -41,15 +40,10 @@ const BackendPlannerScreen = screenRegistry.backend_planner.component;
 const DatabasePlannerScreen = screenRegistry.database_planner.component;
 const AuthPlannerScreen = screenRegistry.auth_planner.component;
 const UIUXPlannerScreen = screenRegistry.uiux_planner.component;
-const AcademyScreen = screenRegistry.learn.component;
-const PracticeScreen = screenRegistry.practice.component;
 const ProjectsScreen = screenRegistry.projects.component;
-const SkillGalaxyScreen = screenRegistry.skills.component;
 const ProfileScreen = screenRegistry.profile.component;
-const AchievementsScreen = screenRegistry.achievements.component;
-const AnalyticsScreen = screenRegistry.analytics.component;
 const SettingsScreen = screenRegistry.settings.component;
-const AIToolsAdvisorScreen = screenRegistry.ai_tools.component;
+const ProjectTools = screenRegistry.ai_tools.component;
 const AICopilotScreen = screenRegistry.ai_copilot.component;
 const AIInnovationLabScreen = screenRegistry.ai_lab.component;
 const PromptGeneratorScreen = screenRegistry.prompt_generator.component;
@@ -125,15 +119,15 @@ class WorkspaceErrorBoundary extends React.Component<
 }
 
 const ProjectRequiredState: React.FC<{ screen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ screen, onNavigate }) => (
-  <>{screen==='dashboard'&&<LearningContinuation onNavigate={onNavigate}/>}<section className="max-w-3xl mx-auto my-10 rounded-[30px] border border-violet-400/15 bg-violet-500/[.035] p-8 text-center">
+  <section className="max-w-3xl mx-auto rounded-[30px] border border-violet-400/15 bg-violet-500/[.035] p-8 text-center">
     <div className="text-[10px] uppercase tracking-[.24em] text-violet-300">{screenLabels[screen]}</div>
     <h1 className="text-2xl font-bold text-white mt-3">Select a project for {screenLabels[screen]}.</h1>
-    <p className="text-xs text-slate-500 mt-3 leading-6">DevMentor will not fill project screens with sample architecture, fake progress, or invented readiness. Once you create a project, its saved blueprint and activity will appear here.</p>
+    <p className="text-xs text-slate-500 mt-3 leading-6">Open an existing workspace or create a project to get started.</p>
     <div className="flex flex-wrap justify-center gap-2 mt-6">
       <button onClick={() => onNavigate('create_project')} className="px-4 py-2.5 rounded-xl bg-violet-600 text-xs font-semibold text-white">Create Project</button>
-      <button onClick={() => onNavigate('projects')} className="px-4 py-2.5 rounded-xl border border-white/8 text-xs text-slate-300">Open Projects</button>
+      <button onClick={() => onNavigate('projects')} className="px-4 py-2.5 rounded-xl border border-white/8 text-xs text-slate-300">Open Workspaces</button>
     </div>
-  </section></>
+  </section>
 );
 
 const localProjectsKey = (userId: string) => `devmentor_local_projects:${userId}`;
@@ -188,25 +182,6 @@ function AppContent() {
   useEffect(() => {
     if (!user?.uid) return;
     hydrateActivitiesFromFirestore(user.uid).catch((error) => console.warn('Activity hydration failed:', error));
-  }, [user?.uid]);
-
-  useEffect(() => {
-    if (!user?.uid) return;
-    let timer: number | undefined;
-    const syncAchievements = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        try {
-          const token = await user.getIdToken();
-          await fetch('/api/notifications/sync-achievements', { method:'POST', headers:{ Authorization:`Bearer ${token}` } });
-        } catch (error) {
-          console.warn('Achievement notification sync failed without affecting activity:', error);
-        }
-      }, 1400);
-    };
-    window.addEventListener('devmentor-activity-changed', syncAchievements);
-    syncAchievements();
-    return () => { window.clearTimeout(timer); window.removeEventListener('devmentor-activity-changed', syncAchievements); };
   }, [user?.uid]);
 
   // Sync projects from Cloud Firestore when the authenticated account changes.
@@ -417,7 +392,7 @@ function AppContent() {
     setCurrentScreen(target);
   };
 
-  const goBack = () => navigateBack(parentScreen[currentScreen] || 'landing');
+  const goBack = () => navigateBack('landing');
 
   // Keep protected workspaces behind authentication loading, but never block the public landing page.
   // The landing navigation updates automatically if/when Firebase resolves an existing session.
@@ -452,10 +427,7 @@ function AppContent() {
         );
       case 'login':
         return (
-          <LoginScreen
-            onNavigate={navigateTo}
-            redirectNotice={redirectNotice}
-          />
+          <LoginScreen redirectNotice={redirectNotice} />
         );
       case 'create_project':
         return (
@@ -465,7 +437,9 @@ function AppContent() {
           />
         );
       case 'dashboard':
-        return <DashboardScreen project={activeProject} onNavigate={navigateTo} />;
+        return <DashboardScreen projects={userProjects} activeProject={activeProject} onSelectProject={handleSelectProject} onNavigate={navigateTo} />;
+      case 'project_overview':
+        return <ProductDashboard project={activeProject} onNavigate={navigateTo} />;
       case 'architecture_spec':
         return <ArchitectureSpecScreen project={activeProject} onNavigate={navigateTo} />;
       case 'specification':
@@ -482,26 +456,16 @@ function AppContent() {
         return implementation('authentication', <AuthPlannerScreen project={activeProject} />);
       case 'uiux_planner':
         return hasActiveProject ? implementation('uiux', <UIUXPlannerScreen project={activeProject} />) : <UIUXPlannerScreen project={activeProject} />;
-      case 'learn':
-        return <AcademyScreen onNavigate={navigateTo} activeProject={activeProject} />;
-      case 'practice':
-        return <PracticeScreen onNavigate={navigateTo} />;
       case 'projects':
         return <ProjectsScreen projects={userProjects} activeProject={activeProject} onSelectProject={handleSelectProject} onUpdateProject={handleUpdateActiveProject} onDeleteProject={handleDeleteProject} onNavigate={navigateTo} />;
-      case 'skills':
-        return <SkillGalaxyScreen projects={userProjects} activeProject={activeProject} onNavigate={navigateTo} />;
       case 'profile':
         return <ProfileScreen projects={userProjects} activeProject={activeProject} onNavigate={navigateTo} />;
-      case 'achievements':
-        return <AchievementsScreen projects={userProjects} />;
-      case 'analytics':
-        return <AnalyticsScreen projects={userProjects} />;
       case 'settings':
         return <SettingsScreen />;
       case 'ai_tools':
-        return <AIToolsAdvisorScreen project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
+        return <ProjectTools project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_copilot':
-        return <AICopilotScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
+        return <AICopilotScreen project={activeProject} />;
       case 'ai_lab':
         return implementation('ai', <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />);
       case 'prompt_generator':
@@ -540,8 +504,8 @@ function AppContent() {
     }
   };
 
-  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'error_center' || currentScreen === 'uiux_planner' ? activeProject.id : ''}`;
-  const isStandaloneScreen = currentScreen === 'landing' || currentScreen === 'login' || currentScreen === 'create_project';
+  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'dashboard' || currentScreen === 'error_center' || currentScreen === 'uiux_planner' ? activeProject.id : ''}`;
+  const isStandaloneScreen = screenRegistry[currentScreen].public;
 
   return (
     <div className="spatial-app min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -555,6 +519,7 @@ function AppContent() {
           allProjects={userProjects}
           onSelectProject={handleSelectProject}
           onOpenExport={() => setIsExportOpen(true)}
+          isSidebarOpen={isSidebarMobileOpen}
           onToggleSidebarMobile={() => setIsSidebarMobileOpen((prev) => !prev)}
         />
       )}
@@ -567,10 +532,9 @@ function AppContent() {
         >
           {currentScreen === 'login' && (
             <PageNavigationBar
-              currentScreen={currentScreen}
               canGoBack={canGoBack}
               onBack={goBack}
-              onNavigate={navigateTo}
+              onHome={() => navigateTo('landing')}
             />
           )}
           <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
@@ -583,17 +547,15 @@ function AppContent() {
           <Sidebar
             currentScreen={currentScreen}
             onNavigate={navigateTo}
-            activeProject={activeProject}
             isOpenMobile={isSidebarMobileOpen}
             onCloseMobile={() => setIsSidebarMobileOpen(false)}
           />
 
           {/* Sub-planner Viewport */}
-          <main data-workspace-scroll data-screen={currentScreen} className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 pb-24 md:pb-8 overflow-y-auto">
+          <main data-screen={currentScreen} className="flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
             {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
-            {hasActiveProject && activeProject.blueprintStatus === 'missing' && screenRegistry[currentScreen].requiresProject && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
-            {user?.uid && hasActiveProject && <ProjectOnboardingGuide userId={user.uid} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
-            <PageNavigationBar currentScreen={currentScreen} canGoBack={canGoBack} onBack={goBack} onNavigate={navigateTo} />
+            {hasActiveProject && activeProject.blueprintStatus === 'missing' && (currentScreen === 'dashboard' || screenRegistry[currentScreen].requiresProject) && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
+            {user?.uid && hasActiveProject && <ProjectOnboardingGuide key={`${user.uid}:${activeProject.id}`} userId={user.uid} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
             <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
               <Suspense fallback={<ScreenLoader />}>{renderActiveScreen()}</Suspense>
             </WorkspaceErrorBoundary>
@@ -601,8 +563,6 @@ function AppContent() {
         </div>
       )}
 
-      {user && !isStandaloneScreen && <MobileBottomNav currentScreen={currentScreen} onNavigate={navigateTo} />}
-      {user && hasActiveProject && !isStandaloneScreen && <CopilotDock key={`copilot:${user.uid}:${activeProject.id}`} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
 
       {/* Export Modal */}
       {hasActiveProject && <ExportModal

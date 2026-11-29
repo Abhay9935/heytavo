@@ -16,14 +16,28 @@ Beginners and fast-moving builders often know what they want to create but strug
 - Dedicated planners for frontend, backend, database, authentication, pages, UI/UX, specifications, and architecture.
 - Repository health/audit tooling, security controls, testing workflows, deployment guidance, error analysis, and project doctor views.
 - Firebase Google Sign-In and owner-scoped Firestore persistence.
-- Learning, practice, achievements, analytics, profile, settings, and notification experiences.
+- A development dashboard with recent workspaces, roadmap progress, and recorded project activity.
+- Contextual implementation guides and UI/UX references, account settings, and notifications.
 - Responsive dark/light interface with accessibility and reduced-motion support.
+
+## Workspace navigation
+
+| Module | What it contains |
+| --- | --- |
+| Dashboard | Active project, recent workspaces, progress, and development activity |
+| Workspaces | Saved projects, project overview, implementation guides, and browser-local draft files |
+| Blueprints | Architecture, specifications, API and data contracts, authentication, UI/UX, and project tools |
+| AI Mentor | Project-aware chat, prompt studio, and saved AI experiments |
+| Roadmap | Milestones, development tasks, and testing |
+| Deploy | Release planning, security checks, and repository health |
+
+Start a new blueprint through **New Project**. Search and the account controls are available from the workspace header. The workspace navigation opens from a drawer on smaller screens. See the [product cleanup audit](docs/product-cleanup-audit.md) for feature decisions and compatibility details.
 
 ## Technology stack
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, Motion, Lucide React |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide React |
 | Backend | Node.js 24, Express 4, TypeScript |
 | AI | Google GenAI SDK (`@google/genai`) |
 | Authentication | Firebase Authentication with Google provider |

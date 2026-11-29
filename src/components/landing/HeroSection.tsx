@@ -10,7 +10,6 @@ const pipeline = [
   "TEST",
   "SECURE",
   "DEPLOY",
-  "GROW",
 ];
 
 export const HeroSection: React.FC<{
@@ -31,7 +30,7 @@ export const HeroSection: React.FC<{
       <div className="landing-container landing-hero-grid">
         <div className="landing-hero-copy">
           <div className="landing-eyebrow landing-hero-eyebrow">
-            AI LABORATORY · DEVELOPER OS · COMMAND CENTER
+            AI DEVELOPER OPERATING SYSTEM
           </div>
           <h1 id="landing-hero-title">
             <span className="landing-hero-line">Build software</span>
@@ -41,7 +40,7 @@ export const HeroSection: React.FC<{
             </span>
           </h1>
           <p>
-            For developers and learners: turn your idea into a project
+            Turn your idea into a project
             architecture, guided implementation, and a tested launch plan. Build
             with project-aware AI in one workspace.
           </p>
@@ -70,11 +69,6 @@ export const HeroSection: React.FC<{
               See Live Workflow
             </MagneticButton>
           </div>
-          <div className="landing-trust-chip">
-            <span className="landing-live-dot" />
-            <strong>REAL PRODUCT DATA</strong>
-            <span>Real flows · No fake metrics</span>
-          </div>
         </div>
         <div className="landing-core-stage">
           <DevMentorCore3D />
@@ -83,7 +77,7 @@ export const HeroSection: React.FC<{
       <button
         type="button"
         className="landing-scroll-cue"
-        onClick={() => scrollTo("problem")}
+        onClick={() => scrollTo("workflow")}
         aria-label="Scroll to system overview"
       >
         <span className="landing-scroll-line">
