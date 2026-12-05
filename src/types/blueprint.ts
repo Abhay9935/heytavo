@@ -188,7 +188,7 @@ export interface RoadmapTask {
   definitionOfDone?: string;
   verificationMethod?: string;
   relatedScreen?: ScreenId;
-  source?: 'Original Blueprint' | 'Repository Scanner' | 'Security Controls' | 'QA Failure' | 'Mentor AI' | 'Build Guidance' | 'User Added Feature';
+  source?: 'Original Blueprint' | 'Repository Scanner' | 'Security Controls' | 'QA Failure' | 'Mentor AI' | 'HeyTavo' | 'Build Guidance' | 'User Added Feature';
 }
 
 export interface RoadmapPhase {

@@ -51,8 +51,8 @@ const server = await createServer(mergeConfig(config.config, {
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
       export async function askDiscoveryArchitect(){throw new Error('Live architect unavailable in browser fixture');}
       export async function askLearningTutor(request){window.__AUDIT_TUTOR_REQUESTS__=[...(window.__AUDIT_TUTOR_REQUESTS__||[]),request];if(window.__AUDIT_TUTOR_ERROR__){const kind=window.__AUDIT_TUTOR_ERROR__;if(kind===true)throw new Error('Live AI is temporarily unavailable.');const entries={setup:[403,'SERVICE_DISABLED','ai/api-not-enabled'],'app-check':[401,'APP_CHECK_TOKEN_INVALID','ai/fetch-error'],quota:[429,'RESOURCE_EXHAUSTED','ai/fetch-error'],model:[404,'NOT_FOUND','ai/fetch-error']};const [status,reason,code]=entries[kind]||[500,'UNKNOWN','ai/fetch-error'];throw Object.assign(new Error('Provider rejected fixture request'),{code,customErrorData:{status,errorDetails:[{reason}]}});}return {text:'Tutor fixture: '+request.intent+' — '+(request.context.problemTitle||request.context.currentLesson||request.context.selectedDesign?.title||'topic'),model:'audit-model'};}
-      export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('Mentor AI is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
-      export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
+      export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('HeyTavo is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
+      export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='HeyTavo Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
       export function AuthProvider({children}){const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);return React.createElement(C.Provider,{value:{user,loading:false,authError:null,isConfigured:true,clearError(){},signInWithGoogle:async()=>setUser(account),signOut:async()=>setUser(null)}},children)}export const useAuth=()=>React.useContext(C);`;
     if (id === `${root}/src/firebase/firestoreService.ts`) return `
@@ -88,7 +88,7 @@ const watch = (page: Page) => {
 };
 async function ready(page: Page, screen: string) {
   await page.locator(`main[data-screen="${screen}"]`).waitFor();
-  await page.waitForFunction(() => !document.body.innerText.includes('Loading your DevMentor workspace'));
+  await page.waitForFunction(() => !document.body.innerText.includes('Loading your HeyTavo workspace'));
   assert.equal(await page.getByText(/hit an unexpected error|could not finish loading/).count(), 0, `${screen} crashed`);
 }
 
@@ -104,7 +104,7 @@ async function qualityFlows(page: Page) {
   await page.getByLabel('Constraints',{exact:true}).fill('Preserve working features');
   await page.getByLabel('Test input',{exact:true}).fill('Account A must not access B');
   await page.getByLabel('Prompt A',{exact:true}).fill('Review ownerId checks');
-  await page.getByRole('button',{name:'Improve with Mentor AI',exact:true}).click();
+  await page.getByRole('button',{name:'Improve with HeyTavo',exact:true}).click();
   await page.getByText('Prompt improved. Review it before running.').waitFor();
   assert.equal(await page.getByLabel('Prompt A',{exact:true}).inputValue(),'Audit improved prompt with project constraints');
   await page.getByRole('checkbox',{name:'Compare Prompt A and Prompt B'}).check();
@@ -145,8 +145,8 @@ async function qualityFlows(page: Page) {
   await page.locator('[data-screen-link="roadmap"]').click();await ready(page,'roadmap');
   await page.getByText('Owner access experiment',{exact:true}).waitFor();
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
-  await page.getByRole('button',{name:'Send to Mentor AI Chat',exact:true}).first().click();await ready(page,'ai_copilot');
-  assert.ok(await page.getByPlaceholder('Tell Mentor AI what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
+  await page.getByRole('button',{name:'Send to HeyTavo Chat',exact:true}).first().click();await ready(page,'ai_copilot');
+  assert.ok(await page.getByPlaceholder('Tell HeyTavo what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
   assert.ok((await page.getByLabel('Feature request', { exact: true }).inputValue()).includes('Audit output A'));
@@ -159,7 +159,7 @@ async function qualityFlows(page: Page) {
   labMode='unavailable';
   await page.evaluate(() => Object.assign(window, { __AUDIT_LAB_MODE__: 'unavailable' }));
   await page.getByRole('button',{name:'Run Prompt A',exact:true}).click();
-  await page.getByText('Mentor AI is temporarily unavailable.',{exact:false}).waitFor();
+  await page.getByText('HeyTavo is temporarily unavailable.',{exact:false}).waitFor();
   assert.equal(await page.getByLabel('Output A',{exact:true}).innerText(),'Audit output A');
   labMode='success';
   await page.evaluate(() => Object.assign(window, { __AUDIT_LAB_MODE__: 'success' }));
@@ -246,11 +246,11 @@ try {
       const url=route.request().url();
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='network-failure')return route.abort('failed');
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='unavailable'){
-        return route.fulfill({status:503,json:{success:false,error:'Mentor AI is temporarily unavailable.'}});
+        return route.fulfill({status:503,json:{success:false,error:'HeyTavo is temporarily unavailable.'}});
       }
       const body=route.request().postData()||'';
       const payload=JSON.parse(body||'{}');const context=String(payload.contextPage||'');const message=String(payload.message||'');
-      const lab=context==='Mentor AI Lab'||context.startsWith('AI Lab');
+      const lab=context==='HeyTavo Lab'||context.startsWith('AI Lab');
       return route.fulfill({json:{success:true,blueprint:{projectName:'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},answer:context==='Feature Builder'?featureAnswer:message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response',mode:lab&&labMode==='no-key'?'no-key-fallback':lab&&labMode==='unavailable'?'gemini-unavailable-fallback':'test'}});
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
@@ -296,7 +296,7 @@ try {
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
       assert.deepEqual((await primaryNav.getByRole('button').allTextContents()).map(label => label.trim()),
-        ['Dashboard', 'Workspaces', 'Blueprints', 'AI Mentor', 'Roadmap', 'Deploy', 'Settings']);
+        ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy', 'Settings']);
       const links = await page.locator('[data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
@@ -348,12 +348,12 @@ try {
       await page.reload();await ready(page,'projects');
       assert.equal(await page.getByRole('heading',{name:'Created in audit',exact:true}).count(),0,'Deleted project must stay deleted after refresh');
 
-      // A temporary Mentor AI outage must not block project creation. DevMentor
+      // A temporary HeyTavo outage must not block project creation. HeyTavo
       // should create and persist its deterministic fallback blueprint instead.
       blueprintMode='unavailable';
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
-      await completeDiscovery(page, 'Track study goals while Mentor AI is temporarily unavailable', 'Fallback in audit');
+      await completeDiscovery(page, 'Track study goals while HeyTavo is temporarily unavailable', 'Fallback in audit');
       await page.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
       await ready(page,'build_guide');
       await page.locator('[data-screen-link="projects"]').click(); await ready(page,'projects');
@@ -367,12 +367,15 @@ try {
 
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.getByRole('button', { name: 'Open workspace' }).click(); await ready(page, 'project_overview');
-      await page.getByRole('button', { name: 'Search DevMentor', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Search DevMentor' }).fill('Audit Beta');
+      await page.getByRole('button', { name: 'Search HeyTavo', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Search HeyTavo' }).fill('Audit Beta');
       await page.getByRole('button', { name: /Audit Beta.*Workspace/ }).click();
       await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
       await page.reload(); await ready(page, 'project_overview');
       await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
+      await page.goto(`${base}/?screen=ai_copilot`); await ready(page, 'ai_copilot');
+      await page.getByText(/Hi, I’m HeyTavo/).waitFor();
+      assert.match(await page.title(), /^HeyTavo/);
       // Phone drawer, notification popover and export controls remain reachable.
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.setViewportSize({ width: 360, height: 640 });
@@ -390,7 +393,12 @@ try {
       await page.getByRole('dialog', { name: 'Notifications' }).waitFor();
       await page.getByRole('button', { name: 'Close notifications' }).click();
       await page.getByTitle('Export Blueprint').click();
-      await page.getByRole('button', { name: 'Download', exact: true }).waitFor();
+      const [blueprintDownload] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'Download', exact: true }).click(),
+      ]);
+      assert.match(blueprintDownload.suggestedFilename(), /-blueprint\.md$/);
+      await page.getByText(/Prepared in HeyTavo/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
       const discoveryPage = await context.newPage(); watch(discoveryPage);

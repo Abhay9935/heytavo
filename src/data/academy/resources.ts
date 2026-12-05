@@ -21,7 +21,7 @@ export const learningResources: LearningResource[] = [
     language: "C",
     topic: "C language and memory",
     description:
-      "External reference only. DevMentor lessons and examples are independently authored; this manual is not redistributed.",
+      "External reference only. HeyTavo lessons and examples are independently authored; this manual is not redistributed.",
     usage: "external-link",
   },
   {
@@ -86,8 +86,8 @@ export const learningResources: LearningResource[] = [
   },
   {
     resourceTitle:
-      "Original DevMentor native-programming lessons and design concepts",
-    author: "DevMentor AI project",
+      "Original HeyTavo native-programming lessons and design concepts",
+    author: "HeyTavo project",
     sourceUrl: "https://github.com/Abhay9935/devmentor-ai",
     license:
       "CC BY 4.0 for newly authored educational text, examples and original design concepts",

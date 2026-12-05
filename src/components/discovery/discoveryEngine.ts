@@ -93,7 +93,7 @@ export const initialQuestion: DiscoveryQuestion = {
   stage: "Idea",
   label: "Your idea",
   prompt:
-    "Hi! 👋 I'm your DevMentor project architect.\n\nTell me what you're thinking of building — even if your idea is incomplete. I'll ask you a few short questions and turn it into a complete development blueprint.",
+    "Hi! 👋 I'm your HeyTavo project architect.\n\nTell me what you're thinking of building — even if your idea is incomplete. I'll ask you a few short questions and turn it into a complete development blueprint.",
   hint: "A sentence is enough to start. What would you like to build?",
   replies: examples,
 };

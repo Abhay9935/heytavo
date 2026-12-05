@@ -1,4 +1,4 @@
-# Connect real C/C++ execution to DevMentor
+# Connect real C/C++ execution to HeyTavo
 
 The frontend and authenticated Judge0 gateway are implemented. **Live C execution is not complete until you deploy the gateway, connect a real Judge0 service, and verify an authenticated Run on the permanent site.** Firebase Hosting serves static files; it cannot compile C. The gateway never compiles or runs learner source itself.
 
@@ -30,9 +30,9 @@ Provide these server-side settings in Render:
 | `JUDGE0_RAPIDAPI_KEY`        | Your RapidAPI credential, stored only as a Render secret      |
 | `JUDGE0_ISOLATION_CONFIRMED` | `true` only after verifying the sandbox controls in step 1    |
 
-No Firebase service-account private key, Firebase deployment token or Gemini key is needed in this gateway. Firebase identity validation uses Google's public signing keys and checks project/audience, signature and expiry. The gateway must be able to reach those keys and Judge0. It does not perform privileged token-revocation lookups; normal token expiry applies. Existing DevMentor authentication and Firestore rules are unchanged.
+No Firebase service-account private key, Firebase deployment token or Gemini key is needed in this gateway. Firebase identity validation uses Google's public signing keys and checks project/audience, signature and expiry. The gateway must be able to reach those keys and Judge0. It does not perform privileged token-revocation lookups; normal token expiry applies. Existing HeyTavo authentication and Firestore rules are unchanged.
 
-After deployment, copy Render's **actual assigned service URL**. Do not guess its name. Its `/health` response should identify the DevMentor gateway and report `runnerConfigured: true`. This confirms local configuration, not successful provider execution.
+After deployment, copy Render's **actual assigned service URL**. Do not guess its name. Its `/health` response should identify the HeyTavo gateway and report `runnerConfigured: true`. This confirms local configuration, not successful provider execution.
 
 ### 3. Connect the permanent frontend
 
@@ -45,13 +45,13 @@ This URL is public configuration. **Do not put a provider key in it.** The workf
 
 If you want me to connect it in a follow-up, share only the public gateway URL after creating the service; keep provider credentials in Render.
 
-Run [Deploy DevMentor to Firebase Hosting](https://github.com/Abhay9935/devmentor-ai/actions/workflows/firebase-hosting-merge.yml) using **Run workflow** on `main`, or publish a new verified commit. Wait for deployment success, then refresh the permanent URL. If the variable is blank, existing same-origin backend behavior is preserved; the current static Hosting deployment will report execution unavailable.
+Run [Deploy HeyTavo to Firebase Hosting](https://github.com/Abhay9935/devmentor-ai/actions/workflows/firebase-hosting-merge.yml) using **Run workflow** on `main`, or publish a new verified commit. Wait for deployment success, then refresh the permanent URL. If the variable is blank, existing same-origin backend behavior is preserved; the current static Hosting deployment will report execution unavailable.
 
 ### 4. Verify actual execution
 
 Sign in, open Practice → **Open code playground**, and select C.
 
-1. Run the default program: expect `Hello, DevMentor!` and successful completion.
+1. Run the default program: expect `Hello, HeyTavo!` and successful completion.
 2. Use the input template, enter `5`, and run: expect `5`. Change the expression to `n * n`: expect `25`.
 3. Read two integers with `scanf`, enter `5 10`: expect `15`.
 4. Remove a semicolon: expect a real **Compilation Error**, a `main.c` location and useful compiler text. **Explain Error** opens the existing contextual tutor; AI availability is a separate Firebase AI Logic setup.

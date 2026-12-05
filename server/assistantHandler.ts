@@ -30,14 +30,14 @@ export function fallbackAnswer(message: string, project: any, copilotMode = 'nor
     : undefined;
   const matchingGuidance = requestedPhase ? guidanceSteps.filter((step: any) => step.phase === requestedPhase) : guidanceSteps;
   const nextGuidance = guidanceSteps.find((step: any) => !step.roadmapTaskId || !roadmapCompletion.get(step.roadmapTaskId));
-  const describeGuidance = (step: any) => `STEP\n${step.title}\n\nWHAT\n${step.what}\n\nWHY\n${step.why}\n\nWHERE\n${(step.where || []).map((item: string) => `- ${item}`).join('\n')}\n\nHOW\n${(step.how || []).map((item: string, index: number) => `${index + 1}. ${item}`).join('\n')}\n\nAI TOOL\n${step.recommendedTool?.name || 'Mentor AI'} — ${step.recommendedTool?.reason || 'Use the project-aware tool recommendation.'}\n\nPROMPT\n${step.prompt || 'Open Build With DevMentor for the generated prompt.'}\n\nEXPECTED RESULT\n${(step.expectedResult || []).map((item: string) => `- ${item}`).join('\n')}\n\nVERIFY\n${(step.verification || []).map((item: string) => `- ${item}`).join('\n')}\n\nIF IT FAILS\n${(step.troubleshooting || []).map((item: any) => `- ${item.problem}: ${item.fix}`).join('\n')}\n\nNEXT STEP\nComplete and verify this step before expanding scope.`;
+  const describeGuidance = (step: any) => `STEP\n${step.title}\n\nWHAT\n${step.what}\n\nWHY\n${step.why}\n\nWHERE\n${(step.where || []).map((item: string) => `- ${item}`).join('\n')}\n\nHOW\n${(step.how || []).map((item: string, index: number) => `${index + 1}. ${item}`).join('\n')}\n\nAI TOOL\n${step.recommendedTool?.name || 'HeyTavo'} — ${step.recommendedTool?.reason || 'Use the project-aware tool recommendation.'}\n\nPROMPT\n${step.prompt || 'Open Build With HeyTavo for the generated prompt.'}\n\nEXPECTED RESULT\n${(step.expectedResult || []).map((item: string) => `- ${item}`).join('\n')}\n\nVERIFY\n${(step.verification || []).map((item: string) => `- ${item}`).join('\n')}\n\nIF IT FAILS\n${(step.troubleshooting || []).map((item: any) => `- ${item.problem}: ${item.fix}`).join('\n')}\n\nNEXT STEP\nComplete and verify this step before expanding scope.`;
 
   if (q.includes('prompt') && matchingGuidance.length) {
     return describeGuidance(matchingGuidance[0]);
   }
   if ((q.includes('which ai') || q.includes('what ai') || q.includes('which tool') || q.includes('what tool')) && (matchingGuidance[0] || nextGuidance)) {
     const step = matchingGuidance[0] || nextGuidance;
-    return `For “${step.title}”, use ${step.recommendedTool?.name || 'Mentor AI'}.\n\nBEST FOR\n${step.recommendedTool?.bestFor || 'Project-aware implementation guidance'}\n\nWHY\n${step.recommendedTool?.reason || 'It fits this project step.'}\n\nWHERE\n${step.recommendedTool?.whereToUse || step.where?.[0] || 'Build With DevMentor'}\n\nINPUT\n${(step.recommendedTool?.inputRequired || []).map((item: string) => `- ${item}`).join('\n')}\n\nEXPECTED OUTPUT\n${(step.recommendedTool?.expectedOutput || []).map((item: string) => `- ${item}`).join('\n')}\n\nNEXT STEP\nOpen Build With DevMentor → ${step.phaseTitle || step.phase} and copy the project-aware prompt.`;
+    return `For “${step.title}”, use ${step.recommendedTool?.name || 'HeyTavo'}.\n\nBEST FOR\n${step.recommendedTool?.bestFor || 'Project-aware implementation guidance'}\n\nWHY\n${step.recommendedTool?.reason || 'It fits this project step.'}\n\nWHERE\n${step.recommendedTool?.whereToUse || step.where?.[0] || 'Build With HeyTavo'}\n\nINPUT\n${(step.recommendedTool?.inputRequired || []).map((item: string) => `- ${item}`).join('\n')}\n\nEXPECTED OUTPUT\n${(step.recommendedTool?.expectedOutput || []).map((item: string) => `- ${item}`).join('\n')}\n\nNEXT STEP\nOpen Build With HeyTavo → ${step.phaseTitle || step.phase} and copy the project-aware prompt.`;
   }
 
   if (/^(hi|hello|hey|hii|namaste)[!. ]*$/.test(q.trim())) {
@@ -47,22 +47,22 @@ export function fallbackAnswer(message: string, project: any, copilotMode = 'nor
     if (nextGuidance) return describeGuidance(nextGuidance);
     const tasks = (bp.roadmap || []).flatMap((phase: any) => (phase.tasks || []).map((task: any) => ({ ...task, phase: phase.phaseName })));
     const next = tasks.find((task: any) => !task.completed);
-    if (next) return `GOAL\nComplete the next step for ${project?.title || 'your project'}.\n\nCURRENT STEP\n${next.title}\n\nWHY\n${next.description}\n\nDO THIS\nWork toward this deliverable: ${next.deliverable}\n\nEXPECTED RESULT\nYou can clearly show or verify the deliverable above.\n\nCHECKPOINT\nWhen you have completed it, mark this task Done in DevMentor.\n\nCOMMON ERROR\n${next.criticalBeginnerPitfall || 'Skipping verification before moving to the next step.'}\n\nFIX\nVerify the result before continuing. If something fails, share the exact error and DevMentor will debug it with you.\n\nNEXT STEP\nComplete only this checkpoint first; then continue the roadmap.`;
+    if (next) return `GOAL\nComplete the next step for ${project?.title || 'your project'}.\n\nCURRENT STEP\n${next.title}\n\nWHY\n${next.description}\n\nDO THIS\nWork toward this deliverable: ${next.deliverable}\n\nEXPECTED RESULT\nYou can clearly show or verify the deliverable above.\n\nCHECKPOINT\nWhen you have completed it, mark this task Done in HeyTavo.\n\nCOMMON ERROR\n${next.criticalBeginnerPitfall || 'Skipping verification before moving to the next step.'}\n\nFIX\nVerify the result before continuing. If something fails, share the exact error and HeyTavo will debug it with you.\n\nNEXT STEP\nComplete only this checkpoint first; then continue the roadmap.`;
   }
   if (q.includes('security') || q.includes('safe')) {
     return `Your blueprint already has ${security} security directives. Prioritize Firebase Security Rules, server-side ID-token verification, request validation, rate limiting, and keeping Mentor AI/API secrets only on the server. Never rely on frontend route guards as authorization.`;
   }
   if (q.includes('scalab') || q.includes('scale') || q.includes('traffic')) {
-    return `Focused scalability plan for ${project?.title || 'this project'}:\n\n1. Keep the React client stateless and move privileged work to Cloud Run/server APIs.\n2. Use Firestore queries that are index-backed and scoped by ownerId; avoid unbounded collection reads.\n3. Add pagination/limits to list views and lazy-load large project sections.\n4. Cache safe read-heavy responses where appropriate and avoid repeatedly regenerating identical Mentor AI output.\n5. Keep API handlers stateless so Cloud Run can scale horizontally.\n6. Add request rate limits and payload limits to protect Mentor AI and Firestore costs.\n7. Track slow endpoints and Firestore read counts before optimizing further.\n\nFor your current blueprint, the highest-value next change is to add pagination/query limits plus stateless Cloud Run APIs before adding more features.`;
+    return `Focused scalability plan for ${project?.title || 'this project'}:\n\n1. Keep the React client stateless and move privileged work to Cloud Run/server APIs.\n2. Use Firestore queries that are index-backed and scoped by ownerId; avoid unbounded collection reads.\n3. Add pagination/limits to list views and lazy-load large project sections.\n4. Cache safe read-heavy responses where appropriate and avoid repeatedly regenerating identical HeyTavo output.\n5. Keep API handlers stateless so Cloud Run can scale horizontally.\n6. Add request rate limits and payload limits to protect HeyTavo and Firestore costs.\n7. Track slow endpoints and Firestore read counts before optimizing further.\n\nFor your current blueprint, the highest-value next change is to add pagination/query limits plus stateless Cloud Run APIs before adding more features.`;
   }
   if (q.includes('database') || q.includes('firestore') || q.includes('schema')) {
     return `This project currently models ${tables} database collections/tables and recommends ${stack.database || 'Cloud Firestore'}. Keep ownerId on user-owned documents, query by ownerId, create only the indexes your real queries need, and enforce ownership in Firestore Security Rules.`;
   }
   if (q.includes('deploy') || q.includes('production')) {
-    return `For this architecture, build the React client, keep the Mentor AI API on the server, deploy the server to Cloud Run, and optionally front it with Firebase Hosting. Before launch, verify environment variables, Firebase authorized domains, security rules, production build, error handling, and Lighthouse.`;
+    return `For this architecture, build the React client, keep the HeyTavo API on the server, deploy the server to Cloud Run, and optionally front it with Firebase Hosting. Before launch, verify environment variables, Firebase authorized domains, security rules, production build, error handling, and Lighthouse.`;
   }
   if (q.includes('architecture') || q.includes('stack')) {
-    return `Your current architecture has ${pages} pages and ${endpoints} API endpoints. Recommended stack: frontend ${stack.frontend || 'React + Vite'}, backend ${stack.backend || 'Node/Cloud Run'}, database ${stack.database || 'Cloud Firestore'}, and auth ${stack.auth || 'Firebase Authentication'}. Keep the browser thin: UI + Firebase session, with privileged Mentor AI work on the server.`;
+    return `Your current architecture has ${pages} pages and ${endpoints} API endpoints. Recommended stack: frontend ${stack.frontend || 'React + Vite'}, backend ${stack.backend || 'Node/Cloud Run'}, database ${stack.database || 'Cloud Firestore'}, and auth ${stack.auth || 'Firebase Authentication'}. Keep the browser thin: UI + Firebase session, with privileged HeyTavo work on the server.`;
   }
   if (q.includes('next') || q.includes('roadmap') || q.includes('what should')) {
     if (nextGuidance) return describeGuidance(nextGuidance);
@@ -72,7 +72,7 @@ export function fallbackAnswer(message: string, project: any, copilotMode = 'nor
       ? `Your next unfinished roadmap task is “${next.title}”. Deliverable: ${next.deliverable}. Focus on finishing this before adding more scope.`
       : 'Your roadmap tasks are complete. Next run the security, testing, and deployment checklists before launch.';
   }
-  return `I reviewed the blueprint for ${project?.title || 'this project'}. It has ${pages} planned pages, ${endpoints} API endpoints, ${tables} data collections, and ${security} security directives. Ask me about architecture, Firestore, security, deployment, or your next roadmap task. Real Mentor AI reasoning and screenshot vision will activate automatically when MENTOR_AI_API_KEY is configured on the server.`;
+  return `I reviewed the blueprint for ${project?.title || 'this project'}. It has ${pages} planned pages, ${endpoints} API endpoints, ${tables} data collections, and ${security} security directives. Ask me about architecture, Firestore, security, deployment, or your next roadmap task. Real HeyTavo reasoning and screenshot vision will activate automatically when MENTOR_AI_API_KEY is configured on the server.`;
 }
 
 async function readJson(req: IncomingMessage): Promise<any> {
@@ -167,7 +167,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
     const genAI = createGenAIClient();
     if (!genAI) {
       const answer = imageDataUrl
-        ? 'Screenshot received successfully. Mentor AI Vision is available when a server Gemini credential or managed Vertex AI runtime is configured.'
+        ? 'Screenshot received successfully. HeyTavo Vision is available when a server Gemini credential or managed Vertex AI runtime is configured.'
         : fallbackAnswer(message, project, copilotMode);
       res.statusCode = 200;
       res.end(JSON.stringify({ success: true, answer, mode: 'no-ai-runtime-fallback' }));
@@ -268,7 +268,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
 
     const structuredFeature = contextPage === 'Feature Builder';
     const structuredJsonLab = contextPage === 'AI Lab · Structured JSON';
-    const labRequest = contextPage === 'Mentor AI Lab' || contextPage.startsWith('AI Lab');
+    const labRequest = contextPage === 'HeyTavo Lab' || contextPage.startsWith('AI Lab');
     const featureSchema = { type: 'object', properties: Object.fromEntries([
       ...['feature','why','securityImpact','databaseImpact','definitionOfDone'].map((key) => [key, { type: 'string' }]),
       ...['affectedAreas','likelyFiles','implementationSteps','testing','verification'].map((key) => [key, { type: 'array', items: { type: 'string' } }]),
@@ -280,8 +280,8 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
       : '';
 
     const textPrompt = imageDataUrl
-      ? `You are DevMentor Copilot, an experienced developer partner. ${modeInstruction}\nCurrent page: ${contextPage}\nAnalyze this UI screenshot for the project below. Give actionable findings under UX, accessibility, responsive layout, visual hierarchy, top fixes, and NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nUser note: ${message || 'Analyze this screenshot.'}`
-      : `You are DevMentor Copilot: an experienced developer, teacher, code reviewer, security engineer, and project mentor sitting beside the user. Do not stop at generic advice; help the user complete the task. Never claim an action happened unless it actually happened. ${modeInstruction}\nCurrent page: ${contextPage}\nWhen buildGuidance.requestedSteps is present, treat those project-specific WHAT/WHY/WHERE/HOW/tool/prompt/verification details as the source of truth instead of replacing them with generic advice. If the user asks for a prompt, return the supplied project-aware prompt and explain how to use and verify it. Prefer tools already appropriate to this project, while supporting Git/GitHub when repository work requires them. Runtime evidence is client-cached and may be stale; never present it as live verification. For project-specific recommendations, clearly distinguish PROJECT EVIDENCE (facts actually supplied), AI INFERENCE (reasoned interpretation), and RECOMMENDATION (what to do next) whenever that distinction helps the user verify your reasoning. Never label an assumption as evidence. Always end with a concrete NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nQuestion: ${message}`;
+      ? `You are HeyTavo, an experienced developer partner. ${modeInstruction}\nCurrent page: ${contextPage}\nAnalyze this UI screenshot for the project below. Give actionable findings under UX, accessibility, responsive layout, visual hierarchy, top fixes, and NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nUser note: ${message || 'Analyze this screenshot.'}`
+      : `You are HeyTavo, an experienced developer, teacher, code reviewer, security engineer, and project mentor sitting beside the user. Do not stop at generic advice; help the user complete the task. Never claim an action happened unless it actually happened. ${modeInstruction}\nCurrent page: ${contextPage}\nWhen buildGuidance.requestedSteps is present, treat those project-specific WHAT/WHY/WHERE/HOW/tool/prompt/verification details as the source of truth instead of replacing them with generic advice. If the user asks for a prompt, return the supplied project-aware prompt and explain how to use and verify it. Prefer tools already appropriate to this project, while supporting Git/GitHub when repository work requires them. Runtime evidence is client-cached and may be stale; never present it as live verification. For project-specific recommendations, clearly distinguish PROJECT EVIDENCE (facts actually supplied), AI INFERENCE (reasoned interpretation), and RECOMMENDATION (what to do next) whenever that distinction helps the user verify your reasoning. Never label an assumption as evidence. Always end with a concrete NEXT STEP.\n\nProject context:\n${projectContext}${recentConversation}\n\nQuestion: ${message}`;
 
     const parts: any[] = [{ text: textPrompt }];
     if (imageDataUrl) {
@@ -310,19 +310,19 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
             config: { temperature: 0.25, maxOutputTokens: structuredFeature ? 4000 : imageDataUrl ? 900 : labRequest ? 2400 : 1600, ...(structuredFeature ? { responseMimeType: 'application/json', responseJsonSchema: featureSchema } : structuredJsonLab ? { responseMimeType: 'application/json' } : {}), abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
           });
           if (response.text) {
-            console.info(`[ProjectAssistant] Mentor AI success model=${model} attempt=${attempt}`);
+            console.info(`[ProjectAssistant] HeyTavo success model=${model} attempt=${attempt}`);
             res.statusCode = 200;
             res.end(JSON.stringify({ success: true, answer: response.text, mode: 'gemini', model }));
             return;
           }
         } catch (err) {
           lastError = err;
-          const message = String((err as any)?.message || err || 'Unknown Mentor AI error');
+          const message = String((err as any)?.message || err || 'Unknown HeyTavo error');
           const timedOut = (err as any)?.name === 'TimeoutError' || (err as any)?.name === 'AbortError' || /timed?\s*out|aborted/i.test(message);
           if (timedOut) {
             console.warn(`[ProjectAssistant] model=${model} timed out; using local fallback without launching another upstream request.`);
             const answer = imageDataUrl
-              ? 'Mentor AI Vision timed out while analyzing the screenshot. The upload worked; retry the visual review later. The rest of DevMentor remains available.'
+              ? 'HeyTavo Vision timed out while analyzing the screenshot. The upload worked; retry the visual review later. The rest of HeyTavo remains available.'
               : fallbackAnswer(message, project, copilotMode);
             res.statusCode = 200;
             res.end(JSON.stringify({ success: true, answer, mode: 'gemini-timeout-fallback' }));
@@ -339,12 +339,12 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
       }
     }
 
-    // Mentor AI availability should never break the hackathon demo. If every model is
+    // HeyTavo availability should never break the hackathon demo. If every model is
     // temporarily unavailable or rate-limited, return a deterministic project-aware
     // answer and keep the UI usable instead of surfacing a generic 500 error.
-    console.warn('[ProjectAssistant] Mentor AI unavailable; using local fallback:', lastError?.message || lastError);
+    console.warn('[ProjectAssistant] HeyTavo unavailable; using local fallback:', lastError?.message || lastError);
     const answer = imageDataUrl
-      ? 'Mentor AI Vision is temporarily busy. Your screenshot upload worked correctly; please retry the visual review in a moment. The rest of the project copilot remains available.'
+      ? 'HeyTavo Vision is temporarily busy. Your screenshot upload worked correctly; please retry the visual review in a moment. The rest of the project copilot remains available.'
       : fallbackAnswer(message, project, copilotMode);
     res.statusCode = 200;
     res.end(JSON.stringify({ success: true, answer, mode: 'gemini-unavailable-fallback' }));

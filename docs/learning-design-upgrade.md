@@ -174,7 +174,7 @@ Linked references: GNU C Introduction and Reference Manual, GCC docs, cppreferen
 
 ## 14. Licenses
 
-New educational text, examples and original concepts: CC BY 4.0 with DevMentor attribution. References retain their terms: GNU/GCC manuals GFDL; cppreference CC BY-SA/GFDL; C++ Core Guidelines MIT code/CC BY 4.0 text; W3C document license. External-link metadata does not relicense or redistribute those works. Existing application licensing is unchanged.
+New educational text, examples and original concepts: CC BY 4.0 with HeyTavo attribution. References retain their terms: GNU/GCC manuals GFDL; cppreference CC BY-SA/GFDL; C++ Core Guidelines MIT code/CC BY 4.0 text; W3C document license. External-link metadata does not relicense or redistribute those works. Existing application licensing is unchanged.
 
 ## 15. C execution architecture
 
@@ -196,7 +196,7 @@ Every lesson has contextual Ask AI, editable playground handoff and related prac
 
 ## 19. Design AI
 
-Inline assistant receives the selected workflow, structure, components and constraints. Context-specific implementation prompts target Codex, Gemini, Google AI Studio, Cursor or Claude. DevMentor remains the host, not an external coding-tool recommendation. No unsolicited model request or fake answer occurs.
+Inline assistant receives the selected workflow, structure, components and constraints. Context-specific implementation prompts target Codex, Gemini, Google AI Studio, Cursor or Claude. HeyTavo remains the host, not an external coding-tool recommendation. No unsolicited model request or fake answer occurs.
 
 ## 20. Database
 

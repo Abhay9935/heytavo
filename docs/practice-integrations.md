@@ -8,7 +8,7 @@ The permanent website remains https://devblueprint-ai-abk-1022.web.app. Firebase
 
 Run populates **Problems** from compiler/parser/runtime output. GCC/G++, javac, TypeScript diagnostic format, Java/JavaScript stacks and Python tracebacks share a typed diagnostic model. It never asks AI to invent source locations. Header/library frames and out-of-range lines stay in the panel without false inline markers. Old markers clear when the source changes. The existing textarea, syntax colors, gutter, indentation, fullscreen and shortcuts remain intact; there is no replacement editor dependency.
 
-Gutter dots have the original diagnostic as a hover message. Red underlines identify reported columns (or the start of a reported line when no column exists). **Go to Line** focuses and selects that position, including in a scrolled editor. **Explain** sends bounded authoritative diagnostics, source, language and problem context to the existing Mentor AI, after the learner sends the question. A deterministic beginner explanation is available even when AI is offline.
+Gutter dots have the original diagnostic as a hover message. Red underlines identify reported columns (or the start of a reported line when no column exists). **Go to Line** focuses and selects that position, including in a scrolled editor. **Explain** sends bounded authoritative diagnostics, source, language and problem context to the existing HeyTavo, after the learner sends the question. A deterministic beginner explanation is available even when AI is offline.
 
 A deliberately narrow missing-semicolon correction recognizes simple C/C++ declarations and printf/scanf/puts statements. The compiler's reported line remains authoritative, even when the preceding statement is the likely cause. **Show Suggested Fix** previews the exact change. **Apply Suggested Fix** is explicit and refuses an obsolete source snapshot. Other errors never receive an automatic patch.
 
@@ -27,7 +27,7 @@ Public test failures show expected and actual output and an explanation action w
 
 In GitHub **Settings → Developer settings → OAuth Apps → New OAuth App**:
 
-- Name: `DevMentor AI practice`
+- Name: `HeyTavo practice`
 - Homepage: `https://devblueprint-ai-abk-1022.web.app`
 - Authorization callback: `https://YOUR-GATEWAY/api/integrations/github/callback`
 
@@ -62,12 +62,12 @@ Optional metadata files and automatic publishing preferences are not enabled. No
 No Codeforces keys, login, passwords, cookies or private APIs are used. The backend queries only official public `user.info`, `contest.standings` and `user.status`. It serializes calls at least 2.1 seconds apart and caches results for 20 seconds. The host must be able to reach `https://codeforces.com/api/`. Platform outages/limits are recoverable errors.
 
 1. In **Publish solution → Submit to Codeforces**, link a public handle. This is a public profile link, not proof that the signed-in learner owns that account.
-2. Use an existing curated `PracticeProblem.competitive` mapping, or explicitly choose a contest ID/index and **Verify problem on Codeforces**. For example, contest `4`, index `A` resolves to **Watermelon**. The official name and contest are shown before copying. A user-selected destination does not claim it is equivalent to an unrelated DevMentor problem. The handle/mapping are stored under the current UID on this device; no private account sessions are stored.
+2. Use an existing curated `PracticeProblem.competitive` mapping, or explicitly choose a contest ID/index and **Verify problem on Codeforces**. For example, contest `4`, index `A` resolves to **Watermelon**. The official name and contest are shown before copying. A user-selected destination does not claim it is equivalent to an unrelated HeyTavo problem. The handle/mapping are stored under the current UID on this device; no private account sessions are stored.
 3. Select C, C++, Java, Python or JavaScript. Language-family matching is isolated in `competitivePlatforms.ts`; versions are described rather than hardcoded numeric submission IDs. TypeScript and SQL have no claimed Codeforces mapping.
-4. **Submit to Codeforces** copies the exact current source and opens `https://codeforces.com/contest/4/submit?problemIndex=A` for this example. In the official form, select the current matching compiler, paste and submit. Clipboard or popup failures give manual recovery; DevMentor does not claim to have submitted.
+4. **Submit to Codeforces** copies the exact current source and opens `https://codeforces.com/contest/4/submit?problemIndex=A` for this example. In the official form, select the current matching compiler, paste and submit. Clipboard or popup failures give manual recovery; HeyTavo does not claim to have submitted.
 5. **Check Codeforces Result** retrieves up to 100 recent public submissions and shows the selected problem's real reported verdicts, language, time, memory and submission links. Rating/rank and recent-window distinct accepted count are labeled accordingly, not as an all-time solved count.
 
-Recent candidates must match handle, contest, index, timestamp after the assisted attempt and compatible language family. Multiple candidates remain ambiguous. Even a unique public candidate cannot prove source identity or handle ownership; it never automatically marks a DevMentor problem solved. Native judged progress and external observations remain separate. The adapter explicitly exposes `supportsSubmission: false` with no `submitSolution` implementation. There is no undocumented submission endpoint or credential automation.
+Recent candidates must match handle, contest, index, timestamp after the assisted attempt and compatible language family. Multiple candidates remain ambiguous. Even a unique public candidate cannot prove source identity or handle ownership; it never automatically marks a HeyTavo problem solved. Native judged progress and external observations remain separate. The adapter explicitly exposes `supportsSubmission: false` with no `submitSolution` implementation. There is no undocumented submission endpoint or credential automation.
 
 ## Verification and production limits
 

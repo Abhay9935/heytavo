@@ -5,7 +5,7 @@ import { tourGroups } from './tourContent';
 export function LandingNav({ onOpen }: { onOpen: () => void }) {
   return <nav className="engineer-nav" aria-label="Landing navigation">
     <div className="engineer-wrap engineer-nav-inner">
-      <a className="engineer-brand" href="#top" aria-label="DevMentor AI home"><DevMentorLogo variant="full" size="sm" decorative /></a>
+      <a className="engineer-brand" href="#top" aria-label="HeyTavo home"><DevMentorLogo variant="full" size="sm" decorative /></a>
       <div className="engineer-nav-links">
         {tourGroups.map(({ id, label }) => <a href={`#${id}`} key={id}>{label}</a>)}
       </div>

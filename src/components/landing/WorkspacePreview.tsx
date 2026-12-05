@@ -7,7 +7,7 @@ export function WorkspacePreview({ aspect, className }: { aspect: number; classN
   return (
     <div
       role="img"
-      aria-label={`DevMentor preview for ${portfolio.name}. Selected blueprint step: ${portfolio.step}. ${portfolio.summary}`}
+      aria-label={`HeyTavo preview for ${portfolio.name}. Selected blueprint step: ${portfolio.step}. ${portfolio.summary}`}
       className={`engineer-workspace ${className}`}
       style={{ aspectRatio: aspect }}
     >

@@ -66,7 +66,7 @@ const messages: Record<AIFailureKind, string> = {
   timeout:
     "The AI request timed out. Retry when the connection is stable, or ask a shorter question.",
   network:
-    "DevMentor couldn’t connect to Firebase AI Logic. Check your connection and whether browser extensions or network filters block Google AI services, then retry.",
+    "HeyTavo couldn’t connect to Firebase AI Logic. Check your connection and whether browser extensions or network filters block Google AI services, then retry.",
   response:
     "The AI provider returned no usable answer. Try rephrasing the question or requesting a smaller response.",
   input:

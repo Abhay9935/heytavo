@@ -1,4 +1,4 @@
-name: Deploy DevMentor to Firebase Hosting
+name: Deploy HeyTavo to Firebase Hosting
 
 on:
   push:
@@ -14,6 +14,7 @@ permissions:
   contents: read
 
 env:
+  HEY_TAVO_PUBLIC_SITE_URL: ${{ vars.HEY_TAVO_PUBLIC_SITE_URL || 'https://devblueprint-ai-abk-1022.web.app/' }}
   VITE_CODE_EXECUTION_URL: ${{ vars.VITE_CODE_EXECUTION_URL }}
   VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
   VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -60,3 +61,6 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEVBLUEPRINT_AI_ABK_1022 }}
           projectId: devblueprint-ai-abk-1022
           channelId: live
+
+      - name: Verify live HeyTavo and legacy deep link
+        run: bash scripts/checkPublishedSite.sh

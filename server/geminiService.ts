@@ -1,5 +1,5 @@
 /**
- * Server-Side Mentor AI Blueprint Generator
+ * Server-Side HeyTavo Blueprint Generator
  * Securely calls Google GenAI using GEMINI_API_KEY from server environment.
  * Credentials are NEVER exposed to the frontend.
  */
@@ -155,7 +155,7 @@ For each recommendation include:
 - which Google tool should be used
 
 Recommend Google tools appropriately, such as:
-- Mentor AI for planning/explanations
+- HeyTavo for planning/explanations
 - Google AI Studio for rapid prototyping
 - Antigravity IDE for codebase work
 - Firebase Authentication for login
@@ -195,11 +195,11 @@ DEPTH REQUIREMENTS — make the blueprint genuinely useful, not sparse:
 Return structured JSON only matching the requested schema. No markdown fences, no conversational text outside the JSON.`;
 
 /**
- * Validates and normalizes Mentor AI response against required JSON schema
+ * Validates and normalizes HeyTavo response against required JSON schema
  */
 export function validateGeminiBlueprint(raw: any): GeminiBlueprintResponse {
   if (!raw || typeof raw !== 'object') {
-    throw new Error('Mentor AI response is not a valid JSON object.');
+    throw new Error('HeyTavo response is not a valid JSON object.');
   }
 
   // Ensure top-level required fields exist with fallbacks
@@ -252,7 +252,7 @@ export function validateGeminiBlueprint(raw: any): GeminiBlueprintResponse {
 }
 
 /**
- * Clean and parse raw Mentor AI string response into JSON
+ * Clean and parse raw HeyTavo string response into JSON
  */
 function parseGeminiJson(rawText: string): any {
   let cleaned = rawText.trim();
@@ -266,7 +266,7 @@ function parseGeminiJson(rawText: string): any {
   const objectMatch = cleaned.match(/\{[\s\S]*\}/);
   if (objectMatch && objectMatch[0] !== cleaned) candidates.push(objectMatch[0]);
 
-  // Mentor AI occasionally returns JSON-like output with trailing commas even when
+  // HeyTavo occasionally returns JSON-like output with trailing commas even when
   // application/json is requested. Repair only conservative syntax issues here.
   for (const candidate of candidates) {
     const repairedVariants = [
@@ -283,11 +283,11 @@ function parseGeminiJson(rawText: string): any {
     }
   }
 
-  throw new Error('Mentor AI returned malformed JSON that could not be safely repaired.');
+  throw new Error('HeyTavo returned malformed JSON that could not be safely repaired.');
 }
 
 /**
- * Main server function to generate a blueprint using Mentor AI
+ * Main server function to generate a blueprint using HeyTavo
  */
 export async function generateBlueprintWithGemini(params: {
   idea: string;
@@ -321,7 +321,7 @@ export async function generateBlueprintWithGemini(params: {
   const genAI = createGenAIClient();
 
   if (!genAI) {
-    const error:any = new Error('Mentor AI is not configured on this server runtime.');
+    const error:any = new Error('HeyTavo is not configured on this server runtime.');
     error.statusCode = 503;
     throw error;
   }
@@ -393,13 +393,13 @@ Respond strictly with valid JSON adhering to the exact schema specified in the s
 
       const responseText = response.text;
       if (!responseText) {
-        throw new Error('Mentor AI returned an empty response.');
+        throw new Error('HeyTavo returned an empty response.');
       }
 
       const parsed = parseGeminiJson(responseText);
       const validated = validateGeminiBlueprint(parsed);
 
-      // If user provided a specific title, preserve it if Mentor AI was generic.
+      // If user provided a specific title, preserve it if HeyTavo was generic.
       if (params.title && params.title.trim()) {
         validated.projectName = params.title.trim();
       }
@@ -408,12 +408,12 @@ Respond strictly with valid JSON adhering to the exact schema specified in the s
       return validated;
     } catch (err: any) {
       lastError = err;
-      const message = String(err?.message || err || 'Unknown Mentor AI error');
+      const message = String(err?.message || err || 'Unknown HeyTavo error');
       const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timed?\s*out|aborted/i.test(message);
       if (timedOut) {
         // A full model timeout usually means upstream/network availability is the
         // problem, not this specific model. Do not make project creation wait for
-        // another complete timeout; let the client use DevMentor's deterministic
+        // another complete timeout; let the client use HeyTavo's deterministic
         // fallback blueprint immediately after this attempt.
         console.warn(`[GeminiService] Model ${model} timed out; returning control for fallback creation.`);
         break;
@@ -423,7 +423,7 @@ Respond strictly with valid JSON adhering to the exact schema specified in the s
     }
   }
 
-  const failure:any = new Error(`Mentor AI is temporarily unavailable. ${lastError?.message || 'No model returned a valid blueprint.'}`);
+  const failure:any = new Error(`HeyTavo is temporarily unavailable. ${lastError?.message || 'No model returned a valid blueprint.'}`);
   failure.statusCode = 503;
   throw failure;
 }

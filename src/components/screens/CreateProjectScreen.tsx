@@ -345,7 +345,7 @@ export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({
             FORWARD.
           </div>
           <h1>
-            DevMentor <span>Project Discovery</span>
+            HeyTavo <span>Project Discovery</span>
           </h1>
           <p>Think out loud. We’ll work out what to build, together.</p>
         </div>

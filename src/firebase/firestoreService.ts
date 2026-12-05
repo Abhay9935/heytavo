@@ -352,6 +352,6 @@ export async function getGeneratedPrompts(userId: string, projectId: string): Pr
   const result = await getDocsFromServer(query(collection(db, 'generatedPrompts'), where('ownerId', '==', userId), where('projectId', '==', projectId), orderBy('createdAt', 'desc'), limit(30)));
   return result.docs.flatMap((item) => {
     const row = item.data();
-    return typeof row.prompt === 'string' ? [{ id: item.id, prompt: row.prompt, title: typeof row.title === 'string' ? row.title : row.prompt.split('\n')[0].slice(0, 100), category: String(row.category || ''), targetTool: String(row.targetTool || 'Mentor AI') }] : [];
+    return typeof row.prompt === 'string' ? [{ id: item.id, prompt: row.prompt, title: typeof row.title === 'string' ? row.title : row.prompt.split('\n')[0].slice(0, 100), category: String(row.category || ''), targetTool: String(row.targetTool || 'HeyTavo') }] : [];
   });
 }

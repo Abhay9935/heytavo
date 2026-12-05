@@ -73,7 +73,7 @@ if (isFirebaseConfigured) {
   db = getFirestore(app);
 } else {
   console.warn(
-    "[DevMentor Firebase] Firebase is not configured. Sign-in and cloud persistence remain disabled until real VITE_FIREBASE_* values are provided.",
+    "[HeyTavo Firebase] Firebase is not configured. Sign-in and cloud persistence remain disabled until real VITE_FIREBASE_* values are provided.",
   );
 }
 

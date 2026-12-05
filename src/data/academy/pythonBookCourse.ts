@@ -63,7 +63,7 @@ const L = (s: Seed): AcademyLesson => ({
 export const pythonBookCourse: AcademyCourse = {
   id: 'python',
   title: 'Python Foundations — Think Python Path',
-  description: 'A complete beginner-to-intermediate Python learning path organized from Think Python (3rd ed.) topics, rewritten into DevMentor lessons with explanations, code, practice, quizzes, debugging, files, OOP, and modern Python patterns.',
+  description: 'A complete beginner-to-intermediate Python learning path organized from Think Python (3rd ed.) topics, rewritten into HeyTavo lessons with explanations, code, practice, quizzes, debugging, files, OOP, and modern Python patterns.',
   level: 'Beginner',
   category: 'Programming',
   lessons: [

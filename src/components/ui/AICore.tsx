@@ -5,7 +5,7 @@ interface AICoreProps {
   label?: string;
 }
 
-export const AICore: React.FC<AICoreProps> = ({ size = 'lg', label = 'DevMentor AI Core' }) => {
+export const AICore: React.FC<AICoreProps> = ({ size = 'lg', label = 'HeyTavo Core' }) => {
   const ref = useRef<HTMLDivElement>(null);
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {

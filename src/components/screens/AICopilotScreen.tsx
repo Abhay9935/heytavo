@@ -37,13 +37,13 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     let active=true;
     if(!user?.uid){setMessages([]);setHistoryLoading(false);return;}
     setHistoryLoading(true);setHistoryError('');
-    getAiConversation(user.uid,project.id).then((items)=>{if(active)setMessages(items);}).catch((error)=>{if(active)setHistoryError(userFacingError(error, 'Could not load Mentor AI history.'));}).finally(()=>{if(active)setHistoryLoading(false);});
+    getAiConversation(user.uid,project.id).then((items)=>{if(active)setMessages(items);}).catch((error)=>{if(active)setHistoryError(userFacingError(error, 'Could not load HeyTavo history.'));}).finally(()=>{if(active)setHistoryLoading(false);});
     return()=>{active=false;};
   },[user?.uid,project.id]);
 
   const persistMessages=(next:ChatMessage[])=>{
     if(!user?.uid)return;
-    saveAiConversation(user.uid,project.id,next.slice(-40)).catch((error)=>setHistoryError(userFacingError(error, 'Mentor AI history could not be saved.')));
+    saveAiConversation(user.uid,project.id,next.slice(-40)).catch((error)=>setHistoryError(userFacingError(error, 'HeyTavo history could not be saved.')));
   };
 
   useEffect(() => {
@@ -76,16 +76,16 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         projectEvidence: buildMentorProjectEvidence(project, user?.uid),
         imageDataUrl: screenshot,
         copilotMode: mode,
-        contextPage: 'AI Mentor · Conversation',
+        contextPage: 'HeyTavo · Conversation',
         conversation: messages.slice(-8).map((item) => ({ role: item.role, text: item.text.slice(0, 1800) })),
       });
       const assistantMessage:ChatMessage={role:'assistant',text:data.answer,mode:data.mode,model:data.model,createdAt:new Date().toISOString()};
       setMessages((prev) => { const next=[...prev,assistantMessage]; persistMessages(next); return next; });
-      if (user?.uid) recordActivity(user.uid, { type:'ai', title:'Mentor AI guidance received', detail:text.slice(0,180), projectId:project.id, screen:'ai_copilot', severity:'info' });
+      if (user?.uid) recordActivity(user.uid, { type:'ai', title:'HeyTavo guidance received', detail:text.slice(0,180), projectId:project.id, screen:'ai_copilot', severity:'info' });
     } catch (error: any) {
-      const message = userFacingError(error, 'Mentor AI could not answer. Please retry.');
+      const message = userFacingError(error, 'HeyTavo could not answer. Please retry.');
       setHistoryError(message);
-      if (user?.uid) recordErrorActivity(user.uid, `Mentor AI API: ${error instanceof Error ? error.message : String(error)}`, 'ai_copilot', project.id);
+      if (user?.uid) recordErrorActivity(user.uid, `HeyTavo API: ${error instanceof Error ? error.message : String(error)}`, 'ai_copilot', project.id);
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       <header className="rounded-[30px] p-5 sm:p-6 border border-fuchsia-400/15 bg-[radial-gradient(circle_at_82%_20%,rgba(217,70,239,.13),transparent_28%),linear-gradient(135deg,rgba(17,24,39,.96),rgba(2,6,23,.98))]">
         <div className="grid lg:grid-cols-[1fr_auto] items-center gap-6">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">AI Mentor</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-white">HeyTavo</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review code, debug issues, and plan your next change with the context of {project.title}.</p>
           </div>
           <DevMentorLogo variant="mentor" size="lg" animated />
@@ -134,17 +134,17 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </div>
 
           <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 max-h-[500px]">
-            {historyLoading && <div className="text-xs text-slate-600">Loading your saved Mentor AI conversation…</div>}
-            {!historyLoading && messages.length===0 && <div className="rounded-2xl border border-dashed border-white/8 p-5 text-xs text-slate-500">No conversation yet for this project. Ask a question below; successful exchanges are saved to your Firebase account.</div>}
+            {historyLoading && <div className="text-xs text-slate-600">Loading your saved HeyTavo conversation…</div>}
+            {!historyLoading && messages.length===0 && <div className="rounded-2xl border border-dashed border-white/8 p-5 text-xs text-slate-500">Hi, I’m HeyTavo. Ask me about your project. This conversation is saved to your account.</div>}
             {historyError && <div className="rounded-xl border border-rose-400/15 bg-rose-500/5 p-3 text-[10px] text-rose-200">{historyError}</div>}
-            {messages.map((message, index) => <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-6 whitespace-pre-wrap ${message.role === 'user' ? 'bg-fuchsia-600 text-white' : 'bg-black/25 border border-white/6 text-slate-300'}`}>{message.text}{message.role === 'assistant' && message.model && <div className="mt-2 text-[8px] uppercase tracking-wider text-emerald-400">Mentor AI</div>}</div></div>)}
-            {loading && <div className="text-xs text-slate-500 flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 animate-spin"/> Mentor AI is thinking…</div>}
+            {messages.map((message, index) => <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-6 whitespace-pre-wrap ${message.role === 'user' ? 'bg-fuchsia-600 text-white' : 'bg-black/25 border border-white/6 text-slate-300'}`}>{message.text}{message.role === 'assistant' && message.model && <div className="mt-2 text-[8px] uppercase tracking-wider text-emerald-400">HeyTavo</div>}</div></div>)}
+            {loading && <div className="text-xs text-slate-500 flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 animate-spin"/> HeyTavo is thinking…</div>}
           </div>
 
           <div className="p-4 border-t border-white/5 space-y-3">
             {imageDataUrl && <div className="flex items-center gap-3 rounded-xl bg-black/20 border border-white/5 p-2"><img src={imageDataUrl} alt="Attached screenshot" className="w-14 h-14 rounded-lg object-cover"/><div className="flex-1 min-w-0"><div className="text-[10px] text-white truncate">{imageName}</div><div className="text-[9px] text-slate-600">Screenshot attached to next message</div></div><button onClick={() => { setImageDataUrl(undefined); setImageName(''); }} className="p-2 text-slate-600 hover:text-white"><X className="w-4 h-4"/></button></div>}
             <form onSubmit={(e) => { e.preventDefault(); sendRequest(question, imageDataUrl); if (imageDataUrl) { setImageDataUrl(undefined); setImageName(''); } }} className="flex gap-2">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Tell Mentor AI what you are trying to do…" className="min-w-0 flex-1 h-11 rounded-xl bg-black/25 border border-white/7 px-4 text-xs text-white placeholder-slate-600" />
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Tell HeyTavo what you are trying to do…" className="min-w-0 flex-1 h-11 rounded-xl bg-black/25 border border-white/7 px-4 text-xs text-white placeholder-slate-600" />
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleImage(e.target.files?.[0])}/>
               <button type="button" onClick={() => fileRef.current?.click()} className="w-11 h-11 shrink-0 rounded-xl border border-white/7 text-slate-500 hover:text-white grid place-items-center" aria-label="Attach screenshot"><Paperclip className="w-4 h-4"/></button>
               <button disabled={loading || (!question.trim() && !imageDataUrl)} className="w-11 h-11 shrink-0 rounded-xl bg-fuchsia-600 text-white grid place-items-center disabled:opacity-40" aria-label="Send message"><Send className="w-4 h-4"/></button>

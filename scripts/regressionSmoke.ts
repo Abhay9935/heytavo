@@ -91,11 +91,11 @@ function testProjectSpecificBuildGuidance() {
 
   for (const project of [campus, study, shop, beginner]) {
     const guidance = project.blueprint.buildGuidance;
-    assert.ok(guidance?.phases.length, `${project.title} must have Build With DevMentor guidance`);
+    assert.ok(guidance?.phases.length, `${project.title} must have Build With HeyTavo guidance`);
     assert.equal(guidance!.version, 3, 'current build guidance schema must be regenerated');
     const steps = guidance!.phases.flatMap((phase) => phase.steps);
     assert.ok(steps.length >= 10, `${project.title} must have actionable guided steps`);
-    assert.ok(steps.every((step) => Boolean(step.roadmapTaskId)), 'every Build With DevMentor step must link to a roadmap task');
+    assert.ok(steps.every((step) => Boolean(step.roadmapTaskId)), 'every Build With HeyTavo step must link to a roadmap task');
     const roadmapIds = new Set(project.blueprint.roadmap.flatMap((phase) => phase.tasks.map((task) => task.id)));
     assert.ok(steps.every((step) => roadmapIds.has(step.roadmapTaskId!)), 'all generated roadmap links must resolve');
     assert.ok(project.blueprint.roadmap.some((phase) => phase.tasks.some((task) => task.source === 'Build Guidance')), 'unmatched guidance steps must become truthful Build Guidance roadmap tasks');

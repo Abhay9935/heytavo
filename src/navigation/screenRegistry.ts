@@ -10,7 +10,7 @@ const lazyRoute = <T extends React.ComponentType<any>>(loader: () => Promise<{ d
       try {
         return await loader();
       } catch (secondError) {
-        console.error('DevMentor route module failed after retry:', secondError, { firstError });
+        console.error('HeyTavo route module failed after retry:', secondError, { firstError });
         throw secondError;
       }
     }
@@ -79,7 +79,7 @@ export const screenRegistry = {
   profile: { component: ProfileScreen, title: 'Profile', parent: 'dashboard', requiresProject: false, public: false },
   settings: { component: SettingsScreen, title: 'Settings', parent: 'dashboard', requiresProject: false, public: false },
   ai_tools: { component: ProjectTools, title: 'Project Tools', parent: 'architecture_spec', requiresProject: true, public: false },
-  ai_copilot: { component: AICopilotScreen, title: 'AI Mentor', parent: 'dashboard', requiresProject: true, public: false },
+  ai_copilot: { component: AICopilotScreen, title: 'HeyTavo', parent: 'dashboard', requiresProject: true, public: false },
   ai_lab: { component: AIInnovationLabScreen, title: 'AI Experiments', parent: 'ai_copilot', requiresProject: true, public: false },
   prompt_generator: { component: PromptGeneratorScreen, title: 'Prompt Studio', parent: 'ai_copilot', requiresProject: true, public: false },
   build_guide: { component: BuildGuideScreen, title: 'Implementation Guide', parent: 'projects', requiresProject: true, public: false },

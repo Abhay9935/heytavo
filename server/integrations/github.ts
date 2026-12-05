@@ -159,7 +159,7 @@ export function createGitHubIntegration(
         Authorization: `Bearer ${session.token}`,
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "DevMentor-AI",
+        "User-Agent": "HeyTavo",
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
@@ -247,7 +247,7 @@ export function createGitHubIntegration(
       const c = config();
       if (!pending || !c || !code || code.length > 300)
         throw new IntegrationFault(
-          "The GitHub connection expired or was cancelled. Return to DevMentor and reconnect.",
+          "The GitHub connection expired or was cancelled. Return to HeyTavo and reconnect.",
         );
       const { res, data } = await json(
         "https://github.com/login/oauth/access_token",
@@ -279,7 +279,7 @@ export function createGitHubIntegration(
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/vnd.github+json",
-          "User-Agent": "DevMentor-AI",
+          "User-Agent": "HeyTavo",
         },
       });
       if (!profile.res.ok || typeof profile.data.login !== "string")
@@ -312,7 +312,7 @@ export function createGitHubIntegration(
         );
         if (!res.ok && res.status !== 404)
           throw new IntegrationFault(
-            "The local connection was removed. Revoke DevMentor in GitHub Settings → Applications to revoke the GitHub grant.",
+            "The local connection was removed. Revoke the app’s access in GitHub Settings → Applications to revoke the GitHub grant.",
             502,
           );
       }
@@ -466,7 +466,7 @@ export function createGitHubIntegration(
             title: t.message,
             head: branch,
             base: t.branch,
-            body: "Solution published explicitly from DevMentor AI. Only the selected source file is included.",
+            body: "Solution published explicitly from HeyTavo. Only the selected source file is included.",
           });
           if (!pr.res.ok) return { fileUrl, branch, path, prError: true };
           return { fileUrl, branch, path, prUrl: pr.data.html_url };

@@ -43,7 +43,7 @@ assert.deepEqual(
 assert.equal(editorLanguages.find((l) => l.id === "c")?.extension, ".c");
 assert.equal(editorLanguages.find((l) => l.id === "c")?.compiler, "gcc");
 assert.equal(editorLanguages.find((l) => l.id === "cpp")?.compiler, "g++");
-assert.ok(cTemplates[0].code.includes("Hello, DevMentor!"));
+assert.ok(cTemplates[0].code.includes("Hello, HeyTavo!"));
 assert.equal(chooseEditorLanguage(["c", "cpp"], undefined, "cpp"), "cpp");
 assert.equal(chooseEditorLanguage(["c", "cpp"], "c", "cpp"), "c");
 assert.equal(

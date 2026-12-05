@@ -29,7 +29,7 @@ function parseGitHubUrl(value: string) {
 }
 
 function headers() {
-  const h: Record<string,string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': API_VERSION, 'User-Agent': 'DevMentor-AI' };
+  const h: Record<string,string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': API_VERSION, 'User-Agent': 'HeyTavo' };
   if (process.env.GITHUB_TOKEN) h.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   return h;
 }

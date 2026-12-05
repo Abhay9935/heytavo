@@ -143,10 +143,10 @@ export const Header: React.FC<HeaderProps> = ({
               <Menu className="w-5 h-5" />
             </button>
           )}
-          <button onClick={() => onNavigate('landing')} className="flex items-center gap-2.5 text-left group" aria-label="DevMentor AI home">
+          <button onClick={() => onNavigate('landing')} className="flex items-center gap-2.5 text-left group" aria-label="HeyTavo home">
             <DevMentorLogo variant="icon" size="sm" decorative />
             <div className="hidden sm:block leading-tight">
-              <div className="font-bold text-sm tracking-tight text-white">DevMentor AI</div>
+              <div className="font-bold text-sm tracking-tight text-white">HeyTavo</div>
               <div className="text-[8px] font-mono uppercase tracking-[.2em] text-slate-600">Developer OS</div>
             </div>
           </button>
@@ -175,7 +175,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button onClick={() => setIsCommandOpen(true)} className="flex items-center gap-2 h-8 px-2.5 rounded-lg text-[10px] text-slate-500 bg-black/10 border border-white/5 hover:border-violet-400/20 hover:text-slate-300" title="Search (⌘K)" aria-label="Search DevMentor">
+          <button onClick={() => setIsCommandOpen(true)} className="flex items-center gap-2 h-8 px-2.5 rounded-lg text-[10px] text-slate-500 bg-black/10 border border-white/5 hover:border-violet-400/20 hover:text-slate-300" title="Search (⌘K)" aria-label="Search HeyTavo">
             <Search className="w-3.5 h-3.5" /><span className="hidden lg:inline">Search</span><span className="hidden lg:inline font-mono text-[9px] border border-white/8 rounded px-1">⌘K</span>
           </button>
 
@@ -204,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {isCommandOpen && (
         <div className="command-overlay" onMouseDown={(e) => { if (e.currentTarget === e.target) setIsCommandOpen(false); }}>
-          <div className="command-panel" role="dialog" aria-modal="true" aria-label="Search DevMentor" onKeyDown={(event) => {
+          <div className="command-panel" role="dialog" aria-modal="true" aria-label="Search HeyTavo" onKeyDown={(event) => {
             if (event.key !== 'Tab') return;
             const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('input, button:not([disabled])'));
             const first = controls[0], last = controls[controls.length - 1];
@@ -213,18 +213,18 @@ export const Header: React.FC<HeaderProps> = ({
           }}>
             <div className="p-3 border-b border-white/5 flex items-center gap-3">
               <Search className="w-4 h-4 text-cyan-300" />
-              <input aria-label="Search DevMentor" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search workspaces, tools, and repository findings…" className="flex-1 bg-transparent! border-0! shadow-none! outline-none! text-sm text-white placeholder-slate-600" />
+              <input aria-label="Search HeyTavo" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search workspaces, tools, and repository findings…" className="flex-1 bg-transparent! border-0! shadow-none! outline-none! text-sm text-white placeholder-slate-600" />
               <span className="text-[9px] text-slate-600 font-mono border border-white/5 rounded px-1.5 py-0.5">ESC</span>
             </div>
             <div className="p-2 max-h-[380px] overflow-y-auto">
-              {query.trim() && <button onClick={() => { const text=query.trim(); storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `Treat this as a natural-language DevMentor command for the current project and page. Help me safely accomplish it without claiming unverified work:\n\n${text}\n\nCurrent page: ${screenTitleMap[currentScreen]}. Project: ${activeProject.title}.`); setIsCommandOpen(false); setQuery(''); onNavigate('ai_copilot'); }} className="w-full flex items-center gap-3 p-3 mb-2 rounded-xl text-left bg-fuchsia-500/7 border border-fuchsia-400/15 hover:border-fuchsia-400/30"><div className="w-8 h-8 rounded-lg bg-fuchsia-500/10 border border-fuchsia-400/15 grid place-items-center"><DevMentorLogoIcon className="w-5 h-5"/></div><div className="flex-1 min-w-0"><div className="text-xs font-semibold text-fuchsia-100">Ask Mentor AI</div><div className="text-[9px] text-slate-500 mt-0.5 truncate">{query.trim()}</div></div><ChevronRight className="w-3.5 h-3.5 text-fuchsia-300"/></button>}
+              {query.trim() && <button onClick={() => { const text=query.trim(); storage.setItem(`devmentor_copilot_prefill:${user?.uid || 'anonymous'}`, `Treat this as a natural-language HeyTavo command for the current project and page. Help me safely accomplish it without claiming unverified work:\n\n${text}\n\nCurrent page: ${screenTitleMap[currentScreen]}. Project: ${activeProject.title}.`); setIsCommandOpen(false); setQuery(''); onNavigate('ai_copilot'); }} className="w-full flex items-center gap-3 p-3 mb-2 rounded-xl text-left bg-fuchsia-500/7 border border-fuchsia-400/15 hover:border-fuchsia-400/30"><div className="w-8 h-8 rounded-lg bg-fuchsia-500/10 border border-fuchsia-400/15 grid place-items-center"><DevMentorLogoIcon className="w-5 h-5"/></div><div className="flex-1 min-w-0"><div className="text-xs font-semibold text-fuchsia-100">Ask HeyTavo</div><div className="text-[9px] text-slate-500 mt-0.5 truncate">{query.trim()}</div></div><ChevronRight className="w-3.5 h-3.5 text-fuchsia-300"/></button>}
               {filteredItems.map((item) => {
                 const Icon = item.icon;
                 return <button key={item.id} onClick={() => go(item)} className="w-full flex items-center gap-3 p-3 rounded-xl text-left hover:bg-violet-500/8 border border-transparent hover:border-violet-400/10 group"><div className="w-8 h-8 rounded-lg bg-violet-500/8 border border-violet-400/12 grid place-items-center"><Icon className="w-4 h-4 text-slate-400 group-hover:text-cyan-200" /></div><div className="flex-1"><div className="text-xs font-semibold text-slate-200">{item.label}</div><div className="text-[9px] uppercase tracking-wider text-slate-600 mt-0.5">{item.group}</div></div><ChevronRight className="w-3.5 h-3.5 text-slate-700" /></button>;
               })}
               {filteredItems.length === 0 && <div className="p-8 text-center text-xs text-slate-600">No matching module found.</div>}
             </div>
-            <div className="px-4 py-2.5 border-t border-white/5 text-[9px] text-slate-600 flex items-center gap-2"><Command className="w-3 h-3" /> Command palette searches the connected DevMentor workspace</div>
+            <div className="px-4 py-2.5 border-t border-white/5 text-[9px] text-slate-600 flex items-center gap-2"><Command className="w-3 h-3" /> Command palette searches the connected HeyTavo workspace</div>
           </div>
         </div>
       )}

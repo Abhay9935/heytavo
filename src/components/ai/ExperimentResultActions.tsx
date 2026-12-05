@@ -25,14 +25,14 @@ export function ExperimentResultActions({ result, experiment, project, onNavigat
   };
   const apply = async () => {
     const promptId = `lab_${experiment.id}_${variant}`;
-    await onUpdateProject({ ...project, blueprint: { ...project.blueprint, promptGenerator: [...project.blueprint.promptGenerator.filter((prompt) => prompt.id !== promptId), { id: promptId, category: 'Debugging & Errors', targetTool: 'Mentor AI', title: `${experiment.name || 'AI Lab result'} · ${variant}`, contextSummary: experiment.goal, promptContent: `${variant === 'B' ? experiment.promptB : experiment.prompt}\n\nReviewed experiment result:\n${result}` }] } });
+    await onUpdateProject({ ...project, blueprint: { ...project.blueprint, promptGenerator: [...project.blueprint.promptGenerator.filter((prompt) => prompt.id !== promptId), { id: promptId, category: 'Debugging & Errors', targetTool: 'HeyTavo', title: `${experiment.name || 'AI Lab result'} · ${variant}`, contextSummary: experiment.goal, promptContent: `${variant === 'B' ? experiment.promptB : experiment.prompt}\n\nReviewed experiment result:\n${result}` }] } });
   };
   return <div className="mt-4 space-y-2">
     <div className="flex flex-wrap gap-2 lab-result-actions">
       <button disabled={busy || disabled} onClick={() => action(async () => { if (!await copyTextSafely(result)) throw new Error('Clipboard unavailable'); }, 'Copied.')}>Copy</button>
       <button disabled={busy || disabled} onClick={() => action(onSave, 'Experiment saved to cloud history.')}>Save</button>
       <button disabled={busy || disabled} onClick={() => action(apply, 'Saved to the project’s Prompt Studio for review.')}>Apply to project</button>
-      <button disabled={busy || disabled} onClick={() => send('ai_copilot')}>Send to Mentor AI Chat</button>
+      <button disabled={busy || disabled} onClick={() => send('ai_copilot')}>Send to HeyTavo Chat</button>
       <button disabled={busy || disabled} onClick={() => send('feature_builder')}>Convert to Feature</button>
       <button disabled={busy || disabled} onClick={() => action(async () => { await onUpdateProject(addExperimentTask(project, { ...experiment, id: `${experiment.id}_${variant}` }, result)); }, 'Added to Development Roadmap for review.')}>Convert to Roadmap Task</button>
       <button disabled={busy || disabled} onClick={onRetry}>Try Again</button>

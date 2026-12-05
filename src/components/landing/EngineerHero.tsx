@@ -131,8 +131,8 @@ export function EngineerHero({ onOpen }: { onOpen: () => void }) {
         </div>
         <div className="engineer-copy engineer-wrap">
           <span className="engineer-kicker">Your AI development workspace</span>
-          <h1 id="landing-hero-title">Build with<br /><em>Dev Mentor.</em></h1>
-          <p>Turn an idea into a blueprint, then build, test, and ship it with AI Mentor by your side.</p>
+          <h1 id="landing-hero-title">Build with<br /><em><img className="engineer-brand-mark" src="/brand/heytavo-3d.webp" width="620" height="380" alt="" />HeyTavo.</em></h1>
+          <p>Turn an idea into a blueprint, then build, test, and ship it with HeyTavo by your side.</p>
           <div className="engineer-actions">
             <button className="engineer-button" type="button" onClick={onOpen}>Open workspace <ArrowUpRight size={19} aria-hidden="true" /></button>
             <a className="engineer-secondary" href={mode === 'ready' ? '#build-scene' : '#workflow'}>

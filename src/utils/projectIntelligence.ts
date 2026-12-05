@@ -81,7 +81,7 @@ export function deriveNextAction(params: {
   if (recordedError || lastError) {
     return {
       title: 'Resolve the latest application error',
-      why: recordedError?.detail || lastError?.message || 'DevMentor recorded an application error. Blocking errors take priority before new feature work.',
+      why: recordedError?.detail || lastError?.message || 'HeyTavo recorded an application error. Blocking errors take priority before new feature work.',
       where: 'AI Experiments → Error Decoder',
       difficulty: 'Medium', effort: '10–30 min', prerequisites: ['Copy the exact error message and reproduction steps'],
       definitionOfDone: 'The error no longer reproduces and the affected screen loads normally.',

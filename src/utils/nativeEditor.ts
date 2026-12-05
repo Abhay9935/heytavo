@@ -35,8 +35,8 @@ export function chooseEditorLanguage(
 export const cTemplates = [
   {
     id: "hello",
-    name: "Hello, DevMentor",
-    code: '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, DevMentor!\\n");\n    return 0;\n}\n',
+    name: "Hello, HeyTavo",
+    code: '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, HeyTavo!\\n");\n    return 0;\n}\n',
   },
   {
     id: "basic",

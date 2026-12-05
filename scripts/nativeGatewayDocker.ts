@@ -37,7 +37,7 @@ try {
   }
   assert.ok(ready, "Gateway should start without Firebase private credentials");
   const health = await (await fetch(`${base}/health`)).json();
-  assert.equal(health.service, "DevMentor execution gateway");
+  assert.equal(health.service, "HeyTavo execution gateway");
   assert.equal(health.runnerConfigured, false);
   const headers = {
     "Content-Type": "application/json",

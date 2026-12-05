@@ -60,7 +60,7 @@ function FeatureGroup({ group, onNavigate }: { group: (typeof tourGroups)[number
             </div>}
           </div>
           {!isUtility(feature) && <button className="engineer-route-link" onClick={() => onNavigate(feature)} type="button">
-            Open {getLabel(feature)} in DevMentor <ArrowRight size={15} aria-hidden="true" />
+            Open {getLabel(feature)} in HeyTavo <ArrowRight size={15} aria-hidden="true" />
           </button>}
         </div>
       </div>

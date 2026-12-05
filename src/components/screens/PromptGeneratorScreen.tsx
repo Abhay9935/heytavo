@@ -8,15 +8,15 @@ import { copyTextSafely } from '../../utils/copyText';
 
 type Task='architecture'|'ui'|'coding'|'backend'|'database'|'debug'|'security'|'testing'|'deployment';
 const tasks:Record<Task,{label:string;role:string;tools:string[]}>= {
-  architecture:{label:'Architecture / planning',role:'senior software architect',tools:['ChatGPT','Mentor AI','Claude']},
-  ui:{label:'UI / prototype',role:'product UI/UX engineer',tools:['v0','Lovable','Mentor AI','ChatGPT']},
-  coding:{label:'Code / refactor',role:'repository-aware software engineer',tools:['Cursor','GitHub Copilot','Windsurf','ChatGPT','Mentor AI']},
-  backend:{label:'Backend / API',role:'backend engineer',tools:['Cursor','ChatGPT','Mentor AI','Claude']},
-  database:{label:'Database / schema',role:'database architect',tools:['ChatGPT','Mentor AI','Claude']},
-  debug:{label:'Debug / fix',role:'debugging engineer',tools:['Cursor','ChatGPT','Mentor AI','Claude']},
-  security:{label:'Security review',role:'application security reviewer',tools:['ChatGPT','Mentor AI','Claude','GitHub Copilot']},
-  testing:{label:'Tests / QA',role:'test automation engineer',tools:['Cursor','GitHub Copilot','ChatGPT','Mentor AI']},
-  deployment:{label:'Deployment / release',role:'release engineer',tools:['ChatGPT','Mentor AI','Claude']},
+  architecture:{label:'Architecture / planning',role:'senior software architect',tools:['ChatGPT','HeyTavo','Claude']},
+  ui:{label:'UI / prototype',role:'product UI/UX engineer',tools:['v0','Lovable','HeyTavo','ChatGPT']},
+  coding:{label:'Code / refactor',role:'repository-aware software engineer',tools:['Cursor','GitHub Copilot','Windsurf','ChatGPT','HeyTavo']},
+  backend:{label:'Backend / API',role:'backend engineer',tools:['Cursor','ChatGPT','HeyTavo','Claude']},
+  database:{label:'Database / schema',role:'database architect',tools:['ChatGPT','HeyTavo','Claude']},
+  debug:{label:'Debug / fix',role:'debugging engineer',tools:['Cursor','ChatGPT','HeyTavo','Claude']},
+  security:{label:'Security review',role:'application security reviewer',tools:['ChatGPT','HeyTavo','Claude','GitHub Copilot']},
+  testing:{label:'Tests / QA',role:'test automation engineer',tools:['Cursor','GitHub Copilot','ChatGPT','HeyTavo']},
+  deployment:{label:'Deployment / release',role:'release engineer',tools:['ChatGPT','HeyTavo','Claude']},
 };
 
 export const PromptGeneratorScreen:React.FC<{project:Project}>=({project})=>{

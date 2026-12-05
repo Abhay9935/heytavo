@@ -394,7 +394,7 @@ export function ImplementationGuide({
           <>
             <h2>Tools for this part of {project.title}</h2>
             <p className="product-note">
-              Selections describe your product, independently of DevMentor’s own
+              Selections describe your product, independently of HeyTavo’s own
               Firebase hosting. A saved change regenerates related architecture,
               auth/data contracts, prompts and deployment guidance.
             </p>

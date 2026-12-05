@@ -361,9 +361,9 @@ export async function runLandingChecks(page: Page, base: string) {
   assert.equal(await page.locator("#workflow").evaluate((node) => node === document.activeElement), true);
 
   const sample = page.locator("#build");
-  await sample.getByRole("button", { name: "AI Mentor", exact: true }).click();
+  await sample.getByRole("button", { name: "HeyTavo", exact: true }).click();
   await sample.getByRole("button", { name: "View Mentor’s sample response" }).click();
-  await sample.getByRole("heading", { name: "Mentor AI suggests a route guard" }).waitFor();
+  await sample.getByRole("heading", { name: "HeyTavo suggests a route guard" }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("__audit_cloud_projects")), null);
   console.log("Landing checks passed: twelve viewport sizes, poster, keyboard skip, isolated sample action and result.");
 }

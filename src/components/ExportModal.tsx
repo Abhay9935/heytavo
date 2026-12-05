@@ -19,6 +19,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
   const generateMarkdown = () => {
     const bp = project.blueprint;
     return `# Development Blueprint: ${project.title}
+**Prepared in HeyTavo**
 **App Idea**: ${project.appIdea}
 **Experience Level**: ${project.experienceLevel}
 **Estimated Duration**: ${bp.overview.estimatedDevDays} days
@@ -140,7 +141,7 @@ ${bp.security
           <div>
             <h2 className="text-sm font-semibold text-white">Export Development Blueprint</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Copy or download your blueprint for Mentor AI, Google AI Studio, or Antigravity IDE
+              Copy or download your blueprint for HeyTavo, Google AI Studio, or Antigravity IDE
             </p>
           </div>
           <button

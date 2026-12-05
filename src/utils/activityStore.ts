@@ -62,7 +62,7 @@ export async function hydrateActivitiesFromFirestore(userId: string): Promise<vo
     });
     mergeLocalActivities(userId, incoming);
   } catch (error) {
-    console.warn('Could not hydrate DevMentor activity from Firestore:', error);
+    console.warn('Could not hydrate HeyTavo activity from Firestore:', error);
   }
 }
 
@@ -86,7 +86,7 @@ export function recordActivity(userId: string | null | undefined, input: Omit<De
       ...cloudEvent,
       ownerId: userId,
       createdAtServer: serverTimestamp(),
-    }).catch((error) => console.warn('Could not sync DevMentor activity to Firestore:', error));
+    }).catch((error) => console.warn('Could not sync HeyTavo activity to Firestore:', error));
   }
 }
 

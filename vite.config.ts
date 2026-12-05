@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, Plugin } from 'vite';
+import { siteMetadata } from './scripts/siteMetadata.ts';
 
 function geminiApiPlugin(): Plugin {
   return {
@@ -75,7 +76,7 @@ function geminiApiPlugin(): Plugin {
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), geminiApiPlugin()],
+    plugins: [react(), tailwindcss(), geminiApiPlugin(), siteMetadata()],
     resolve: {
       alias: {
         '@': import.meta.dirname || path.resolve(),

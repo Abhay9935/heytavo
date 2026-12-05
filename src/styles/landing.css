@@ -388,3 +388,12 @@
 @media (prefers-reduced-motion: reduce) {
   .engineer-landing *, .engineer-landing *::before, .engineer-landing *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.engineer-brand-mark {
+  display: inline-block;
+  width: .85em;
+  height: auto;
+  margin-inline-end: .17em;
+  vertical-align: .04em;
+  filter: drop-shadow(0 3px 10px #102bd275);
+}

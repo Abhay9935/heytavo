@@ -16,7 +16,7 @@ export function requireAdminFirestore(feature = 'This server feature'): void {
   if (adminFirestoreAvailable()) return;
   const error = new Error(
     `${feature} is unavailable in local development because Firebase Admin credentials are not configured. ` +
-    'The rest of DevMentor remains available.'
+    'The rest of HeyTavo remains available.'
   );
   (error as any).statusCode = 503;
   throw error;

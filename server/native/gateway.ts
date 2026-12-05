@@ -115,5 +115,5 @@ server.headersTimeout = 10000;
 server.maxRequestsPerSocket = 100;
 const port = Number(process.env.PORT || 8080);
 server.listen(port, "0.0.0.0", () =>
-  console.log(`DevMentor execution gateway listening on port ${port}.`),
+  console.log(`HeyTavo execution gateway listening on port ${port}.`),
 );

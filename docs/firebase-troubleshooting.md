@@ -1,6 +1,6 @@
 # Firebase access and deployment
 
-DevMentor's private documents remain restricted to their owning Firebase UID. A working Google login alone does not deploy Firestore rules or repair legacy records.
+HeyTavo's private documents remain restricted to their owning Firebase UID. A working Google login alone does not deploy Firestore rules or repair legacy records.
 
 ## Apply the reviewed rules
 

@@ -64,7 +64,7 @@ function ScreenLoader() {
   return (
     <div className="min-h-[240px] flex flex-col items-center justify-center gap-3 text-slate-400" role="status" aria-live="polite">
       <DevMentorLogo variant="icon" size="md" animated className="dm-logo-loading" decorative />
-      <span className="text-sm">Loading your DevMentor workspace…</span>
+      <span className="text-sm">Loading your HeyTavo workspace…</span>
     </div>
   );
 }
@@ -80,7 +80,7 @@ class WorkspaceErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('DevMentor workspace screen crashed:', error, info);
+    console.error('HeyTavo workspace screen crashed:', error, info);
     try {
       storage.setItem('devmentor_last_screen_error', JSON.stringify({
         message: error.message,
@@ -105,8 +105,8 @@ class WorkspaceErrorBoundary extends React.Component<
         </div>
         <p className="text-xs text-slate-300">
           {isModuleLoadFailure
-            ? 'DevMentor will keep your project intact. Reload this section after the network or development server reconnects.'
-            : 'Your project is still available. Return to Dashboard and open another section while DevMentor keeps the rest of the app running.'}
+            ? 'HeyTavo will keep your project intact. Reload this section after the network or development server reconnects.'
+            : 'Your project is still available. Return to Dashboard and open another section while HeyTavo keeps the rest of the app running.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">Reload Screen</button>
@@ -266,7 +266,7 @@ function AppContent() {
     if (authLoading) return;
     if (!user && !screenRegistry[currentScreen].public) {
       session.setItem('devmentor_post_login_screen', currentScreen);
-      setRedirectNotice('Please sign in with Google to access this DevMentor section.');
+      setRedirectNotice('Please sign in with Google to access this HeyTavo section.');
       setCurrentScreen('login', true);
     } else if (user && currentScreen === 'login') {
       const pending = resolveScreenId(session.getItem('devmentor_post_login_screen'));
@@ -400,7 +400,7 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
-        <div className="text-sm font-medium text-slate-300">Authenticating DevMentor AI session…</div>
+        <div className="text-sm font-medium text-slate-300">Authenticating HeyTavo session…</div>
       </div>
     );
   }
@@ -409,7 +409,7 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
-        <div className="text-sm font-medium text-slate-300">Loading your DevMentor workspace…</div>
+        <div className="text-sm font-medium text-slate-300">Loading your HeyTavo workspace…</div>
       </div>
     );
   }

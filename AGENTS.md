@@ -1,7 +1,7 @@
-# DevMentor AI — Codex Repository Instructions
+# HeyTavo — Codex Repository Instructions
 
 ## Repository purpose
-DevMentor AI is a React/Vite/TypeScript application backed by Firebase. The permanent testing/live URL is:
+HeyTavo is a React/Vite/TypeScript application backed by Firebase. The permanent testing/live URL is:
 
 https://devblueprint-ai-abk-1022.web.app
 
@@ -45,7 +45,7 @@ If direct push to `main` is unavailable because of environment or repository res
 - Hosting output directory: `dist`.
 - Preserve SPA routing through `firebase.json` rewrites.
 - Do not reintroduce production dependencies on `localhost`, `127.0.0.1`, LAN IPs, or temporary tunnel hostnames.
-- New Project and Mentor AI production flows must continue working without the user's Mac being online.
+- New Project and HeyTavo production flows must continue working without the user's Mac being online.
 - Keep Firebase Auth compatible with the stable `web.app` domain.
 
 ## Change discipline

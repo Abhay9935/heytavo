@@ -94,7 +94,7 @@ export const practiceTutorActions: TutorAction[] = [
 export function ContextualTutor({
   scope,
   context,
-  title = "Ask DevMentor AI",
+  title = "Ask HeyTavo",
   actions = practiceTutorActions,
   initialPrompt,
   onClose,
@@ -190,7 +190,7 @@ export function ContextualTutor({
     } catch (cause) {
       if (activeKey.current === requestKey) {
         const detail = describeAIFailure(cause);
-        console.warn(`[DevMentor AI] ${detail.diagnostic}`);
+        console.warn(`[HeyTavo] ${detail.diagnostic}`);
         setFailure(detail);
         setError(
           detail.kind === "app-check"
@@ -250,7 +250,7 @@ export function ContextualTutor({
         {messages.length ? (
           messages.map((m, i) => (
             <article key={i} className={`tutor-message tutor-${m.role}`}>
-              <strong>{m.role === "user" ? "You" : "DevMentor"}</strong>
+              <strong>{m.role === "user" ? "You" : "HeyTavo"}</strong>
               <div>{m.text}</div>
             </article>
           ))

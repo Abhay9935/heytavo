@@ -359,7 +359,7 @@ export const FeatureBuilderScreen: React.FC<{
         </p>
         <p className="product-note">
           Project-aware planning runs locally from your saved requirements. Live
-          Mentor AI is available through “I’m stuck”; planning does not need a
+          HeyTavo is available through “I’m stuck”; planning does not need a
           model response.
         </p>
       </header>

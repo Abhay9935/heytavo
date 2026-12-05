@@ -31,14 +31,14 @@ export function workspaceLayout(aspect: number) {
   box(0, 0, width, top, c.sidebar);
   box(0, top - 1, width, 1, c.line);
   box(narrow ? 54 : 25, narrow ? 44 : 17, narrow ? 44 : 26, narrow ? 44 : 26, c.violetFill, 7, c.line);
-  label(narrow ? 63 : 30, narrow ? 51 : 20, 'D', narrow ? 30 : 16, c.violet, 800);
-  label(narrow ? 119 : 62, narrow ? 45 : 21, 'DevMentor AI', narrow ? 34 : 17, c.ink, 700);
+  label(narrow ? 63 : 30, narrow ? 51 : 20, 'T', narrow ? 30 : 16, '#7ca4ff', 800);
+  label(narrow ? 119 : 62, narrow ? 45 : 21, 'HeyTavo', narrow ? 34 : 17, c.ink, 700);
   label(narrow ? 745 : 863, narrow ? 54 : 23, 'DEMO PROJECT', narrow ? 23 : 11, c.violet, 600, true);
   if (!narrow) {
     box(0, top, rail, layoutHeight - top, c.sidebar);
     box(rail - 1, top, 1, layoutHeight - top, c.line);
     label(25, y, 'WORKSPACE', 10, c.muted, 600, true);
-    const links = ['Dashboard', 'Workspaces', 'Blueprints', 'AI Mentor', 'Roadmap', 'Deploy'];
+    const links = ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy'];
     links.forEach((link, i) => {
       const row = y + 23 + i * 37;
       if (i === 2) box(16, row - 7, 178, 33, c.violetFill, 6);

@@ -52,7 +52,7 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
   };
   const request = async (message: string, signal: AbortSignal) => {
     if (!user) throw new Error('Sign in to run an experiment.');
-    const result = await askFirebaseMentor({ message, project, projectEvidence: buildMentorProjectEvidence(project, user.uid), copilotMode: 'expert', contextPage: 'Mentor AI Lab', conversation: [], signal });
+    const result = await askFirebaseMentor({ message, project, projectEvidence: buildMentorProjectEvidence(project, user.uid), copilotMode: 'expert', contextPage: 'HeyTavo Lab', conversation: [], signal });
     if (result.mode?.includes('fallback')) throw new Error('LIVE_AI_UNAVAILABLE');
     if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('The model returned no output.');
     return result.answer.slice(0, 12000);
@@ -73,7 +73,7 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
         catch (error) { if (mounted.current) setNotice(userFacingError(error, 'Output is in your local draft. Cloud saving failed; use Save to retry.')); }
       }
     } catch (error) {
-      if (!controller.signal.aborted && mounted.current) setNotice(error instanceof Error && error.message === 'LIVE_AI_NOT_CONFIGURED' ? 'Live experiments need a server-side Gemini key. Ask the project administrator to configure it, then try again.' : error instanceof Error && error.message === 'LIVE_AI_UNAVAILABLE' ? 'Mentor AI is temporarily unavailable. Your experiment draft is still here; try again shortly.' : userFacingError(error, 'The experiment could not run. Please retry.'));
+      if (!controller.signal.aborted && mounted.current) setNotice(error instanceof Error && error.message === 'LIVE_AI_NOT_CONFIGURED' ? 'Live experiments need a server-side Gemini key. Ask the project administrator to configure it, then try again.' : error instanceof Error && error.message === 'LIVE_AI_UNAVAILABLE' ? 'HeyTavo is temporarily unavailable. Your experiment draft is still here; try again shortly.' : userFacingError(error, 'The experiment could not run. Please retry.'));
     } finally { if (mounted.current) setBusy(''); }
   };
   const saveCurrent = async () => {
@@ -126,9 +126,9 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
             <label className="block text-xs text-slate-300"><span className="sr-only">Prompt {variant}</span><textarea aria-label={`Prompt ${variant}`} disabled={Boolean(busy)} className={`${inputClass} font-mono`} rows={6} maxLength={4000} value={experiment[promptKey]} onChange={(event) => patch(promptKey, event.target.value)}/></label>
             <div className="mt-3 flex flex-wrap gap-2 lab-result-actions">
               <button disabled={Boolean(busy) || loading || !experiment.name.trim() || !experiment.goal.trim() || !experiment[promptKey].trim()} onClick={() => run(variant)}>{busy === variant ? 'Generating…' : `Run Prompt ${variant}`}</button>
-              {variant === 'A' && <button disabled={Boolean(busy) || loading || !experiment.prompt.trim()} onClick={() => run('improve')}><Sparkles className="w-4 h-4"/>{busy === 'improve' ? 'Improving…' : 'Improve with Mentor AI'}</button>}
+              {variant === 'A' && <button disabled={Boolean(busy) || loading || !experiment.prompt.trim()} onClick={() => run('improve')}><Sparkles className="w-4 h-4"/>{busy === 'improve' ? 'Improving…' : 'Improve with HeyTavo'}</button>}
             </div>
-            <div aria-label={`Output ${variant}`} aria-busy={busy === variant} className="mt-4 min-h-32 whitespace-pre-wrap break-words rounded-2xl border border-white/10 bg-slate-950 p-4 text-xs leading-6 text-slate-200">{busy === variant ? 'Mentor AI is running this experiment…' : result || 'Run this prompt to generate an output.'}</div>
+            <div aria-label={`Output ${variant}`} aria-busy={busy === variant} className="mt-4 min-h-32 whitespace-pre-wrap break-words rounded-2xl border border-white/10 bg-slate-950 p-4 text-xs leading-6 text-slate-200">{busy === variant ? 'HeyTavo is running this experiment…' : result || 'Run this prompt to generate an output.'}</div>
             {result && <><ExperimentResultActions variant={variant} result={result} experiment={experiment} project={project} onNavigate={onNavigate} onUpdateProject={onUpdateProject} onSave={() => save()} onRetry={() => run(variant)} disabled={Boolean(busy) || loading}/>
               <fieldset disabled={Boolean(busy)} className="mt-5 grid min-w-0 grid-cols-2 gap-3"><legend className="mb-3 text-xs text-slate-300">Your evaluation — Output {variant} ({score(experiment, variant)})</legend>{evaluationCriteria.map((criterion) => <label key={criterion} className="min-w-0 text-xs text-slate-400">{criterion}<select aria-label={`${criterion} ${variant}`} className={inputClass} value={experiment[scoreKey][criterion] || ''} onChange={(event) => { const next = { ...experiment[scoreKey] }; if (event.target.value) next[criterion] = Number(event.target.value); else delete next[criterion]; patch(scoreKey, next); }}><option value="">Not rated</option>{[1,2,3,4,5].map((value) => <option key={value} value={value}>{value}/5</option>)}</select></label>)}</fieldset>
             </>}

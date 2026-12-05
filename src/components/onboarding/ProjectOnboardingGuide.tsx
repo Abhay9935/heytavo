@@ -76,7 +76,7 @@ export function ProjectOnboardingGuide({
   const nextStep = steps.find((step) => !completed.has(step.id)) || steps[steps.length - 1];
 
   return (
-    <section className="mb-4 rounded-2xl border border-violet-400/15 bg-[linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.035))] p-4 sm:p-5" aria-label="DevMentor onboarding">
+    <section className="mb-4 rounded-2xl border border-violet-400/15 bg-[linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.035))] p-4 sm:p-5" aria-label="HeyTavo onboarding">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[9px] uppercase tracking-[.18em] text-violet-300">

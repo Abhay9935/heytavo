@@ -22,9 +22,9 @@ export async function processNotificationDigests(frequency:Frequency){
     if(notices.empty)continue;
     let email='';try{const account=await getAuth().getUser(userDoc.id);if(account.email&&account.emailVerified)email=account.email;}catch(error){console.warn('[Digest] account lookup failed:',error);}
     if(!email){failed++;continue;}
-    const rows=notices.docs.map(d=>{const x=d.data();return [String(x.title||'DevMentor update'),String(x.message||'')] as [string,string];});
-    const template=brandedEmail({heading:frequency==='daily'?'Your DevMentor daily digest':'Your DevMentor weekly digest',intro:`${rows.length} opted-in DevMentor update${rows.length===1?' is':'s are'} ready.`,details:rows.slice(0,16),actionLabel:"Open DevMentor",actionUrl:process.env.APP_BASE_URL,optionalMarketing:true});
-    const result=await sendEmail({to:email,subject:`DevMentor AI — ${frequency==='daily'?'Daily':'Weekly'} digest`,text:template.text,html:template.html});
+    const rows=notices.docs.map(d=>{const x=d.data();return [String(x.title||'HeyTavo update'),String(x.message||'')] as [string,string];});
+    const template=brandedEmail({heading:frequency==='daily'?'Your HeyTavo daily digest':'Your HeyTavo weekly digest',intro:`${rows.length} opted-in HeyTavo update${rows.length===1?' is':'s are'} ready.`,details:rows.slice(0,16),actionLabel:"Open HeyTavo",actionUrl:process.env.APP_BASE_URL,optionalMarketing:true});
+    const result=await sendEmail({to:email,subject:`HeyTavo — ${frequency==='daily'?'Daily':'Weekly'} digest`,text:template.text,html:template.html});
     const batch=db.batch();notices.docs.forEach(docSnap=>batch.update(docSnap.ref,{emailSent:result.sent,emailStatus:result.sent?'sent':'failed',emailAttempts:FieldValue.increment(result.attempts),lastEmailAttemptAt:FieldValue.serverTimestamp()}));await batch.commit();
     if(result.sent)sent++;else failed++;
   }

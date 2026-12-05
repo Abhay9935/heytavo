@@ -13,7 +13,7 @@ export interface FeaturePlan {
 }
 
 export function parseFeaturePlan(answer: unknown): FeaturePlan {
-  const error = 'Mentor AI returned an incomplete feature plan. Retry the request before accepting it.';
+  const error = 'HeyTavo returned an incomplete feature plan. Retry the request before accepting it.';
   if (typeof answer !== 'string') throw new Error(error);
   let value: unknown;
   try { value = JSON.parse(answer.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()); }

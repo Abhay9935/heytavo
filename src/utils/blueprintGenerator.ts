@@ -292,9 +292,9 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
         name: 'Google AI Studio',
         category: 'ui_scaffolding',
         badge: 'Best for Rapid Prototyping',
-        bestFor: 'Turning a product idea into a working Mentor AI-powered web prototype and iterating on UI flows quickly.',
+        bestFor: 'Turning a product idea into a working Gemini-powered web prototype and iterating on UI flows quickly.',
         beginnerFriendliness: 5,
-        pricingInfo: 'Free-tier access is available for supported Mentor AI models and quotas.',
+        pricingInfo: 'Free-tier access is available for supported HeyTavo models and quotas.',
         howToStart: [
           'Open Google AI Studio and create a Build project.',
           'Describe the users, pages, data, and desired interactions.',
@@ -321,12 +321,12 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       },
       {
         id: 'tool_gemini',
-        name: 'Mentor AI',
+        name: 'HeyTavo',
         category: 'chat_reasoning',
         badge: 'Best for Planning & Explanations',
         bestFor: 'Product architecture, beginner explanations, debugging analysis, test planning, and security-review reasoning.',
         beginnerFriendliness: 5,
-        pricingInfo: 'Use the Mentor AI surface/model available to your Google account and quota.',
+        pricingInfo: 'Use the HeyTavo surface/model available to your Google account and quota.',
         howToStart: [
           'Describe the project and the exact decision you need help with.',
           'Ask for a structured answer or JSON when another tool will consume the output.',
@@ -364,7 +364,7 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       {
         id: 'gen_p2',
         category: 'Database & Schema',
-        targetTool: 'Mentor AI',
+        targetTool: 'HeyTavo',
         title: 'Design Firebase Data Model & Access Rules',
         contextSummary: 'Plans Cloud Firestore collections, ownership fields, indexes, and authorization rules.',
         promptContent: `Act as a Firebase data architect for ${cleanTitle}. The product idea is: "${idea}". Design the smallest Cloud Firestore data model that supports the required user flows. Include collections, field types, document ownership, required composite indexes, Firebase Authentication assumptions, Security Rules logic, and example documents. Explain each decision for a beginner.`
@@ -737,7 +737,7 @@ const buildCompactGeminiContext = (gemini: any) => ({
 });
 
 /**
- * Transforms validated Mentor AI structured JSON response into a complete Blueprint object
+ * Transforms validated HeyTavo structured JSON response into a complete Blueprint object
  * while maintaining Google tool recommendations and beginner-friendly advice.
  */
 export function transformGeminiResponseToBlueprint(
@@ -814,7 +814,7 @@ export function transformGeminiResponseToBlueprint(
   const aiTools = Array.isArray(gemini.aiTools)
     ? gemini.aiTools.filter((t: any) => t && typeof t === 'object').map((t: any, idx: number) => ({
         id: `tool_${idx + 1}`,
-        name: String(t.name || t.googleTool || 'Mentor AI 3.8 Flash'),
+        name: String(t.name || t.googleTool || 'HeyTavo 3.8 Flash'),
         category: normalizeToolCategory(t.category || t.googleTool || t.name),
         badge: t.googleTool ? `Google: ${t.googleTool}` : 'Google AI Recommended',
         bestFor: String(t.whyNeeded || t.whatItIs || 'Rapid application development'),
@@ -836,7 +836,7 @@ export function transformGeminiResponseToBlueprint(
         category: normalizePromptCategory(p.category),
         targetTool: (p.targetTool as any) || 'Google Antigravity IDE',
         title: String(p.title || `Prompt ${idx + 1}`),
-        contextSummary: String(p.contextSummary || 'Generated context from Mentor AI architect'),
+        contextSummary: String(p.contextSummary || 'Generated context from HeyTavo architect'),
         promptContent: String(p.promptContent || 'Build this feature cleanly using React and Firebase.'),
       }))
     : [];
@@ -908,7 +908,7 @@ export function transformGeminiResponseToBlueprint(
     pages,
     frontend: {
       recommendedFramework: gemini.frontend?.framework || 'React 19 + Vite + Tailwind CSS v4',
-      rationale: 'Smallest practical architecture recommended by Mentor AI architect for maximum speed and simplicity.',
+      rationale: 'Smallest practical architecture recommended by HeyTavo architect for maximum speed and simplicity.',
       stateManagementTool: gemini.frontend?.stateManagement?.[0] || 'React Context API',
       stateRationale: 'Built directly into React with zero bundle overhead for beginner builders.',
       folderStructure: ['src/components', 'src/firebase', 'src/types', 'src/utils', 'server'],

@@ -165,7 +165,7 @@ export function diagnosticExplanation(d: CodeDiagnostic) {
     return "The execution time limit was reached. Check loop termination and the amount of work for the input size.";
   return d.source === "test"
     ? "The program ran, but its output differs from the public expected result. Check the supplied input and compare the two outputs."
-    : "Use the original diagnostic below to check the reported operation, syntax and names. Mentor AI can explain it further using this diagnostic and your source.";
+    : "Use the original diagnostic below to check the reported operation, syntax and names. HeyTavo can explain it further using this diagnostic and your source.";
 }
 export interface SuggestedCodeFix {
   before: string;

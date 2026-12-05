@@ -28,7 +28,7 @@ const readRecord = (key: string): Record<string, unknown> => {
 };
 
 /**
- * Build a bounded, non-secret evidence envelope for Mentor AI. This only uses
+ * Build a bounded, non-secret evidence envelope for HeyTavo. This only uses
  * project-owned browser caches that are hydrated from Firestore or produced by
  * explicit user actions. The server labels this as potentially stale evidence
  * and must never treat it as live runtime verification.

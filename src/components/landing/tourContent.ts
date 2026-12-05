@@ -13,7 +13,7 @@ export const portfolio = {
 export const milestones = [
   { title: 'Name the portfolio', detail: 'Type the headline for Studio North.' },
   { title: 'Add a project card', detail: 'Add Field Notes to selected work.' },
-  { title: 'Open the blueprint', detail: 'Review the MVP plan in DevMentor.' },
+  { title: 'Open the blueprint', detail: 'Review the MVP plan in HeyTavo.' },
 ] as const;
 
 type Demo = {
@@ -41,7 +41,7 @@ export const screenDemos = {
   roadmap: demo('MVP · 1 of 3 tasks complete', 'Inspect the next milestone', 'Next up: case studies', 'Build the detail route before the contact form.', 'Verify loading, empty, and error states before marking it complete.'),
   feature_builder: demo('Let the owner publish a case study.', 'Review proposed changes', 'Publish case study implementation', 'Add publish status and a review step to the editor.', 'Verify a public visitor still cannot open a draft.'),
   vibe_workspace: demo('index.html', 'Preview the local draft', 'Local portfolio preview', '<h1>Design for real life.</h1>', 'Field Notes appears in the selected-work section.'),
-  ai_copilot: demo('How should I handle an unpublished case study?', 'View Mentor’s sample response', 'Mentor AI suggests a route guard', 'Fetch public work using both the slug and published status.', 'Test the same draft URL as a visitor and as the owner.'),
+  ai_copilot: demo('How should I handle an unpublished case study?', 'View Mentor’s sample response', 'HeyTavo suggests a route guard', 'Fetch public work using both the slug and published status.', 'Test the same draft URL as a visitor and as the owner.'),
   ai_lab: demo('Compare a static portfolio with a database-backed one.', 'View the sample comparison', 'Architecture experiment results', 'Static files simplify hosting and remove public database reads.', 'Firestore enables editing and publishing without rebuilding.'),
   prompt_generator: demo('Coding contract · build the Field Notes route', 'Preview the generated prompt', 'Implementation prompt', 'Reuse ProjectCard and preserve the existing route structure.', 'Add tests for valid, missing, and unpublished slugs.'),
   testing: demo('QA suite · contact form', 'Inspect example test evidence', 'Contact validation check', 'Invalid email is rejected before sending.', 'A successful request shows a confirmation message.'),
@@ -53,7 +53,7 @@ export const screenDemos = {
   dashboard: demo('Recent project · Studio North', 'Review project activity', 'Workspace activity', 'Studio North blueprint created.', 'Most recent progress: portfolio home planned.'),
   projects: demo('All workspaces · Studio North', 'Preview the project selection', 'Studio North selected', 'The associated blueprint, guide, and findings open in context.'),
   project_overview: demo('Studio North · visitor workflow', 'View the portfolio owner role', 'Owner workflow', 'Edit a draft, review its published appearance, and publish.', 'A visitor can only see published case studies.'),
-  login: demo('Continue with Google', 'Preview the sign-in handoff', 'Session restores the intended destination', 'After sign-in, DevMentor opens the workspace or requested protected screen.'),
+  login: demo('Continue with Google', 'Preview the sign-in handoff', 'Session restores the intended destination', 'After sign-in, HeyTavo opens the workspace or requested protected screen.'),
   profile: demo('Avery Chen · Product Designer', 'Preview the developer profile', 'Portfolio and professional links', 'Studio North is included in the developer’s project portfolio.'),
   settings: demo('Project Defaults', 'Review the default setup', 'Starter preferences', 'Use a web project as the starting point for new builds.', 'Project-level choices can still be customized.'),
   notifications: demo('Studio North blueprint is ready', 'Preview opening a notification', 'Project update links to its workspace', 'Opening the notification marks the sample update as read.'),
@@ -61,7 +61,7 @@ export const screenDemos = {
 } satisfies Record<Exclude<CanonicalScreenId, 'landing'>, Demo>;
 
 export const utilityDemos = {
-  search: { label: 'Search DevMentor', ...demo('Search for “case study”', 'Preview command search', 'Matching destinations', 'Open the Studio North workspace or a relevant repository finding.') },
+  search: { label: 'Search HeyTavo', ...demo('Search for “case study”', 'Preview command search', 'Matching destinations', 'Open the Studio North workspace or a relevant repository finding.') },
   export: { label: 'Export Blueprint', ...demo('Studio North blueprint', 'Preview the export', 'Blueprint export preview', 'The export contains the planned pages, stack, data model, and implementation steps.') },
 } satisfies Record<string, Demo & { label: string }>;
 

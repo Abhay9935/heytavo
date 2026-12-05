@@ -42,7 +42,7 @@ export function ConversationMessage({
       <div className="discovery-message-body">
         <div className="discovery-message-label">
           {role === "architect"
-            ? "DevMentor · Project architect"
+            ? "HeyTavo · Project architect"
             : label || "You"}
           {onEdit && (
             <button

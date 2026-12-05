@@ -1049,7 +1049,7 @@ const scopeFor = (
         "tests/ai-contract.test.ts",
       ],
       steps: [
-        `Call ${stack("ai")} only from trusted code with server-side credentials. This is a recommendation for the user's product; DevMentor itself continues using its existing Firebase AI Logic integration.`,
+        `Call ${stack("ai")} only from trusted code with server-side credentials. This is a recommendation for the user's product; HeyTavo itself continues using its existing Firebase AI Logic integration.`,
         `Assemble only authorized context: ${r.aiRequirements.flatMap((a) => a.context).join("; ")}. Treat documents/user text as untrusted data, not system instructions.`,
         `Define the output schema: ${r.aiRequirements.map((a) => a.output).join("; ")}. Validate structure, length, citations and allowed actions before display or persistence.`,
         `Set per-user request/token limits, timeout, cancellation and safe retries. ${r.aiRequirements[0]?.fallback || "Show an unavailable state."} Never claim success after model failure.`,

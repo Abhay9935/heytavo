@@ -104,7 +104,7 @@ const isManagedRuntime = Boolean(
 // provide the listener themselves, so calling app.listen() there would break deploys.
 if (process.env.NODE_ENV !== 'test' && !isManagedRuntime) {
   app.listen(PORT, () => {
-    console.log(`[DevMentor Backend] Secure Mentor AI server listening on port ${PORT}`);
+    console.log(`[HeyTavo Backend] Secure HeyTavo server listening on port ${PORT}`);
   });
 }
 

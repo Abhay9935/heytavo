@@ -3,11 +3,13 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { currentProductionSite, publishedSite } from './productionSite.mjs';
 
 // Retained filename for compatibility with earlier workspace changes. Publishing
 // is exclusively performed by the repository's GitHub Actions main workflow.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const site = 'https://devblueprint-ai-abk-1022.web.app';
+const site = publishedSite(process.env.HEY_TAVO_PUBLIC_SITE_URL || currentProductionSite)?.href;
+if (!site) throw new Error('A production site URL is required.');
 async function prepare() {
   const workflow = await readFile(path.join(root, '.github/workflows/firebase-hosting-merge.yml'), 'utf8');
   const config = JSON.parse(await readFile(path.join(root, 'firebase.json'), 'utf8'));

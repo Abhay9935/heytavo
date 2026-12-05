@@ -57,7 +57,7 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
         id="workspace-navigation"
         role={drawerOpen ? 'dialog' : undefined}
         aria-modal={drawerOpen || undefined}
-        aria-label="DevMentor workspace navigation"
+        aria-label="HeyTavo workspace navigation"
         inert={mobile && !drawerOpen || undefined}
         tabIndex={-1}
         className={`fixed top-14 bottom-0 left-0 z-50 w-[min(18rem,88vw)] overflow-y-auto border-r border-white/8 bg-slate-950 p-3 transition-transform motion-reduce:transition-none lg:sticky lg:top-14 lg:z-10 lg:h-[calc(100dvh-3.5rem)] lg:w-56 lg:shrink-0 lg:translate-x-0 ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}

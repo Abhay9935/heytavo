@@ -1,17 +1,17 @@
-# DevMentor AI
+# HeyTavo
 
-DevMentor AI is a full-stack developer mentoring workspace that helps builders turn an application idea into a structured software blueprint, implementation roadmap, technical guidance, security checks, testing guidance, and deployment preparation.
+HeyTavo is a full-stack developer mentoring workspace that helps builders turn an application idea into a structured software blueprint, implementation roadmap, technical guidance, security checks, testing guidance, and deployment preparation.
 
 The application combines a React/Vite frontend, a Node/Express backend, Firebase Authentication and Firestore, and server-side Google Gemini integration. Privileged AI credentials remain on the server and are never intentionally shipped in the browser bundle.
 
-## What DevMentor AI solves
+## What HeyTavo solves
 
-Beginners and fast-moving builders often know what they want to create but struggle to translate an idea into a practical architecture, data model, API plan, security model, test plan, and build sequence. DevMentor AI keeps those decisions in one project-aware workspace and provides guidance tied to the active project instead of generic boilerplate.
+Beginners and fast-moving builders often know what they want to create but struggle to translate an idea into a practical architecture, data model, API plan, security model, test plan, and build sequence. HeyTavo keeps those decisions in one project-aware workspace and provides guidance tied to the active project instead of generic boilerplate.
 
 ## Key capabilities
 
 - AI-assisted project blueprint generation with project-specific pages, frontend, backend, database, authentication, security, testing, and deployment guidance.
-- Project-aware Mentor AI assistant with deterministic local fallback responses for supported assistant workflows when the model is unavailable.
+- Project-aware HeyTavo assistant with deterministic local fallback responses for supported assistant workflows when the model is unavailable.
 - Guided build workspace with linked roadmap tasks and copyable implementation prompts.
 - Dedicated planners for frontend, backend, database, authentication, pages, UI/UX, specifications, and architecture.
 - Repository health/audit tooling, security controls, testing workflows, deployment guidance, error analysis, and project doctor views.
@@ -27,7 +27,7 @@ Beginners and fast-moving builders often know what they want to create but strug
 | Dashboard | Active project, recent workspaces, progress, and development activity |
 | Workspaces | Saved projects, project overview, implementation guides, and browser-local draft files |
 | Blueprints | Architecture, specifications, API and data contracts, authentication, UI/UX, and project tools |
-| AI Mentor | Project-aware chat, prompt studio, and saved AI experiments |
+| HeyTavo | Project-aware chat, prompt studio, and saved AI experiments |
 | Roadmap | Milestones, development tasks, and testing |
 | Deploy | Release planning, security checks, and repository health |
 
@@ -196,3 +196,5 @@ Potential next steps include broader automated browser/e2e coverage, production 
 ## Repository status
 
 This repository is intended to remain private unless its owner explicitly chooses a different distribution model. No open-source license is included by default.
+
+The production URL and transition steps are documented in the [HeyTavo hosting guide](docs/heytavo-domain.md).

@@ -105,7 +105,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
   };
 
   const sendToMentor = (step: BuildGuidanceStep) => {
-    const prompt = `Guide me through this Build With DevMentor step for ${project.title}: ${step.title}. Explain WHAT, WHY, WHERE and HOW one step at a time. My expected result is: ${step.expectedResult.join(' | ')}. Do not claim it is complete until I verify it.`;
+    const prompt = `Guide me through this Build With HeyTavo step for ${project.title}: ${step.title}. Explain WHAT, WHY, WHERE and HOW one step at a time. My expected result is: ${step.expectedResult.join(' | ')}. Do not claim it is complete until I verify it.`;
     try {
       storage.setItem(`devmentor_copilot_prefill:${project.ownerId || 'anonymous'}:${project.id}`, prompt);
     } catch {}
@@ -117,7 +117,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
       <header className="rounded-[32px] border border-violet-400/16 bg-[radial-gradient(circle_at_88%_12%,rgba(34,211,238,.10),transparent_25%),radial-gradient(circle_at_15%_0%,rgba(124,58,237,.16),transparent_32%),rgba(2,6,23,.96)] p-6 sm:p-8 overflow-hidden">
         <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-end">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-[.24em] text-cyan-300">BUILD WITH DEVMENTOR · PROJECT EXECUTION SYSTEM</div>
+            <div className="text-[10px] uppercase tracking-[.24em] text-cyan-300">BUILD WITH HeyTavo · PROJECT EXECUTION SYSTEM</div>
             <h1 className="text-3xl sm:text-4xl font-bold text-white mt-2 break-words">From blueprint to a working {project.title}.</h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-3 leading-6 max-w-3xl">Every step tells you what to build, why it matters, where to work, how to do it, which AI/tool helps, what prompt to use, what result to expect, how to verify it, and what to do when it fails.</p>
           </div>
@@ -210,7 +210,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
 
               <section className="rounded-2xl border border-violet-400/12 bg-[#050814] overflow-hidden min-w-0">
                 <button onClick={() => setOpenPrompts((prev) => ({ ...prev, [step.id]: !prev[step.id] }))} className="w-full p-4 flex items-center justify-between gap-3 text-left"><div><div className="text-[9px] uppercase tracking-[.18em] text-violet-300">PROJECT-AWARE PROMPT</div><div className="text-xs font-semibold text-white mt-1">Copy this into the recommended AI tool</div></div>{promptOpen ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}</button>
-                {promptOpen && <div className="border-t border-white/5 p-4 min-w-0"><pre id={`build-prompt-${step.id}`} className="whitespace-pre-wrap break-words text-[10px] sm:text-xs leading-6 text-slate-300 max-h-[480px] overflow-auto font-mono select-text">{step.prompt}</pre><div className="flex flex-wrap gap-2 mt-4"><button onClick={() => copyPrompt(step)} className="px-3 py-2 rounded-xl bg-violet-600 text-[10px] font-semibold text-white flex items-center gap-2">{copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{copied ? 'Copied' : 'Copy Prompt'}</button><button onClick={() => sendToMentor(step)} className="px-3 py-2 rounded-xl border border-fuchsia-400/14 text-[10px] text-fuchsia-100 flex items-center gap-2"><Sparkles className="w-3.5 h-3.5" /> Ask Mentor AI</button>{step.relatedScreen && <button onClick={() => onNavigate(step.relatedScreen!)} className="px-3 py-2 rounded-xl border border-white/7 text-[10px] text-slate-300">Open workspace</button>}{step.roadmapTaskId && <button onClick={() => onNavigate('roadmap')} className="px-3 py-2 rounded-xl border border-violet-400/14 text-[10px] text-violet-100">Open linked Roadmap task</button>}</div>{copyFailedId===step.id&&<div role="status" className="mt-3 rounded-xl border border-amber-400/15 bg-amber-500/[.04] px-3 py-2 text-[9px] leading-5 text-amber-200">Automatic clipboard access is blocked on this HTTP/LAN browser. DevMentor selected the complete prompt for you—press ⌘C (Mac) or Ctrl+C (Windows/Linux) now.</div>}</div>}
+                {promptOpen && <div className="border-t border-white/5 p-4 min-w-0"><pre id={`build-prompt-${step.id}`} className="whitespace-pre-wrap break-words text-[10px] sm:text-xs leading-6 text-slate-300 max-h-[480px] overflow-auto font-mono select-text">{step.prompt}</pre><div className="flex flex-wrap gap-2 mt-4"><button onClick={() => copyPrompt(step)} className="px-3 py-2 rounded-xl bg-violet-600 text-[10px] font-semibold text-white flex items-center gap-2">{copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{copied ? 'Copied' : 'Copy Prompt'}</button><button onClick={() => sendToMentor(step)} className="px-3 py-2 rounded-xl border border-fuchsia-400/14 text-[10px] text-fuchsia-100 flex items-center gap-2"><Sparkles className="w-3.5 h-3.5" /> Ask HeyTavo</button>{step.relatedScreen && <button onClick={() => onNavigate(step.relatedScreen!)} className="px-3 py-2 rounded-xl border border-white/7 text-[10px] text-slate-300">Open workspace</button>}{step.roadmapTaskId && <button onClick={() => onNavigate('roadmap')} className="px-3 py-2 rounded-xl border border-violet-400/14 text-[10px] text-violet-100">Open linked Roadmap task</button>}</div>{copyFailedId===step.id&&<div role="status" className="mt-3 rounded-xl border border-amber-400/15 bg-amber-500/[.04] px-3 py-2 text-[9px] leading-5 text-amber-200">Automatic clipboard access is blocked on this HTTP/LAN browser. HeyTavo selected the complete prompt for you—press ⌘C (Mac) or Ctrl+C (Windows/Linux) now.</div>}</div>}
               </section>
 
               <div className="grid lg:grid-cols-3 gap-3">
@@ -227,7 +227,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
           <div className="text-[9px] uppercase tracking-[.18em] text-emerald-300">PHASE CHECKPOINT</div>
           <div className="text-sm font-bold text-white mt-1">Do not continue only because code was generated.</div>
           <div className="grid sm:grid-cols-3 gap-2 mt-4">
-            {['Run every VERIFY item for this phase.', 'Resolve BLOCKED or failed evidence before expanding scope.', 'PASS → continue. FAIL → use IF THIS FAILS or ask Mentor AI with the exact error.'].map((item) => <div key={item} className="rounded-xl border border-white/5 bg-black/15 p-3 text-[9px] leading-5 text-slate-500 flex gap-2"><Check className="w-3 h-3 text-emerald-300 mt-1 shrink-0" />{item}</div>)}
+            {['Run every VERIFY item for this phase.', 'Resolve BLOCKED or failed evidence before expanding scope.', 'PASS → continue. FAIL → use IF THIS FAILS or ask HeyTavo with the exact error.'].map((item) => <div key={item} className="rounded-xl border border-white/5 bg-black/15 p-3 text-[9px] leading-5 text-slate-500 flex gap-2"><Check className="w-3 h-3 text-emerald-300 mt-1 shrink-0" />{item}</div>)}
           </div>
         </section>
       </section>}

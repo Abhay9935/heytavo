@@ -76,7 +76,7 @@ async function scrollToProgress(page: Page, progress: number, phase: string) {
 
 async function landing(page: Page, hash = '') {
   await page.goto(`${root}?screen=landing${hash}`);
-  await page.getByRole('heading', { name: 'Build with Dev Mentor.' }).waitFor();
+  await page.getByRole('heading', { name: 'Build with HeyTavo.' }).waitFor();
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('.engineer-poster img')?.naturalWidth);
 }
 
@@ -199,7 +199,7 @@ try {
     } as typeof getContext;
   });
   await fallback.goto(root);
-  await fallback.getByRole('heading', { name: 'Build with Dev Mentor.' }).waitFor();
+  await fallback.getByRole('heading', { name: 'Build with HeyTavo.' }).waitFor();
   await fallback.waitForFunction(() => document.querySelector<HTMLImageElement>('.engineer-poster img')?.naturalWidth);
   assert.ok((await fallback.locator('.engineer-poster img').evaluate((img) => (img as HTMLImageElement).currentSrc)).endsWith('/desk-tablet.webp'));
   await fallback.locator('.engineer-static-preview').waitFor();

@@ -1,4 +1,4 @@
-# DevMentor AI Notifications & Email
+# HeyTavo Notifications & Email
 
 The notification system is server-authoritative. Browser code can read owner-scoped in-app notifications and update only `read` / `readAt`; it cannot create notices, change severity, publish releases, or send email.
 
@@ -10,7 +10,7 @@ Keep these values server-side only. In production, bind the sensitive values fro
 - `EMAIL_PROVIDER=resend` — currently implemented transport. The `EmailProvider` interface allows replacement later.
 - `EMAIL_PROVIDER_API_KEY` — provider credential (Secret Manager).
 - `EMAIL_FROM` — verified sender identity.
-- `APP_BASE_URL` — deployed DevMentor URL used for safe notification/deep links.
+- `APP_BASE_URL` — deployed HeyTavo URL used for safe notification/deep links.
 - `NOTIFICATION_ADMIN_SECRET` — Secret Manager value required by trusted product-update / announcement endpoints.
 - `NOTIFICATION_CRON_SECRET` — Secret Manager value required by the digest/retention endpoint.
 

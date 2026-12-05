@@ -4,7 +4,7 @@ function createStorage(kind: 'localStorage' | 'sessionStorage') {
   const fallback = new Map<string, string>();
   let unavailable = false;
   const report = (error: unknown) => {
-    if (!unavailable) console.warn(`DevMentor ${kind} unavailable; changes will only last for this session.`, error);
+    if (!unavailable) console.warn(`HeyTavo ${kind} unavailable; changes will only last for this session.`, error);
     unavailable = true;
   };
   return {

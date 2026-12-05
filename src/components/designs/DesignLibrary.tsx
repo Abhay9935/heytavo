@@ -839,7 +839,7 @@ export function DesignLibrary({ projectTitle }: { projectTitle?: string }) {
         <summary>Sources & Attribution</summary>
         <p>
           All gallery schematics, descriptions and challenges are original
-          DevMentor concepts under CC BY 4.0. No paid templates, copyrighted
+          HeyTavo concepts under CC BY 4.0. No paid templates, copyrighted
           screenshots or PDFs are imported. External resources retain their own
           permissions.
         </p>

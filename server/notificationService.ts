@@ -37,7 +37,7 @@ export async function createNotification(input:Input){
   let recipient='';try{const account=await getAuth().getUser(input.userId);if(account.email&&account.emailVerified)recipient=account.email;}catch(error){console.warn('[Notifications] Could not resolve verified email:',error);}
   if(!recipient){await ref.update({emailStatus:'failed',lastEmailAttemptAt:FieldValue.serverTimestamp()});return {created:true,id,emailStatus:'failed' as EmailStatus};}
   const href=actionHref(actionScreen,actionUrl);const template=brandedEmail({heading:clean(input.title,140),intro:clean(input.message,700),details:input.sourceId?[['Reference',clean(input.sourceId,160)]]:undefined,actionLabel:input.actionLabel,actionUrl:href,optionalMarketing:input.category==='product_update'});
-  const result=await sendEmail({to:recipient,subject:`DevMentor AI — ${clean(input.title,120)}`,text:template.text,html:template.html});
+  const result=await sendEmail({to:recipient,subject:`HeyTavo — ${clean(input.title,120)}`,text:template.text,html:template.html});
   await ref.update({emailSent:result.sent,emailStatus:result.sent?'sent':'failed',emailAttempts:result.attempts,lastEmailAttemptAt:FieldValue.serverTimestamp()});
   if(!result.sent)console.warn('[Notifications] Optional email delivery failed:',result.error);
   return {created:true,id,emailStatus:result.sent?'sent':'failed'};
@@ -54,6 +54,6 @@ export async function publishProductUpdate(input:{title:string;summary:string;de
   requireAdminFirestore('Product update publishing');
   const db=getFirestore();const id=input.updateId||`update_${Date.now()}_${randomUUID().slice(0,8)}`;const actionScreen=input.actionScreen&&validScreens.has(input.actionScreen)?input.actionScreen:null;
   await db.doc(`productUpdates/${id}`).set({title:clean(input.title,140),summary:clean(input.summary,350),description:clean(input.description,1200),category:input.category,version:input.version?clean(input.version,40):null,actionScreen,published:true,publishedAt:FieldValue.serverTimestamp()},{merge:true});
-  await broadcastNotification({category:input.category==='academy'?'learning':input.category==='practice'?'practice':input.category==='ai'?'ai':'product_update',priority:'normal',title:input.category==='academy'?'New learning content':input.category==='practice'?'New coding practice':'New in DevMentor',message:clean(input.summary,500),actionLabel:actionScreen?'Explore':undefined,actionScreen:actionScreen||undefined,sourceId:id,dedupeKey:`product-update:${id}`,emailPolicy:'auto'});
+  await broadcastNotification({category:input.category==='academy'?'learning':input.category==='practice'?'practice':input.category==='ai'?'ai':'product_update',priority:'normal',title:input.category==='academy'?'New learning content':input.category==='practice'?'New coding practice':'New in HeyTavo',message:clean(input.summary,500),actionLabel:actionScreen?'Explore':undefined,actionScreen:actionScreen||undefined,sourceId:id,dedupeKey:`product-update:${id}`,emailPolicy:'auto'});
   return id;
 }

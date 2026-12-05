@@ -19,7 +19,7 @@ Frontend build-time variables:
 Server runtime variables/secrets:
 - `FIREBASE_PROJECT_ID`
 - `GEMINI_API_KEY` (store as a Cloud Run secret / Secret Manager reference)
-- `APP_BASE_URL` (deployed DevMentor origin used for safe email/deep links)
+- `APP_BASE_URL` (deployed HeyTavo origin used for safe email/deep links)
 - `EMAIL_DELIVERY_ENABLED=true` only when production email is intentionally enabled
 - `EMAIL_PROVIDER=resend` (current transport; provider is abstracted in code)
 - `EMAIL_PROVIDER_API_KEY` (Secret Manager; never expose to Vite/browser code)

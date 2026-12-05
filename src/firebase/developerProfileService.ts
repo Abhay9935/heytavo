@@ -154,7 +154,7 @@ export const defaultDeveloperPreferences: DeveloperPreferences = {
   aiPlatformPreference: 'Web + macOS',
   preferLocalAI: false,
   aiPrivacyPreference: 'standard',
-  preferredCodingAssistant: 'Mentor AI',
+  preferredCodingAssistant: 'HeyTavo',
   preferredDesignTool: 'Figma',
   preferredDeploymentTool: 'Firebase / Vercel',
   practiceDifficulty: 'adaptive',
@@ -260,7 +260,7 @@ export async function getDeveloperPreferences(userId: string): Promise<Developer
     defaultDeployment: text(prefs.defaultDeployment || defaultDeveloperPreferences.defaultDeployment, 100),
     preferredEditor: text(prefs.preferredEditor || defaultDeveloperPreferences.preferredEditor, 80),
     aiPlatformPreference: text(prefs.aiPlatformPreference || defaultDeveloperPreferences.aiPlatformPreference, 80),
-    preferredCodingAssistant: text(prefs.preferredCodingAssistant || 'Mentor AI', 80),
+    preferredCodingAssistant: text(prefs.preferredCodingAssistant || 'HeyTavo', 80),
     preferredDesignTool: text(prefs.preferredDesignTool || 'Figma', 80),
     preferredDeploymentTool: text(prefs.preferredDeploymentTool || defaultDeveloperPreferences.preferredDeploymentTool, 80),
   };

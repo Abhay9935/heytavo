@@ -35,7 +35,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ redirectNotice }) => {
             <Sparkles className="w-3 h-3" /> SECURE DEVELOPER IDENTITY
           </div>
           <h2 className="text-3xl font-bold tracking-tight text-white mt-4 max-w-md">Enter your connected AI development workspace.</h2>
-          <p className="text-sm text-slate-400 leading-relaxed mt-2 max-w-md">DevMentor uses Firebase for authenticated workspace persistence and keeps privileged Mentor AI calls on the server. Connection and sync status are verified after sign-in.</p>
+          <p className="text-sm text-slate-400 leading-relaxed mt-2 max-w-md">HeyTavo uses Firebase for authenticated workspace persistence and keeps privileged HeyTavo calls on the server. Connection and sync status are verified after sign-in.</p>
         </div>
 
         <div className="relative z-10 flex-1 grid place-items-center py-2">
