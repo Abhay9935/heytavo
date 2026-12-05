@@ -1,22 +1,11 @@
 import { useEffect, useMemo, type RefObject } from 'react';
 import { SphereGeometry, type Group, type MeshStandardMaterial } from 'three';
 import { Box, type Surface } from './materials';
-import { deskFrontZ } from './Desk';
+import { forearmLength, lean, seatX, seatYaw, seatZ, spinePivot, upperBodyPoint, upperLength } from './armMotion';
 
 type XYZ = [number, number, number];
 export type ArmRig = { upper: Group | null; lower: Group | null; palm: Group | null; fingers: (Group | null)[] };
 export const newArm = (): ArmRig => ({ upper: null, lower: null, palm: null, fingers: [] });
-
-const torsoX = -1.05;
-// Leave room for the pelvis and waist outside the desktop. The seated thighs
-// extend beneath it and the hand targets remain fixed to the laptop.
-const torsoZ = deskFrontZ + .55;
-const torsoYaw = -.48;
-export const shoulderPositions = [-1, 1].map((side, i) => [
-  torsoX + side * .50 * Math.cos(torsoYaw),
-  i ? 1.665 : 1.63,
-  torsoZ - side * .50 * Math.sin(torsoYaw),
-]);
 
 const fingers = [
   { x: -.086, z: -.122, length: .141 },
@@ -58,7 +47,7 @@ function Arm({ surface, rig, side }: { surface: Surface; rig: ArmRig; side: numb
       <mesh material={alloy} position={[0, .25, 0]}><cylinderGeometry args={[.065, .087, .42, 16]} /></mesh>
       <Hull surface={surface} at={[side * .018, .319, .015]} radius={[.106, .137, .112]} />
       <Box at={[side * .028, .346, .118]} size={[.037, .10, .009]} material={alloy} />
-      <mesh material={joint} position={[side * .058, .457, -.039]}><cylinderGeometry args={[.028, .028, .123, 14]} /></mesh>
+      <mesh material={joint} position={[side * .058, upperLength - .093, -.039]}><cylinderGeometry args={[.028, .028, .123, 14]} /></mesh>
     </group>
     <group ref={(part) => { rig.lower = part; }}>
       <Joint surface={surface} radius={.101} width={.207} />
@@ -66,7 +55,7 @@ function Arm({ surface, rig, side }: { surface: Surface; rig: ArmRig; side: numb
       <Hull surface={surface} at={[0, .258, .012]} radius={[.103, .211, .094]} />
       <Box at={[0, .233, .102]} size={[.046, .123, .013]} material={joint} />
       <Box at={[0, .208, .113]} size={[.018, .039, .007]} material={surface.lavender} />
-      <mesh material={alloy} position={[0, .489, 0]}><cylinderGeometry args={[.062, .056, .037, 20]} /></mesh>
+      <mesh material={alloy} position={[0, forearmLength - .041, 0]}><cylinderGeometry args={[.062, .056, .037, 20]} /></mesh>
     </group>
     <group ref={(part) => { rig.palm = part; }}>
       <Hull surface={surface} at={[0, -.008, .060]} radius={[.071, .056, .076]} material={joint} />
@@ -107,6 +96,8 @@ function sculptPanel(phi: number, sweep: number, polar: number, length: number, 
   return geometry;
 }
 
+const headPosition = upperBodyPoint(0, 2.195, .043);
+
 function Head({ surface, head }: { surface: Surface; head: RefObject<Group | null> }) {
   const { robot, seal, alloy, joint, visor, violetCore, lavender } = surface;
   const panels = useMemo(() => [
@@ -119,7 +110,7 @@ function Head({ surface, head }: { surface: Surface; head: RefObject<Group | nul
     sculptPanel(Math.PI + .015, Math.PI - .030, 2.375, .55),
   ], []);
   useEffect(() => () => panels.forEach((panel) => panel.dispose()), [panels]);
-  return <group ref={head} position={[torsoX + .03, 2.195, torsoZ + .048]}>
+  return <group ref={head} position={headPosition}>
     <group position={[0, .019, 0]} scale={headRadii}>
       {/* The recessed inner shell shows through the seams between armor panels. */}
       {panels.map((geometry, index) => <mesh key={geometry.uuid} geometry={geometry}
@@ -147,7 +138,7 @@ function Head({ surface, head }: { surface: Surface; head: RefObject<Group | nul
 
 function Body({ surface }: { surface: Surface }) {
   const { alloy, robot, seal, joint, graphite } = surface;
-  return <group position={[torsoX, 0, torsoZ]} rotation={[0, torsoYaw, 0]}>
+  return <group position={[seatX, 0, seatZ]} rotation={[0, seatYaw, 0]}>
     <mesh position={[0, .273, .17]} material={alloy}><cylinderGeometry args={[.050, .070, .46, 22]} /></mesh>
     <mesh position={[0, .060, .17]} material={seal}><cylinderGeometry args={[.28, .34, .066, 26]} /></mesh>
     <Hull surface={surface} at={[0, .482, .118]} radius={[.505, .106, .460]} material={graphite} />
@@ -165,18 +156,22 @@ function Body({ surface }: { surface: Surface }) {
       <mesh material={alloy}><cylinderGeometry args={[.019, .022, .302, 12]} /></mesh>
       <mesh material={joint} position={[0, -.055, 0]}><cylinderGeometry args={[.029, .027, .129, 16]} /></mesh>
     </group>)}
-    <Hull surface={surface} at={[0, 1.419, -.048]} radius={[.485, .355, .279]} material={joint} />
-    <Hull surface={surface} at={[0, 1.449, .054]} radius={[.460, .333, .260]} />
-    <Hull surface={surface} at={[0, 1.440, -.169]} radius={[.393, .280, .169]} />
-    <Hull surface={surface} at={[0, 1.350, .226]} radius={[.245, .171, .108]} material={robot} />
-    <group position={[0, 1.501, .326]}>{[-1, 1].map(side => <Chevron key={side} side={side} surface={surface} />)}</group>
-    <mesh material={seal} position={[0, 1.838, .043]}><cylinderGeometry args={[.090, .114, .333, 24]} /></mesh>
-    {[1.744, 1.801, 1.854, 1.905, 1.969].map(y => <mesh key={y} material={y === 1.969 ? alloy : joint} position={[0, y, .043]}>
-      <cylinderGeometry args={[.100, .100, .021, 22]} />
-    </mesh>)}
-    {[-.086, .086].map(x => <mesh key={x} material={alloy} position={[x, 1.858, .095]} rotation={[.12, 0, -.15 * Math.sign(x)]}>
-      <cylinderGeometry args={[.014, .015, .324, 14]} />
-    </mesh>)}
+    <group position={[0, spinePivot, 0]} rotation={[lean, 0, 0]}>
+      <group position={[0, -spinePivot, 0]}>
+        <Hull surface={surface} at={[0, 1.419, -.048]} radius={[.485, .355, .279]} material={joint} />
+        <Hull surface={surface} at={[0, 1.449, .054]} radius={[.460, .333, .260]} />
+        <Hull surface={surface} at={[0, 1.440, -.169]} radius={[.393, .280, .169]} />
+        <Hull surface={surface} at={[0, 1.350, .226]} radius={[.245, .171, .108]} material={robot} />
+        <group position={[0, 1.501, .326]}>{[-1, 1].map(side => <Chevron key={side} side={side} surface={surface} />)}</group>
+        <mesh material={seal} position={[0, 1.838, .043]}><cylinderGeometry args={[.090, .114, .333, 24]} /></mesh>
+        {[1.744, 1.801, 1.854, 1.905, 1.969].map(y => <mesh key={y} material={y === 1.969 ? alloy : joint} position={[0, y, .043]}>
+          <cylinderGeometry args={[.100, .100, .021, 22]} />
+        </mesh>)}
+        {[-.086, .086].map(x => <mesh key={x} material={alloy} position={[x, 1.858, .095]} rotation={[.12, 0, -.15 * Math.sign(x)]}>
+          <cylinderGeometry args={[.014, .015, .324, 14]} />
+        </mesh>)}
+      </group>
+    </group>
   </group>;
 }
 

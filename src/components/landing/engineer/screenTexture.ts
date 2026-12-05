@@ -1,4 +1,5 @@
-import { display, previewColors, workspaceLayout } from '../previewLayout';
+import { previewColors, workspaceLayout } from '../previewLayout';
+import { display } from './studioLayout';
 import { portfolio } from '../tourContent';
 import { buildFrame } from './choreography';
 

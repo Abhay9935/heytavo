@@ -1,16 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Color, InstancedMesh, Object3D, type CanvasTexture, type Group } from 'three';
-import { display } from '../previewLayout';
+import { deskFrontZ, deskY, display, keyboardY, keyOrigin, keyPitch, laptop, trackpadZ } from './studioLayout';
 import { Box, type Surface } from './materials';
 
-export type Point = [number, number, number];
-export const deskY = .96;
-export const deskFrontZ = .655;
 const deskDepth = 1.98;
-const deskCenterX = .71;
-export const keyboardY = deskY + .104;
-export const keyPitch = .099;
-export const keyOrigin = display.x - .685;
+const deskCenterX = .53;
 
 const sprigs = [
   { tilt: .45, turn: .01, height: .65 },
@@ -47,14 +41,13 @@ export function Desk({ surface }: { surface: Surface }) {
     <Box at={[3.22, 2.25, -3.23]} size={[2.15, 4.80, .18]} material={dark} />
     <Box at={[2.14, 2.25, -3.17]} size={[.031, 4.58, .044]} material={lavender} />
     {[2.38, 2.63, 2.88, 3.13, 3.38].map(x => <Box key={x} at={[x, 2.25, -3.10]} size={[.090, 4.5, .047]} material={graphite} />)}
-    <Box at={[deskCenterX, deskY - .075, deskFrontZ - deskDepth / 2]} size={[3.06, .15, deskDepth]} material={wood} castShadow receiveShadow />
-    <Box at={[deskCenterX, deskY - .18, deskFrontZ - .075]} size={[2.75, .078, .12]} material={graphite} />
+    <Box at={[deskCenterX, deskY - .075, deskFrontZ - deskDepth / 2]} size={[3.42, .15, deskDepth]} material={wood} castShadow receiveShadow />
+    <Box at={[deskCenterX, deskY - .18, deskFrontZ - .075]} size={[3.03, .078, .12]} material={graphite} />
     {[-.53, 1.95].map((x) => <group key={x}>
       <Box at={[x, .44, deskFrontZ - .13]} size={[.111, .88, .135]} material={graphite} />
       <Box at={[x, .44, -.99]} size={[.111, .88, .135]} material={graphite} />
       <Box at={[x, .16, -.20]} size={[.09, .07, 1.58]} material={black} />
     </group>)}
-    <Box at={[.38, deskY + .010, -.02]} size={[1.94, .016, 1.29]} material={black} receiveShadow />
     <Plant surface={surface} />
     <group position={[1.99, deskY, -1.08]}>
       <mesh position={[0, .025, 0]} material={graphite}><cylinderGeometry args={[.141, .159, .05, 24]} /></mesh>
@@ -98,19 +91,20 @@ export function Laptop({ surface, texture, activeKey }: { surface: Surface; text
     keys.current.instanceMatrix.needsUpdate = true;
     if (keys.current.instanceColor) keys.current.instanceColor.needsUpdate = true;
   }, []);
-  return <>
-    <Box at={[display.x, deskY + .045, .035]} size={[1.785, .078, 1.12]} material={metal} castShadow />
-    <Box at={[display.x, deskY + .083, -.111]} size={[1.6, .02, .46]} material={black} />
+  return <group position={[laptop.x, deskY, laptop.z]} rotation={[0, laptop.yaw, 0]} scale={laptop.scale}>
+    <Box at={[0, .001, -.008]} size={[1.86, .012, 1.19]} material={black} receiveShadow />
+    <Box at={[0, .045, .035]} size={[1.785, .078, 1.12]} material={metal} castShadow />
+    <Box at={[0, .083, -.111]} size={[1.6, .02, .46]} material={black} />
     <instancedMesh ref={keys} args={[surface.rounded, surface.key, 75]} castShadow />
     <group ref={activeKey} visible={false}>
       <Box at={[0, 0, 0]} size={[.075, .025, .064]} material={cyan} />
     </group>
-    <Box at={[display.x, deskY + .086, .338]} size={[.58, .009, .31]} material={rubber} />
-    <Box at={[display.x, deskY + .091, .338]} size={[.542, .006, .279]} material={graphite} />
-    <mesh position={[display.x, display.hingeY, display.hingeZ]} rotation={[0, 0, Math.PI / 2]} material={black}>
+    <Box at={[0, .086, trackpadZ]} size={[.58, .009, .31]} material={rubber} />
+    <Box at={[0, .091, trackpadZ]} size={[.542, .006, .279]} material={graphite} />
+    <mesh position={[0, display.hingeY, display.hingeZ]} rotation={[0, 0, Math.PI / 2]} material={black}>
       <cylinderGeometry args={[.048, .048, 1.738, 24]} />
     </mesh>
-    <group position={[display.x, display.hingeY, display.hingeZ]} rotation={[display.tilt, 0, 0]}>
+    <group position={[0, display.hingeY, display.hingeZ]} rotation={[display.tilt, 0, 0]}>
       <Box at={[0, display.height / 2 + .042, -.023]} size={[1.795, 1.165, .068]} material={metal} castShadow />
       <Box at={[0, display.height / 2 + .042, .015]} size={[1.755, 1.12, .024]} material={black} />
       <mesh position={[0, display.height / 2 + .036, .03]}>
@@ -119,5 +113,5 @@ export function Laptop({ surface, texture, activeKey }: { surface: Surface; text
       </mesh>
       <mesh position={[0, 1.09, .029]} material={cyan}><circleGeometry args={[.01, 12]} /></mesh>
     </group>
-  </>;
+  </group>;
 }

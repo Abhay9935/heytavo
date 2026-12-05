@@ -1,6 +1,5 @@
 import { portfolio } from './tourContent';
 
-export const display = { width: 1.64, height: 1.025, tilt: -0.18, x: 0.38, hingeY: 1.034, hingeZ: -0.43 };
 export const previewColors = {
   backdrop: '#0e0e18', sidebar: '#13131f', panel: '#181828',
   line: '#2c2b41', ink: '#f6f4ff', secondary: '#bcb8d0', muted: '#a49fbd',

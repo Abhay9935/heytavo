@@ -4,6 +4,22 @@ import { chromium, type Page } from 'playwright-core';
 import { preview } from 'vite';
 import { screenRegistry } from '../src/navigation/screenRegistry';
 import { screenDemos, utilityDemos } from '../src/components/landing/tourContent';
+import { createArmPose, forearmLength, setArmPose, upperLength } from '../src/components/landing/engineer/armMotion';
+import { buildFrame } from '../src/components/landing/engineer/choreography';
+import { deskY } from '../src/components/landing/engineer/studioLayout';
+
+for (const side of [0, 1] as const) {
+  const pose = createArmPose(side);
+  for (let step = 0; step <= 240; step++) {
+    const progress = step / 240;
+    setArmPose(progress, buildFrame(progress), pose);
+    assert.ok(Math.abs(pose.shoulder.distanceTo(pose.elbow) - upperLength) < 1e-6);
+    assert.ok(Math.abs(pose.elbow.distanceTo(pose.wrist) - forearmLength) < 1e-6);
+    assert.ok(pose.wrist.distanceTo(pose.target) < 1e-6, 'Hand can reach its target without stretching');
+    assert.ok(pose.shoulder.distanceTo(pose.wrist) < upperLength + forearmLength - .007, 'Elbow stays bent');
+    assert.ok(pose.elbow.y > deskY + .12, 'Elbow clears the desk');
+  }
+}
 
 const browserExecutable = [
   process.env.CHROMIUM_EXECUTABLE,
