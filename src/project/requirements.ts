@@ -101,7 +101,8 @@ export function requirementsFromDiscovery(
   const features = confirmedItems ? confirmedItems.map((item) => item.text) : d.features.length
     ? d.features
     : [a.priorities || a.journey || a.idea || "Primary user journey"];
-  const future = splitRequirements(a.future || "").filter(
+  const future = (draft.intake ? draft.intake.items.filter((item) => item.section === 'later' && item.approved).map((item) => item.text)
+    : splitRequirements(a.future || "")).filter(
     (s) => !/nothing|no future|none/i.test(s),
   );
   const constraints = splitRequirements(a.constraints || "");
@@ -140,8 +141,8 @@ export function requirementsFromDiscovery(
   return {
     version: 1,
     idea: a.idea || "",
-    problem: a.goal || d.facts.goal || a.idea || "",
-    existingSolution: a.reason || "Not specified",
+    problem: draft.intake?.facts?.problem || a.goal || d.facts.goal || a.idea || "",
+    existingSolution: draft.intake?.facts?.current || a.reason || "Not specified",
     targetUsers: users,
     userRoles: roles,
     primaryGoal: a.goal || a.success || a.idea || "",
@@ -265,12 +266,12 @@ export function requirementsFromDiscovery(
     projectContext: a.scope || d.facts.scope || "Personal project",
     successCriteria: success.length
       ? success
-      : [`The intended user completes ${features[0]}.`],
+      : features[0] ? [`The intended user completes ${features[0]}.`] : [],
     userSkillLevel: skill,
     domain,
-    unanswered: discoveryQuestions(draft)
-      .filter((q) => !isResolved(draft, q.id))
-      .map((q) => q.label),
+    unanswered: draft.intake
+      ? draft.intake.items.filter((item) => item.section === 'open' || !item.approved).map((item) => item.text)
+      : discoveryQuestions(draft).filter((q) => !isResolved(draft, q.id)).map((q) => q.label),
   };
 }
 export function requirementsFromProject(project: Project): ProjectRequirements {

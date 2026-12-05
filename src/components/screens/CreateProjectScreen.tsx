@@ -5,18 +5,21 @@ import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
 import { generateBlueprintWithFirebaseAI, planIntakeTurn } from '../../firebase/aiLogicService';
 import { isFirebaseConfigured } from '../../firebase/config';
-import { session } from '../../utils/browserStorage';
+import { inferredBuildContext, mentionedTool } from '../../project/buildTool';
+import { BuildToolPicker } from '../playbook/BuildToolPicker';
+import { session, storage } from '../../utils/browserStorage';
 import { applyProductPlan } from '../../project/productPlan';
 import { requirementsFromDiscovery } from '../../project/requirements';
-import { milestoneList, readJourney, withJourney } from '../../project/projectJourney';
+import { milestoneList, projectLink, readJourney, withJourney } from '../../project/projectJourney';
 import { copyTextSafely } from '../../utils/copyText';
 import { userFacingError } from '../../utils/userFacingError';
 import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
 import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
 import { discoveryRequest, projectFromDiscovery, validGeneratedBlueprint } from '../discovery/discoveryProject';
+import { discoveryTopics, requiredDiscoveryTurns, type IntakeTopic } from '../discovery/intakeQuestions';
 import { IntakeBlueprint, IntakeBrief } from '../discovery/IntakeBlueprint';
 import {
-  alternateItem, appendIntakeMessage, approveItem, briefText, canReview, draftWithIntake, localTurn, mergeSuggestion, reviseItem, startIntake,
+  alternateItem, appendIntakeMessage, approveItem, briefText, canReview, discoveryCount, draftWithIntake, editPlanItem, localTurn, mergeSuggestion, startIntake,
   type IntakePlan, type IntakeSuggestion, type PlanItem, type PlanSection,
 } from '../discovery/projectIntake';
 import '../../styles/intake.css';
@@ -39,16 +42,24 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const [draft, setDraft] = useState(() => {
     const restored = loadDiscovery(owner, savedId);
     const savedDiscovery = savedProject?.blueprint.geminiData?.discovery;
-    return savedId && !restored.answers.idea
-      ? { ...restored, id: savedId, answers: savedDiscovery?.answers || { idea: savedProject?.appIdea }, intake: savedDiscovery?.intake,
-        details: { ...restored.details, ...savedDiscovery?.details, title: savedProject?.title || '' } }
-      : restored;
+    if (!savedProject || restored.intake || restored.answers.idea) return restored;
+    const existing = savedDiscovery?.intake;
+    const tool = readJourney(savedProject).buildTool;
+    return {
+      ...restored, id: savedProject.id, answers: savedDiscovery?.answers || { idea: savedProject.appIdea },
+      intake: existing ? { ...existing, tool, stage: 'review', reviewed: false, question: null } : undefined,
+      details: { ...restored.details, ...savedDiscovery?.details, title: savedProject.title },
+    };
   });
-  const plan = startIntake(draft);
+  const plan = startIntake(draft, Boolean(savedProject));
+  const progress = discoveryCount(plan);
+  const readyToReview = canReview(plan, Boolean(savedProject));
+  const pastAnswers = plan.history.map((entry) => entry.answer).join(' ');
+  const replyStorage = owner ? storage : session;
   const replyKey = `${draftKey(owner, savedId)}:reply`;
   const [input, setInput] = useState(() => {
     const key = owner && session.getItem(handoffKey) === '1' ? `${guestDraftKey}:reply` : replyKey;
-    return session.getItem(key) || '';
+    return (key === replyKey ? replyStorage.getItem(key) || session.getItem(key) : session.getItem(key)) || '';
   });
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState('');
@@ -78,13 +89,13 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   useEffect(() => {
     if (created) return;
     saveDiscovery(draft, owner, savedId);
-    session.setItem(replyKey, input);
+    replyStorage.setItem(replyKey, input);
     if (owner && session.getItem(handoffKey) === '1') {
       session.removeItem(handoffKey);
       session.removeItem(guestDraftKey);
       session.removeItem(`${guestDraftKey}:reply`);
     }
-  }, [draft, owner, replyKey, input, created, savedId]);
+  }, [draft, owner, replyKey, input, created, savedId, replyStorage]);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -102,11 +113,21 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       const node = root.current;
       if (!node) return;
       node.style.setProperty('--intake-viewport', `${viewport.height}px`);
-      node.dataset.keyboard = String(window.innerHeight - viewport.height > 110);
+      const keyboardOpen = window.innerHeight - viewport.height > 110;
+      node.dataset.keyboard = String(keyboardOpen);
+      const chat = node.querySelector('.intake-chat');
+      if (keyboardOpen && chat) {
+        const top = Math.max(viewport.offsetTop, chat.getBoundingClientRect().top);
+        node.style.setProperty('--intake-chat-room', `${Math.floor(viewport.offsetTop + viewport.height - top - 8)}px`);
+      }
     };
     fit();
     viewport.addEventListener('resize', fit);
-    return () => viewport.removeEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
   }, []);
   useEffect(() => {
     if (editing && !editor.current?.open) editor.current?.showModal();
@@ -124,7 +145,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     sheet.current?.showModal();
   }
   function showReview() {
-    update({ ...plan, stage: 'review' });
+    if (!readyToReview) return;
+    update({ ...plan, stage: 'brief', reviewed: false });
     setHelp('');
   }
   function editItem(item: PlanItem) {
@@ -139,8 +161,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
   }
 
-  function applyAnswer(value: string, suggestion?: IntakeSuggestion) {
-    const local = localTurn(plan, value);
+  function applyAnswer(value: string, suggestion?: IntakeSuggestion, defer = false) {
+    const local = localTurn(plan, value, defer);
     if (asked) {
       const replacement = asked.id === 'booking-method' ? alternateItem(asked, suggestion?.replacement || value)
         : suggestion?.replacement ? { ...asked, text: suggestion.replacement, approved: false } : alternateItem(asked, value);
@@ -148,7 +170,11 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       setProposed(replacement);
       update(appendIntakeMessage(plan, { question: `About ${asked.text}`, answer: value, note }));
     } else {
-      update(suggestion ? mergeSuggestion(local, suggestion) : local);
+      const next = suggestion ? mergeSuggestion(local, suggestion, value) : local;
+      update(next);
+      const changedItem = next.items.find((item) => !plan.items.some((previous) => previous.id === item.id && previous.text === item.text));
+      const fact = Object.entries(next.facts || {}).find(([id, text]) => id !== 'goal' && plan.facts?.[id as IntakeTopic] !== text);
+      setChanged(changedItem?.id || (next.goal !== plan.goal ? 'goal' : next.audience !== plan.audience ? 'audience' : fact ? `fact-${fact[0]}` : ''));
     }
     setHelp('');
     setInput('');
@@ -167,11 +193,20 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       setHelp(plan.question.help);
       return;
     }
+    if (/^help me decide$/i.test(answer) && !asked) {
+      setHelp('Tell me what you do today or describe one example. If you want to revisit it later, choose Decide later.');
+      return;
+    }
+    if (/^decide later$/i.test(answer) && !asked) {
+      applyAnswer('Decide later', undefined, true);
+      return;
+    }
     if (!isFirebaseConfigured || offline) {
       applyAnswer(answer);
       return;
     }
     busy.current = true;
+    setInput(answer);
     setPending(true);
     setError('');
     setRetry('');
@@ -200,7 +235,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
 
   function acceptProposal() {
     if (!proposed || !asked) return;
-    const after = asked.id === 'goal' ? { ...plan, goal: proposed.text } : reviseItem(plan, asked, proposed.text, proposed.section);
+    const section = proposed.section === 'open' ? 'first' : proposed.section;
+    const after = editPlanItem(plan, asked, proposed.text, section);
     update(after);
     setChanged(asked.id);
     setProposed(null);
@@ -208,7 +244,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   }
 
   async function create() {
-    if (busy.current || !canReview(plan) || loading || readingReference) return;
+    if (busy.current || !readyToReview || !plan.reviewed || !plan.tool || loading || readingReference) return;
     if (!owner) {
       saveDiscovery(draftWithIntake(draft, plan));
       session.setItem(handoffKey, '1');
@@ -238,7 +274,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
             discovery: { ...savedProject.blueprint.geminiData?.discovery, answers: approved.answers, details: approved.details, intake: plan },
           } },
         }, requirements, savedProject.blueprint.productPlan?.selections);
-        project = withJourney(project, { ...state, attempts });
+        project = withJourney(project, { ...state, attempts, buildTool: plan.tool });
       } else if (!project) {
         setStatus('Preparing your development blueprint…');
         const request = new AbortController();
@@ -255,6 +291,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           window.clearTimeout(timer);
         }
         project = projectFromDiscovery(approved, owner, raw);
+        project = withJourney(project, { ...readJourney(project), buildTool: plan.tool });
         prepared.current = { draft, reference: reference?.dataUrl, project };
       }
       setStatus('Saving the blueprint to your account…');
@@ -262,6 +299,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       if (savedProject) await onUpdateProject(project);
       else { await createProjectWithBlueprint(owner, project); onProjectCreated(project); }
       clearDiscovery(owner, savedId);
+      replyStorage.removeItem(replyKey);
       session.removeItem(replyKey);
       setCreated(project);
     } catch (cause) {
@@ -305,9 +343,9 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     if (!editing) return;
     const data = new FormData(event.currentTarget);
     const value = String(data.get('item') || '').trim();
-    const section = data.get('section') as PlanSection;
+    const section = (data.get('section') || editing.section) as PlanSection;
     if (!value) return;
-    update(editing.id === 'goal' ? { ...plan, goal: value } : reviseItem(plan, editing, value, section));
+    update(editPlanItem(plan, editing, value, section));
     setChanged(editing.id);
     editor.current?.close();
     setEditing(null);
@@ -319,6 +357,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     onAdd: () => editItem({ id: `manual-${crypto.randomUUID()}`, text: '', section: 'first', approved: true }),
   };
   const showInput = !created && (Boolean(asked) || plan.stage === 'chat');
+  const questionTopic = plan.question?.id as IntakeTopic | undefined;
   const currentQuestion = asked ? `What would you like to change about “${asked.text}”?` : plan.question?.text;
 
   return <div className="intake-screen" ref={root}>
@@ -330,7 +369,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       </div>
     </header>
     {restart && <div className="intake-restart" role="alert">Replace this unsaved chat and blueprint? <button type="button" className="intake-paper-button" onClick={() => setRestart(false)}>Keep planning</button><button type="button" className="intake-paper-button" onClick={() => { setDraft(newDiscovery()); setInput(''); setRetry(''); setError(''); setHelp(''); setAsked(null); setProposed(null); setReference(undefined); setRestart(false); }}>Replace draft</button></div>}
-    {plan.stage === 'brief' && !asked && !created ? <div className="intake-brief-wrap">
+    {(plan.stage === 'brief' || plan.stage === 'tool') && !asked && !created ? <div className="intake-brief-wrap">
       <label className="intake-project-name">Project name<input maxLength={120} value={draft.details.title} onChange={(event) => setDraft((previous) => ({ ...previous, details: { ...previous.details, title: event.target.value } }))} /></label>
       <details className="intake-options">
         <summary>Project preferences and design reference</summary>
@@ -348,10 +387,23 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         </div>
       </details>
       <IntakeBrief plan={plan} copied={copied} copy={() => { void copyTextSafely(briefText(plan)).then((success) => setCopied(success ? 'Brief copied.' : 'Clipboard unavailable. You can select and copy the brief.')); }} />
-      <div className="intake-brief-actions">
-        <button type="button" className="intake-paper-button" disabled={pending} onClick={() => update({ ...plan, stage: 'review' })}>Refine my plan</button>
-        <button className="intake-primary" type="button" disabled={pending || loading || readingReference} onClick={() => void create()}>{savedProject ? 'Save blueprint changes' : owner ? 'Save project and blueprint' : 'Sign in to save project'}</button>
-      </div>
+      {plan.stage === 'tool' ? <section className="intake-brief intake-tool">
+        <BuildToolPicker goal={plan.goal} initialName={plan.tool?.name || (savedProject && readJourney(savedProject).buildTool?.name) || mentionedTool(pastAnswers)}
+          context={plan.tool?.context || (savedProject && readJourney(savedProject).buildTool?.context) || inferredBuildContext(pastAnswers)}
+          experience={draft.answers.experience || draft.knownSkill || pastAnswers.match(/beginner|never coded|non.coder|intermediate|advanced|experienced coder/i)?.[0]}
+          busy={pending} onCancel={() => update({ ...plan, stage: 'brief' })}
+          onConfirm={(tool) => update({ ...plan, tool, reviewed: true, stage: 'brief' })} />
+      </section> : <div className="intake-brief-actions">
+        <button type="button" className="intake-paper-button" disabled={pending}
+          onClick={() => update({ ...plan, stage: 'review', reviewed: false })}>Refine my plan</button>
+        {plan.reviewed && plan.tool ? <>
+          <button type="button" className="intake-paper-button" disabled={pending}
+            onClick={() => update({ ...plan, stage: 'tool' })}>Change build tool ({plan.tool.name})</button>
+          <button className="intake-primary" type="button" disabled={pending || loading || readingReference}
+            onClick={() => void create()}>{savedProject ? 'Save blueprint changes' : owner ? 'Save project and blueprint' : 'Sign in to save project'}</button>
+        </> : <button className="intake-primary" type="button" disabled={!readyToReview || pending}
+          onClick={() => update({ ...plan, stage: 'tool' })}>Approve blueprint</button>}
+      </div>}
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </div> : <div className="intake-layout">
       <section className="intake-chat" aria-label="Project conversation" aria-busy={pending}>
@@ -362,16 +414,21 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
             <p className="intake-message intake-answer">{entry.answer}</p>
             {entry.note && <p className="intake-message">{entry.note}</p>}
           </div>)}
-          {showInput && <div className="intake-question"><span className="intake-avatar"><Bot size={18} aria-hidden="true" /></span><p className="intake-message">{currentQuestion}</p></div>}
+          {showInput && <div className="intake-question"><span className="intake-avatar"><Bot size={18} aria-hidden="true" /></span><div className="intake-question-copy">
+            {!asked && questionTopic && discoveryTopics[questionTopic] && <p className="intake-progress">Question {Math.min(progress + 1, requiredDiscoveryTurns)} of {requiredDiscoveryTurns} · {discoveryTopics[questionTopic]}</p>}
+            <p className="intake-message">{currentQuestion}</p>
+          </div></div>}
           {!showInput && !created && <p className="intake-message">Your blueprint is ready to review. You can refine any item before saving the project.</p>}
-          {created && <div className="intake-message">Your project is saved. <button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
+          {created && <div className="intake-message">Your project is saved. <div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
+            <a className="intake-text-button" href={projectLink(created, 'prompt_generator')}>Open build prompt</a>
+            <a className="intake-text-button" href={projectLink(created, 'roadmap')}>View roadmap</a></div>
             {!savedProject && <button type="button" className="intake-text-button" onClick={() => { setDraft(newDiscovery()); setCreated(null); }}>Plan another project</button>}
           </div>}
         </div>
         {showInput && <form className="intake-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
           {asked && <div className="intake-context">About this item <strong>{asked.text}</strong><button type="button" aria-label="Close item discussion" onClick={() => { setAsked(null); setProposed(null); }}><X size={17} /></button></div>}
-          {!asked && Boolean(plan.question?.replies.length) && <div className="intake-replies">{plan.question!.replies.map((answer) => <button type="button" key={answer} disabled={pending} onClick={() => {
-            if (plan.question?.id === 'idea' && answer !== 'Help me decide') { setInput(`I want to build an ${answer.toLowerCase()} for `.replace('an website', 'a website')); composer.current?.focus(); }
+          {!asked && plan.question && <div className="intake-replies">{[...new Set([...plan.question.replies.filter((reply) => !/^help me decide$|^decide later$/i.test(reply)).slice(0, 3), 'Help me decide', ...(questionTopic && discoveryTopics[questionTopic] ? ['Decide later'] : [])])].map((answer) => <button type="button" key={answer} disabled={pending} onClick={() => {
+            if (plan.question?.id === 'idea' && ['Website', 'App'].includes(answer)) { setInput(`I want to build an ${answer.toLowerCase()} for `.replace('an website', 'a website')); composer.current?.focus(); }
             else void send(answer);
           }}>{answer}</button>)}</div>}
           {help && <p className="intake-help" role="status">{help}</p>}
@@ -384,10 +441,10 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
             <button className="intake-primary" type="submit" disabled={pending || !input.trim()} aria-label="Send reply"><ArrowUp size={20} /></button>
           </div>
           {pending && <p role="status">HeyTavo is considering your reply…</p>}
-          {!asked && canReview(plan) && <button type="button" className="intake-text-button" disabled={pending} onClick={showReview}>Review my plan</button>}
+          {!asked && readyToReview && <button type="button" className="intake-text-button" disabled={pending} onClick={showReview}>Review my blueprint</button>}
         </form>}
         {!showInput && !created && <div className="intake-review-actions">
-          <button type="button" className="intake-primary" onClick={() => update({ ...plan, stage: 'brief' })}>Looks good</button>
+          <button type="button" className="intake-primary" onClick={showReview}>Review my blueprint</button>
           <button type="button" className="intake-text-button" onClick={() => update({ ...plan, stage: 'chat', question: plan.question || refineQuestion })}>Refine my plan</button>
         </div>}
       </section>
@@ -400,8 +457,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       {editing && <form onSubmit={saveEdit}>
         <h2>{editing.text ? 'Edit blueprint item' : 'Add an item'}</h2>
         <label>{editing.id === 'goal' ? 'Project goal' : 'Description'}<textarea required rows={3} maxLength={1000} name="item" defaultValue={editing.text} /></label>
-        <label>Section<select name="section" defaultValue={editing.section} disabled={editing.id === 'goal'}>
-          <option value="first">Build first</option><option value="later">Save for later</option><option value="open">Still to decide</option>
+        <label>Section<select name="section" defaultValue={editing.section} disabled={['goal', 'audience'].includes(editing.id) || editing.id.startsWith('fact-')}>
+          <option value="first">{editing.topic && editing.section === 'open' ? 'Record a decision' : 'Build first'}</option><option value="later">Save for later</option><option value="open">Still to decide</option>
         </select></label>
         <div className="intake-brief-actions"><button type="button" className="intake-paper-button" onClick={() => editor.current?.close()}>Cancel</button><button className="intake-primary" type="submit">Save change</button></div>
       </form>}

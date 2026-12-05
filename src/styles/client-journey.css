@@ -35,3 +35,14 @@
 .journey-technical > :not(summary) { color: var(--ui-body); background: var(--ui-panel); padding: 16px; border-radius: 10px; }
 .journey-dialog { position: fixed; margin: auto; width: min(95vw,540px); padding: 20px; border: 1px solid var(--ui-line-strong); border-radius: 12px; color: var(--ui-body); background: var(--ui-panel); }
 .journey-dialog::backdrop { background: #0e2033a8; }
+.journey-tool-form fieldset { min-width: 0; padding: 0; border: 0; }
+.journey-tool-form legend { font-weight: 750; font-size: 1rem; }
+.journey-tool-form p { margin: .35rem 0; }
+.journey-tool-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.journey-tool-options label { display: inline-flex; align-items: center; min-height: 42px; gap: 8px; padding: 6px 10px; margin: 0; border: 1px solid var(--ui-line-strong); border-radius: 8px; cursor: pointer; }
+.journey-tool-options label[data-selected="true"] { background: var(--ui-accent-tint); border-color: var(--ui-accent); }
+.journey-tool-options input { accent-color: var(--ui-accent); }
+.journey-tool-form label > :is(input:not([type="radio"]), select) { display: block; width: min(100%, 390px); padding: 7px 9px; border: 1px solid var(--ui-line-strong); border-radius: 8px; margin-block: 5px 10px; }
+.intake-tool .journey-tool-options label[data-selected="true"] { color: #1747c7; background: #eaf0ff; border-color: #1747c7; }
+.intake-tool .journey-tip { color: #162538; background: #e9f5f7; }
+.intake-tool .journey-actions button { min-height: 44px; }

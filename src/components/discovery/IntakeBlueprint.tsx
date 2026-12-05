@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays, Check, ChevronRight, Clipboard, FileText, ListChecks, MessageCircle, Pencil, Plus, X } from 'lucide-react';
-import { briefSections, sections, type IntakePlan, type PlanItem, type PlanSection } from './projectIntake';
+import { discoveryTopics } from './intakeQuestions';
+import { briefSections, sections, visibleIntakeFacts, type IntakePlan, type PlanItem, type PlanSection } from './projectIntake';
 
 const goalItem = (goal: string): PlanItem => ({ id: 'goal', text: goal, section: 'first', approved: true });
 
@@ -29,13 +30,24 @@ export function IntakeBlueprint({ plan, changedId, disabled, onEdit, onAsk, onAp
       {onClose && <button type="button" className="intake-close" aria-label="Back to chat" onClick={onClose}><X size={22} aria-hidden="true" /></button>}
     </header>
     <div className="intake-plan-scroll">
-      {!plan.goal ? <p className="intake-plan-empty">Your project plan will appear here as you answer.</p> : <>
+      {!plan.goal && !plan.history.length ? <p className="intake-plan-empty">Your project plan will appear here as you answer.</p> : <>
         <section className="intake-goal" data-highlight={changedId === 'goal'}>
           <h3>Project goal</h3>
-          <p>{plan.goal}</p>
-          {plan.audience && <p className="intake-audience">For {plan.audience}</p>}
+          <p>{plan.goal || 'Still to decide'}</p>
           {actions(goalItem(plan.goal))}
         </section>
+        {plan.audience && <section className="intake-goal intake-fact" data-highlight={changedId === 'audience'}>
+          <h3>Intended users</h3><p>{plan.audience}</p>
+          {actions({ id: 'audience', text: plan.audience, section: 'first', approved: true })}
+        </section>}
+        {visibleIntakeFacts(plan).map(([id, value]) => {
+          const item: PlanItem = { id: `fact-${id}`, text: value, section: 'first', approved: true, topic: id };
+          return <section key={id} className="intake-goal intake-fact" data-highlight={changedId === item.id}>
+            <h3>{discoveryTopics[id]}</h3><p>{item.text}</p>
+            <span className="intake-item-status">Client statement</span>
+            {actions(item)}
+          </section>;
+        })}
         {(Object.entries(sections) as [PlanSection, string][]).map(([section, label]) => {
           const items = plan.items.filter((item) => item.section === section);
           if (section === 'open' && plan.question && plan.stage !== 'chat') {
@@ -46,7 +58,7 @@ export function IntakeBlueprint({ plan, changedId, disabled, onEdit, onAsk, onAp
             <h3>{label}</h3>
             {items.map((item) => <article className="intake-plan-item" key={item.id} data-highlight={changedId === item.id}>
               <div className="intake-item-status" data-approved={item.approved}>
-                {item.approved ? <><Check size={14} aria-hidden="true" />Agreed</> : section === 'open' ? 'Open decision' : 'AI suggestion'}
+                {item.approved ? <><Check size={14} aria-hidden="true" />Agreed</> : section === 'open' && item.source !== 'tavo' ? 'Open decision' : 'Tavo suggestion'}
               </div>
               <p>{item.text}</p>
               {item.preview && <div className="intake-preview">
@@ -89,7 +101,7 @@ export function IntakeBrief({ plan, copy, copied }: { plan: IntakePlan; copy: ()
   return <article className="intake-brief">
     <header>
       <span className="intake-panel-icon"><FileText size={20} aria-hidden="true" /></span>
-      <h2>Project brief</h2>
+      <h2>Review your Project Blueprint</h2>
       <button type="button" className="intake-paper-button" onClick={copy}><Clipboard size={16} aria-hidden="true" />Copy brief</button>
     </header>
     <p role="status" className="intake-copy-status">{copied}</p>

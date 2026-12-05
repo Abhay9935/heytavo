@@ -48,9 +48,12 @@ const server = await createServer(mergeConfig(config.config, {
       const key=uid=>'__audit_design:'+uid;
       export const getDesignWorkspace=async uid=>parseDesignWorkspace(JSON.parse(localStorage.getItem(key(uid))||'null'));
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
-    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
+    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
-      export async function planIntakeTurn(){return {question:null,replacement:null,changes:[]};}
+      export async function planIntakeTurn(){
+        if(sessionStorage.getItem('__audit_intake_retry')==='once'){sessionStorage.removeItem('__audit_intake_retry');throw new Error('Intake temporarily unavailable');}
+        return {question:null,replacement:null,changes:[]};
+      }
       export async function askDiscoveryArchitect(){throw new Error('Live architect unavailable in browser fixture');}
       export async function askLearningTutor(request){window.__AUDIT_TUTOR_REQUESTS__=[...(window.__AUDIT_TUTOR_REQUESTS__||[]),request];if(window.__AUDIT_TUTOR_ERROR__){const kind=window.__AUDIT_TUTOR_ERROR__;if(kind===true)throw new Error('Live AI is temporarily unavailable.');const entries={setup:[403,'SERVICE_DISABLED','ai/api-not-enabled'],'app-check':[401,'APP_CHECK_TOKEN_INVALID','ai/fetch-error'],quota:[429,'RESOURCE_EXHAUSTED','ai/fetch-error'],model:[404,'NOT_FOUND','ai/fetch-error']};const [status,reason,code]=entries[kind]||[500,'UNKNOWN','ai/fetch-error'];throw Object.assign(new Error('Provider rejected fixture request'),{code,customErrorData:{status,errorDetails:[{reason}]}});}return {text:'Tutor fixture: '+request.intent+' — '+(request.context.problemTitle||request.context.currentLesson||request.context.selectedDesign?.title||'topic'),model:'audit-model'};}
       export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('HeyTavo is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
@@ -502,7 +505,7 @@ try {
   await ready(guestPage, 'login');
   await guestPage.getByRole('button', { name: /Google/ }).click();
   await ready(guestPage, 'create_project');
-  await guestPage.getByRole('heading', { name: 'Project brief' }).waitFor();
+  await guestPage.getByRole('heading', { name: 'Review your Project Blueprint' }).waitFor();
   await guestPage.getByRole('listitem').filter({ hasText: 'contact links' }).waitFor();
   await guestPage.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
   await guestPage.getByRole('button',{name:'View blueprint',exact:true}).waitFor();

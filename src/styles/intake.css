@@ -95,7 +95,15 @@
 .intake-screen .intake-mobile-blueprint { display: none; }
 @media (max-width: 760px) {
   .intake-screen .intake-mobile-blueprint { display: inline-flex; }
-  .intake-screen[data-keyboard="true"] .intake-chat { height: max(180px, calc(var(--intake-viewport) - 123px)); }
+  .intake-screen[data-keyboard="true"] .intake-chat { height: max(120px, var(--intake-chat-room, calc(var(--intake-viewport) - 140px))); }
+  .intake-screen[data-keyboard="true"] .intake-chat > .intake-panel-heading,
   .intake-screen[data-keyboard="true"] .intake-replies { display: none; }
   .intake-screen[data-keyboard="true"] .intake-composer { max-height: 75%; overflow: auto; }
 }
+.intake-question-copy { min-width: 0; }
+.intake-progress { color: #afe2ed; font-size: .78rem; font-weight: 700; margin: 0 0 5px 2px; }
+.intake-question-copy .intake-message { max-width: 100%; }
+.intake-fact { margin-top: 9px; }
+.intake-fact .intake-item-status { margin-top: 4px; color: #456073; }
+.intake-tool { margin-top: 12px; }
+.intake-saved-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }

@@ -502,7 +502,9 @@ function AppContent() {
       case 'ai_lab':
         return implementation('ai', <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />);
       case 'prompt_generator':
-        return <PromptGeneratorScreen project={activeProject} />;
+        return <ClientJourney page="prompt" project={activeProject} onSave={handleUpdateActiveProject}>
+          <PromptGeneratorScreen project={activeProject} />
+        </ClientJourney>;
       case 'build_guide':
         return <BuildGuideScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'roadmap':

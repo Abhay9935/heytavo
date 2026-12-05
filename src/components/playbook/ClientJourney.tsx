@@ -2,18 +2,19 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { Project } from '../../types/blueprint';
 import { getProductPlan } from '../../project/productPlan';
 import {
-  approveDecision, currentMilestone, milestoneList, milestoneStatus, openDecisions, projectLink, promptFor,
-  readJourney, recordOutcome, withJourney, type Milestone, type PendingDecision,
+  approveDecision, buildRecommendation, currentMilestone, milestoneList, milestoneStatus, openDecisions, projectLink, promptFor,
+  readJourney, recordOutcome, refreshPrompt, withJourney, type Milestone, type PendingDecision, type SavedPrompt,
 } from '../../project/projectJourney';
 import { session } from '../../utils/browserStorage';
 import { copyTextSafely } from '../../utils/copyText';
 import { userFacingError } from '../../utils/userFacingError';
 import { useAuth } from '../../firebase/authContext';
 import { readRepositoryReport } from '../../utils/repositoryStorage';
+import { BuildToolPicker } from './BuildToolPicker';
 import '../../styles/client-journey.css';
 
 interface Props {
-  page: 'overview' | 'blueprint' | 'roadmap';
+  page: 'overview' | 'blueprint' | 'roadmap' | 'prompt';
   project: Project;
   onSave: (project: Project) => Promise<void>;
   children?: ReactNode;
@@ -22,6 +23,7 @@ interface Props {
 const links = [
   ['overview', 'project_overview', 'Overview'],
   ['blueprint', 'architecture_spec', 'Blueprint'],
+  ['prompt', 'prompt_generator', 'Build prompt'],
   ['roadmap', 'roadmap', 'Roadmap'],
 ] as const;
 
@@ -37,6 +39,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
   const currentItem = milestones.find((item) => item.id === featureFromLink) || current;
   const [active, setActive] = useState(currentItem?.id || '');
   const [decision, setDecision] = useState<PendingDecision | null>(null);
+  const [choosingTool, setChoosingTool] = useState(false);
   const [prompt, setPrompt] = useState<{ milestone?: Milestone } | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,25 +80,38 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
   }
 
   async function share() {
-    const url = new URL(projectLink(project, page === 'overview' ? 'project_overview' : page === 'blueprint' ? 'architecture_spec' : 'roadmap', featureFromLink || undefined), location.href);
+    const screen = links.find(([id]) => id === page)![1];
+    const url = new URL(projectLink(project, screen, featureFromLink || undefined), location.href);
     setNotice(await copyTextSafely(url.href) ? 'Project link copied. Only authorized users can open it.' : 'Clipboard unavailable. Copy the address from your browser.');
   }
 
+  const stale = (milestone?: Milestone) => {
+    const saved = state.prompts[milestone?.id || 'project'];
+    return !!saved && saved.source !== promptFor(project, milestone).source;
+  };
+  const staleMilestones = milestones.filter(stale);
   return <section className="client-journey">
     <nav aria-label="Project navigation" className="journey-nav">
       {links.map(([id, screen, label]) => <a key={id} aria-current={page === id ? 'page' : undefined} href={projectLink(project, screen)}>{label}</a>)}
+      <a href={projectLink(project, 'create_project')}>Project chat</a>
       <button type="button" onClick={() => void share()}>Copy project link</button>
     </nav>
     {notice && <p role="status" className="journey-status">{notice}</p>}
     {error && <p role="alert" className="journey-error">{error}</p>}
+    {(stale() || staleMilestones.length > 0) && <section className="journey-card journey-updates" aria-label="Outputs to update">
+      <h2>Outputs to update</h2>
+      <ul>{stale() && <li><a href={projectLink(project, 'prompt_generator')}>Master build prompt</a></li>}
+        {staleMilestones.map((item) => <li key={item.id}><a href={projectLink(project, 'roadmap', item.id)}>{item.title} prompt</a></li>)}
+      </ul>
+    </section>}
     {page === 'overview' && <header className="journey-card">
       <h1>{project.title}</h1><p>{primaryGoal || project.appIdea}</p>
       {current && <><h2>Current milestone</h2><p>{current.title}</p></>}
       {state.checkpoint?.issue && <p className="journey-error">Last issue: {state.checkpoint.issue}</p>}
       <div className="journey-actions">
-        {open[0] ? <a className="journey-primary" href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>
-          : current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
+        {current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
           : <a href={projectLink(project, 'roadmap')}>Review milestones</a>}
+        {open[0] && <a href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>}
       </div>
     </header>}
     {page === 'blueprint' && <>
@@ -105,6 +121,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         <div className="journey-actions">{capacity ? <button type="button" className="journey-primary" onClick={() => review(capacity.id, capacity.text)}>Answer the booking question</button>
           : <button type="button" className="journey-primary" onClick={() => setPrompt({})}>Generate full project prompt</button>}</div>
         {prompt && !prompt.milestone && <PromptEditor project={project} busy={waiting} save={persist} close={() => setPrompt(null)} />}
+        <p><a href={projectLink(project, 'prompt_generator')}>Open your build prompt and tool settings</a></p>
       </header>
       {open.length > 0 && <section className="journey-card">
         <h2>Open questions and pending decisions</h2>
@@ -136,6 +153,16 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         }}
         accept={async (item) => { if (await persist(approveDecision(project, item), 'Confirmed requirement updated.')) closeReview(); }} />}
     </>}
+    {page === 'prompt' && <section className="journey-card">
+      <h1>Master build prompt</h1>
+      {state.buildTool && <p>Build tool: <strong>{state.buildTool.name}</strong></p>}
+      {!choosingTool && <div className="journey-actions"><button type="button" onClick={() => setChoosingTool(true)}>{state.buildTool ? 'Change AI tool' : 'Choose an AI tool'}</button></div>}
+      {choosingTool && <BuildToolPicker goal={primaryGoal || project.appIdea} initialName={state.buildTool?.name}
+        experience={plan.requirements.userSkillLevel} context={state.buildTool?.context || 'unknown'} busy={waiting}
+        onCancel={() => setChoosingTool(false)}
+        onConfirm={(buildTool) => { void persist(withJourney(project, { ...state, buildTool }), 'Build tool updated.').then((success) => { if (success) setChoosingTool(false); }); }} />}
+      {(state.buildTool || state.prompts.project) && <PromptEditor project={project} busy={waiting} save={persist} />}
+    </section>}
     {page === 'roadmap' && <>
       <header className="journey-card"><h1>Roadmap</h1><p>{primaryGoal || project.appIdea}</p>
         {current && <p><strong>Current milestone</strong> {current.title}</p>}
@@ -146,6 +173,15 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         const status = milestoneStatus(state, milestone);
         const dependency = milestones.find((item) => item.id === milestone.dependsOn);
         const waitingOn = dependency && !['verified', 'previously completed'].includes(milestoneStatus(state, dependency));
+        const recommendation = buildRecommendation(project, milestone);
+        const choice = recommendation && state.recommendations?.[recommendation.id];
+        const updateRecommendation = (status?: 'accepted' | 'dismissed') => {
+          if (!recommendation) return;
+          const next = { ...state.recommendations };
+          if (status) next[recommendation.id] = status;
+          else delete next[recommendation.id];
+          void persist(withJourney(project, { ...state, recommendations: next }), status ? 'Recommendation choice saved.' : 'Recommendation reopened.');
+        };
         return <section className="journey-card journey-milestone" id={milestone.id} key={milestone.id}>
           <button type="button" className="journey-summary" aria-expanded={active === milestone.id} onClick={() => setActive(active === milestone.id ? '' : milestone.id)}>
             <span>{milestone.title}</span><span>{milestone.id === current?.id ? 'Current · ' : ''}{status}</span>
@@ -159,6 +195,19 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
                 : <button type="button" onClick={() => setPrompt({ milestone })}>Generate build prompt</button>}
               <a href={projectLink(project, 'ai_copilot', milestone.id)}>Open HeyTavo chat</a>
             </div>
+            {recommendation && <aside className="journey-tip">
+              <h3>Tavo recommends</h3>
+              {choice === 'dismissed' ? <p>Dismissed</p> : <>
+                <p>{recommendation.note}</p><p><strong>From your brief</strong> {recommendation.evidence}</p>
+                {choice === 'accepted' && <p>Accepted as a verification activity.</p>}
+              </>}
+              <div className="journey-actions">
+                {choice ? <button type="button" disabled={waiting} onClick={() => updateRecommendation()}>Revisit recommendation</button> : <>
+                  <button type="button" disabled={waiting} onClick={() => updateRecommendation('accepted')}>Accept recommendation</button>
+                  <button type="button" disabled={waiting} onClick={() => updateRecommendation('dismissed')}>Dismiss recommendation</button>
+                </>}
+              </div>
+            </aside>}
             {prompt?.milestone?.id === milestone.id && <PromptEditor project={project} milestone={milestone} busy={waiting} save={persist} close={() => setPrompt(null)} />}
             <MilestoneMentor project={project} milestone={milestone} busy={waiting} blocked={Boolean(waitingOn)} save={persist} />
           </>}
@@ -166,7 +215,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
       })}
       {!milestones.length && <p className="journey-card">Confirm the first release features in the Blueprint to plan your milestones.</p>}
     </>}
-    {children && <details className="journey-technical"><summary>{page === 'blueprint' ? 'Technical architecture' : page === 'roadmap' ? 'Engineering tasks' : 'Project details'}</summary>{children}</details>}
+    {page === 'prompt' ? children : children && <details className="journey-technical"><summary>{page === 'blueprint' ? 'Technical architecture' : page === 'roadmap' ? 'Engineering tasks' : 'Project details'}</summary>{children}</details>}
   </section>;
 }
 
@@ -190,43 +239,67 @@ function DecisionEditor({ decision, pending, busy, save, accept, close }: {
   </dialog>;
 }
 
-function PromptEditor({ project, milestone, busy, save, close }: { project: Project; milestone?: Milestone; busy: boolean; save: Persist; close: () => void }) {
+function PromptEditor({ project, milestone, busy, save, close }: { project: Project; milestone?: Milestone; busy: boolean; save: Persist; close?: () => void }) {
   const key = milestone?.id || 'project';
   const state = readJourney(project);
   const expected = promptFor(project, milestone);
   const stored = state.prompts[key];
   const draftKey = `heytavo_prompt_draft:${project.ownerId}:${project.id}:${key}`;
-  const [draft] = useState(() => {
+  const [draft, setDraft] = useState<SavedPrompt | null>(() => {
     try {
       const value = JSON.parse(session.getItem(draftKey) || 'null');
-      return typeof value?.text === 'string' && typeof value?.source === 'string' ? value as { text: string; source: string } : undefined;
-    } catch { return undefined; }
+      return typeof value?.text === 'string' && typeof value?.source === 'string' ? value : null;
+    } catch { return null; }
   });
-  const [text, setText] = useState(draft?.text ?? stored?.text ?? expected.text);
-  const [source, setSource] = useState(draft?.source ?? stored?.source ?? expected.source);
-  const changeText = (value: string) => { setText(value); session.setItem(draftKey, JSON.stringify({ text: value, source })); };
+  const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
-  const persist = async (text: string, source: string) => {
-    const saved = await save(withJourney(project, { ...state, prompts: { ...state.prompts, [key]: { text, source } } }), 'Prompt saved.');
-    if (saved) session.removeItem(draftKey);
+  const current = draft || stored || { ...expected, base: expected.text };
+  const { text, source } = current;
+  const stale = source !== expected.source;
+
+  function changeText(value: string) {
+    const edits = { ...current, text: value };
+    setDraft(edits);
+    session.setItem(draftKey, JSON.stringify(edits));
+  }
+
+  async function persist(next: SavedPrompt) {
+    const saved = await save(withJourney(project, { ...state, prompts: { ...state.prompts, [key]: next } }), 'Prompt saved.');
+    if (saved) {
+      setDraft(null);
+      session.removeItem(draftKey);
+    }
     return saved;
-  };
-  const copy = async () => {
+  }
+
+  async function refresh() {
+    const updated = refreshPrompt(text, current.base, expected.text);
+    const previousEdits = [current.previousEdits, updated.previousEdits].filter(Boolean).join('\n\n---\n\n');
+    await persist({
+      source: expected.source, base: expected.text, text: updated.text,
+      ...(previousEdits && { previousEdits }),
+    });
+  }
+
+  async function copy() {
     const success = await copyTextSafely(text);
     setMessage(success ? 'Prompt copied. Milestone status did not change.' : 'Clipboard unavailable. Select the prompt to copy it.');
-    if (success && (text !== stored?.text || source !== stored.source)) await persist(text, source);
-  };
+    if (success && (text !== stored?.text || source !== stored.source)) await persist(current);
+  }
+
   return <div className="journey-prompt">
-    <h3>{milestone ? 'Milestone prompt' : 'Full project prompt'}</h3>
-    {source !== expected.source && <p className="journey-error">Out of date. A decision used by this prompt has changed.</p>}
-    <label>Prompt text<textarea rows={10} value={text} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
+    <h3>{milestone ? `Milestone prompt for ${state.buildTool?.name || 'Codex'}` : `Your build prompt for ${state.buildTool?.name || 'Codex'}`}</h3>
+    {stale && <p className="journey-error">Out of date. The blueprint or build tool has changed.</p>}
+    <label>Prompt text<textarea aria-label="Prompt text" rows={10} value={text} readOnly={!editing} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
+    {current.previousEdits && <details><summary>Previous edited version</summary>
+      <label>Previous prompt<textarea rows={6} value={current.previousEdits} readOnly /></label>
+    </details>}
     <div className="journey-actions">
       <button type="button" disabled={busy || !text.trim()} onClick={() => void copy()}>Copy {milestone ? 'build prompt' : 'prompt'}</button>
-      <button type="button" disabled={busy || !text.trim()} onClick={() => void persist(text, source)}>Save edited prompt</button>
-      {source !== expected.source && <button type="button" disabled={busy} onClick={async () => {
-        if (await persist(expected.text, expected.source)) { setText(expected.text); setSource(expected.source); }
-      }}>Accept replacement</button>}
-      <button type="button" onClick={close}>Close</button>
+      {editing ? <button type="button" disabled={busy || !text.trim()} onClick={() => { void persist(current).then((saved) => { if (saved) setEditing(false); }); }}>Save edited prompt</button>
+        : <button type="button" disabled={busy} onClick={() => setEditing(true)}>Edit prompt</button>}
+      {stale && <button type="button" disabled={busy} onClick={() => void refresh()}>Refresh from blueprint</button>}
+      {close && <button type="button" onClick={close}>Close</button>}
     </div>
     <p role="status">{message}</p>
   </div>;
@@ -254,6 +327,7 @@ function MilestoneMentor({ project, milestone, busy, blocked, save }: { project:
 
   return <section className="journey-mentor">
     <h3>Continue building</h3>
+    <h4>Done when</h4>
     <ul className="journey-checks">{milestone.checks.map((check) => <li key={check}>{check}</li>)}</ul>
     {last && <p><strong>{last.status === 'verified' ? 'Last verified result' : 'Last attempt'}</strong> {last.outcome}</p>}
     <div className="journey-actions">

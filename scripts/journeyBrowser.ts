@@ -8,28 +8,65 @@ export async function answer(page: Page, text: string) {
   await click(page, 'Send reply');
 }
 
+async function finishQuestions(page: Page) {
+  const review = page.getByRole('button', { name: 'Review my blueprint', exact: true });
+  const defer = page.getByRole('button', { name: 'Decide later', exact: true });
+  for (let i = 0; i < 10; i += 1) {
+    await review.or(defer).first().waitFor();
+    if (await review.isVisible()) return;
+    await defer.click();
+  }
+  await review.waitFor();
+}
+
+async function approveBlueprint(page: Page, tool: string, title?: string) {
+  await click(page, 'Review my blueprint');
+  await page.getByRole('heading', { name: 'Review your Project Blueprint' }).waitFor();
+  if (title) await page.getByLabel('Project name').fill(title);
+  await click(page, 'Approve blueprint');
+  await page.getByText('Which AI tool will you use to build this project?', { exact: true }).waitFor();
+  await page.getByRole('radio', { name: tool, exact: true }).check();
+  await click(page, 'Confirm build tool');
+}
+
 export async function completeDiscovery(page: Page, idea: string, title?: string, extras?: { features?: string }) {
   await answer(page, extras?.features ? `${idea}. Include ${extras.features}.` : idea);
-  await page.getByRole('button', { name: /^(Looks good|Review my plan)$/ }).waitFor();
-  if (await page.getByRole('button', { name: 'Review my plan', exact: true }).isVisible()) await click(page, 'Review my plan');
-  await click(page, 'Looks good');
-  if (title) await page.getByLabel('Project name').fill(title);
+  await finishQuestions(page);
+  await approveBlueprint(page, 'Codex', title);
 }
 
 export async function runJourneyChecks(page: Page, base: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   page.setDefaultTimeout(12_000);
+  await page.addInitScript(() => { Reflect.set(window, '__AUDIT_INTAKE_PROVIDER__', true); });
   await page.goto(`${base}/?screen=landing`);
   await page.locator('.engineer-copy').getByRole('button', { name: 'Plan my project' }).click();
   await page.getByText('What would you like to build?', { exact: true }).waitFor();
+  await page.evaluate(() => sessionStorage.setItem('__audit_intake_retry', 'once'));
   await answer(page, 'I want students to book a demo class.');
+  await page.getByRole('alert').filter({ hasText: 'Your reply is still here' }).waitFor();
+  assert.equal(await page.getByLabel('Your reply').inputValue(), 'I want students to book a demo class.');
+  await page.getByText('Question 1 of 10 · Project idea', { exact: true }).waitFor();
+  await click(page, 'Retry');
   await page.getByText('How do students book with you today?', { exact: true }).waitFor();
+  await page.getByText('Question 2 of 10 · Current booking process', { exact: true }).waitFor();
   await page.getByRole('textbox', { name: 'Your reply' }).fill('I have an unsent reply');
   await click(page, 'View my blueprint');
   await page.getByRole('dialog', { name: 'Project Blueprint' }).getByText('I want students to book a demo class').waitFor();
   await click(page, 'Back to chat');
   assert.equal(await page.getByRole('textbox', { name: 'Your reply' }).inputValue(), 'I have an unsent reply');
+  const keyboardVisibleHeight = 510;
+  await page.evaluate((height) => {
+    Object.defineProperty(window.visualViewport, 'height', { value: height, configurable: true });
+    window.visualViewport?.dispatchEvent(new Event('resize'));
+  }, keyboardVisibleHeight);
+  const send = await page.getByRole('button', { name: 'Send reply', exact: true }).boundingBox();
+  assert.ok(send && send.y + send.height <= keyboardVisibleHeight);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window.visualViewport!, 'height');
+    window.visualViewport?.dispatchEvent(new Event('resize'));
+  });
   assert.equal(await page.getByRole('button', { name: 'View my blueprint' }).evaluate((node) => node === document.activeElement), true);
   await click(page, 'WhatsApp');
   await click(page, 'View my blueprint');
@@ -45,20 +82,62 @@ export async function runJourneyChecks(page: Page, base: string) {
   await click(page, 'View my blueprint');
   await sheet.getByRole('button', { name: 'Choose a time online', exact: true }).waitFor();
   await click(page, 'Back to chat');
-  await click(page, 'Looks good');
-  await page.getByRole('heading', { name: 'Project brief' }).waitFor();
-  await page.getByRole('listitem').filter({ hasText: 'Choose a time online' }).waitFor();
-
-  await page.evaluate(() => { localStorage.removeItem('devmentor_discovery:audit-user:v1'); sessionStorage.removeItem('devmentor_discovery:audit-user:v1:reply'); });
+  for (let i = 0; i < 3; i += 1) await click(page, 'Decide later');
+  await page.getByText(/Question 6 of 10/).waitFor();
+  await page.getByLabel('Your reply').fill('My saved draft before leaving');
   await page.reload();
-  await answer(page, 'Build a coaching website for students to book a demo class. Include instant booking with one customer per slot.');
-  await page.getByRole('button', { name: 'Looks good', exact: true }).waitFor();
+  await page.getByText(/Question 6 of 10/).waitFor();
+  assert.equal(await page.getByLabel('Your reply').inputValue(), 'My saved draft before leaving');
+  assert.equal(await page.getByText('Which AI tool will you use to build this project?', { exact: true }).count(), 0);
+  await finishQuestions(page);
+  await click(page, 'Review my blueprint');
+  await page.getByRole('heading', { name: 'Review your Project Blueprint' }).waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'Choose a time online' }).waitFor();
+  await page.getByRole('heading', { name: 'Open decisions', exact: true }).waitFor();
+  await click(page, 'Approve blueprint');
+  await click(page, 'Help me choose');
+  await page.getByLabel('Which starting point best describes you?').selectOption('new:beginner');
+  await page.getByText('Tavo recommends Lovable').waitFor();
+
+  await page.evaluate(() => {
+    localStorage.removeItem('devmentor_discovery:audit-user:v1');
+    localStorage.removeItem('devmentor_discovery:audit-user:v1:reply');
+    sessionStorage.removeItem('devmentor_discovery:audit-user:v1:reply');
+  });
+  await page.reload();
+  await answer(page, 'Build a coaching website for students to book a demo class. Include instant booking with one customer per slot. Today, staff confirm demo bookings through WhatsApp. Success means customers get their confirmation without calling us. I will use Codex with our existing codebase.');
+  await page.getByText('What information does your staff need before they can confirm a seat?', { exact: true }).waitFor();
   assert.equal(await page.getByText('How do students book with you today?', { exact: true }).count(), 0);
-  await click(page, 'Looks good');
+  await answer(page, 'Name, class and preferred time');
+  await finishQuestions(page);
+  await click(page, 'Review my blueprint');
   await page.getByLabel('Project name').fill('Coaching demo');
+  await click(page, 'Approve blueprint');
+  assert.ok(await page.getByRole('radio', { name: 'Codex', exact: true }).isChecked());
+  await click(page, 'Confirm build tool');
   await click(page, 'Save project and blueprint');
   await click(page, 'View blueprint');
   await page.getByRole('heading', { name: 'Blueprint', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Build prompt', exact: true }).click();
+  const codexMaster = await page.getByLabel('Prompt text', { exact: true }).inputValue();
+  assert.match(codexMaster, /Inspect the existing repository/);
+  assert.match(codexMaster, /Confirm bookings instantly, with one customer per slot/);
+  assert.match(codexMaster, /Open decisions/);
+  await click(page, 'Edit prompt');
+  await page.getByLabel('Prompt text', { exact: true }).fill(codexMaster + '\n\nRetain my verification note.');
+  await click(page, 'Save edited prompt');
+  await page.getByText('Prompt saved.', { exact: true }).waitFor();
+  await click(page, 'Change AI tool');
+  await page.getByRole('radio', { name: 'Lovable', exact: true }).check();
+  await click(page, 'Confirm build tool');
+  await page.getByRole('heading', { name: 'Your build prompt for Lovable' }).waitFor();
+  await click(page, 'Refresh from blueprint');
+  await page.waitForFunction(() => (document.querySelector('.journey-prompt textarea') as HTMLTextAreaElement)?.value.includes('Build the workflow in Lovable'));
+  const lovableMaster = await page.getByLabel('Prompt text', { exact: true }).inputValue();
+  assert.match(lovableMaster, /empty, loading, success, and error states/);
+  assert.match(lovableMaster, /Confirm bookings instantly, with one customer per slot/);
+  assert.match(lovableMaster, /Retain my verification note/);
+  await page.getByRole('link', { name: 'Blueprint', exact: true }).click();
   const booking = page.locator('li').filter({ has: page.getByRole('heading', { name: 'Confirm bookings instantly, with one customer per slot' }) });
   await booking.getByRole('link', { name: 'Choose a booking slot', exact: true }).click();
   await click(page, 'Walk me through it');
@@ -78,9 +157,17 @@ export async function runJourneyChecks(page: Page, base: string) {
   await page.getByRole('link', { name: 'Overview', exact: true }).click();
   await page.getByRole('link', { name: 'Continue building', exact: true }).click();
   await click(page, 'Generate build prompt');
+  const recommendation = page.locator('aside').filter({ has: page.getByRole('heading', { name: 'Tavo recommends' }) });
+  await recommendation.getByText(/customers get their confirmation without calling us/).waitFor();
+  await click(page, 'Dismiss recommendation');
+  await recommendation.getByText('Dismissed', { exact: true }).waitFor();
+  await click(page, 'Revisit recommendation');
+  await click(page, 'Accept recommendation');
+  await recommendation.getByText('Accepted as a verification activity.').waitFor();
   const confirmationPrompt = await page.getByLabel('Prompt text').inputValue();
   assert.notEqual(confirmationPrompt, slotPrompt);
   assert.match(confirmationPrompt, /Exactly one succeeds/);
+  await click(page, 'Edit prompt');
   await page.getByLabel('Prompt text').fill(confirmationPrompt + '\n\nKeep this manual edit.');
   await click(page, 'Save edited prompt');
   await page.getByText('Prompt saved.', { exact: true }).waitFor();
@@ -105,13 +192,18 @@ export async function runJourneyChecks(page: Page, base: string) {
   await click(page, 'Generate build prompt');
   await page.getByText(/Out of date/).waitFor();
   assert.match(await page.getByLabel('Prompt text').inputValue(), /Keep this manual edit/);
-  await click(page, 'Accept replacement');
+  await click(page, 'Refresh from blueprint');
   await page.getByText('Prompt saved.', { exact: true }).waitFor();
   assert.match(await page.getByLabel('Prompt text').inputValue(), /email receipt/);
+  assert.match(await page.getByLabel('Prompt text').inputValue(), /Keep this manual edit/);
+  await page.getByRole('link', { name: 'Master build prompt', exact: true }).click();
+  await click(page, 'Refresh from blueprint');
+  await page.waitForFunction(() => (document.querySelector('.journey-prompt textarea') as HTMLTextAreaElement)?.value.includes('email receipt'));
+  assert.match(await page.getByLabel('Prompt text', { exact: true }).inputValue(), /Retain my verification note/);
   await page.goto(`${base}/?screen=architecture_spec&project=audit-beta`);
   await page.getByRole('heading', { name: 'Blueprint', exact: true }).waitFor();
   await page.goto(`${base}/?screen=roadmap&project=unowned`);
   await page.getByRole('heading', { name: 'Project unavailable' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  console.log('Journey passed: mobile intake and draft, safe booking preview, detailed answer, project save and links, two prompts, failed-attempt checkpoint, verification, stale prompt replacement, and project access.');
+  console.log('Journey passed: short and detailed intake, retry, deferral, resume, separate tool selection, tool switching, prompt refresh with edits, roadmap checks, and project access.');
 }
