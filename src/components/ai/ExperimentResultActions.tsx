@@ -37,7 +37,7 @@ export function ExperimentResultActions({ result, experiment, project, onNavigat
       <button disabled={busy || disabled} onClick={() => action(async () => { await onUpdateProject(addExperimentTask(project, { ...experiment, id: `${experiment.id}_${variant}` }, result)); }, 'Added to Development Roadmap for review.')}>Convert to Roadmap Task</button>
       <button disabled={busy || disabled} onClick={onRetry}>Try Again</button>
     </div>
-    <p className="text-xs text-slate-400">Apply saves a reviewable result in Prompt Studio. Roadmap conversion adds a task; implementation still needs your review.</p>
-    {notice && <p role="status" className="text-xs text-cyan-200">{notice}</p>}
+    <p className="text-xs text-ui-muted">Apply saves a reviewable result in Prompt Studio. Roadmap conversion adds a task; implementation still needs your review.</p>
+    {notice && <p role="status" className="text-xs text-ui-accent-secondary">{notice}</p>}
   </div>;
 }

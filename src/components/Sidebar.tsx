@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FolderKanban, Layers, LayoutDashboard, MapPin, Rocket, Settings, X } from 'lucide-react';
+import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Rocket, Settings, X } from 'lucide-react';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { screenLabels, type CanonicalScreenId } from '../navigation/screenRegistry';
 import { workspaceModules } from '../navigation/workspaceNavigation';
@@ -27,6 +27,8 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
   const closeRef = useRef(onCloseMobile);
   closeRef.current = onCloseMobile;
   const closeDrawer = useCallback(() => closeRef.current(), []);
+  const [expanded, setExpanded] = useState<Partial<Record<CanonicalScreenId, boolean>>>({});
+  const currentModule = workspaceModules.find(({ id, screens }) => id === currentScreen || (screens as readonly CanonicalScreenId[]).includes(currentScreen))?.id;
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
 
   useEffect(() => {
@@ -46,12 +48,13 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
     if (isOpenMobile) closeDrawer();
   };
   const drawerOpen = mobile && isOpenMobile;
-  const itemClass = (active: boolean) =>
-    `flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-cyan-400 ${active ? 'bg-violet-500/15 text-violet-100' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`;
+  useEffect(() => {
+    if (currentModule) setExpanded((previous) => ({ ...previous, [currentModule]: undefined }));
+  }, [currentModule]);
 
   return (
     <>
-      {drawerOpen && <div onClick={closeDrawer} className="fixed inset-0 z-40 bg-black/65 lg:hidden" aria-hidden="true" />}
+      {drawerOpen && <div onClick={closeDrawer} className="fixed inset-0 z-40 bg-black/60 lg:hidden" aria-hidden="true" />}
       <aside
         ref={asideRef}
         id="workspace-navigation"
@@ -60,28 +63,43 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
         aria-label="HeyTavo workspace navigation"
         inert={mobile && !drawerOpen || undefined}
         tabIndex={-1}
-        className={`fixed top-14 bottom-0 left-0 z-50 w-[min(18rem,88vw)] overflow-y-auto border-r border-white/8 bg-slate-950 p-3 transition-transform motion-reduce:transition-none lg:sticky lg:top-14 lg:z-10 lg:h-[calc(100dvh-3.5rem)] lg:w-56 lg:shrink-0 lg:translate-x-0 ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`workspace-rail fixed inset-y-0 left-0 z-50 overflow-y-auto transition-transform motion-reduce:transition-none lg:sticky lg:top-[var(--app-bar-height)] lg:z-10 lg:h-[calc(100dvh-var(--app-bar-height))] lg:shrink-0 lg:translate-x-0 ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="mb-2 flex justify-end lg:hidden">
-          <button onClick={closeDrawer} className="grid size-11 place-items-center rounded-lg border border-white/10 text-slate-300" aria-label="Close sidebar">
-            <X className="size-4" />
+        <div className="mb-3 flex items-center justify-between px-1 lg:hidden">
+          <span className="text-sm font-semibold">Workspace menu</span>
+          <button onClick={closeDrawer} className="rail-close" aria-label="Close sidebar">
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <nav aria-label="Workspace sections" className="space-y-1">
+        <nav aria-label="Workspace sections">
           {workspaceModules.map(({ id, screens }) => {
             const Icon = moduleIcons[id];
-            const active = id === currentScreen || (screens as readonly CanonicalScreenId[]).includes(currentScreen);
+            const hasChildren = screens.length > 0;
+            const open = expanded[id] ?? currentModule === id;
             return (
-              <div key={id}>
-                <button data-screen-link={id} onClick={() => navigate(id)} aria-current={currentScreen === id ? 'page' : undefined} className={itemClass(active)}>
-                  <Icon className="size-4 shrink-0" />
-                  {screenLabels[id]}
-                </button>
-                {active && screens.length > 0 && (
-                  <ul className="my-1 ml-5 space-y-0.5 border-l border-white/10 pl-2">
+              <div className="rail-group" key={id}>
+                <div className="rail-row" data-current={currentModule === id}>
+                  <button data-screen-link={id} onClick={() => {
+                    if (hasChildren) setExpanded((previous) => ({ ...previous, [id]: undefined }));
+                    navigate(id);
+                  }} aria-current={currentScreen === id ? 'page' : undefined} className="rail-link">
+                    <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+                    {screenLabels[id]}
+                  </button>
+                  {hasChildren && (
+                    <button type="button" className="rail-toggle" aria-label={`${screenLabels[id]} pages`}
+                      aria-expanded={open} aria-controls={`workspace-module-${id}`}
+                      onClick={() => setExpanded((previous) => ({ ...previous, [id]: !open }))}
+                    >
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {hasChildren && (
+                  <ul id={`workspace-module-${id}`} className="rail-children" hidden={!open}>
                     {screens.map((screen) => (
                       <li key={screen}>
-                        <button data-screen-link={screen} onClick={() => navigate(screen)} aria-current={currentScreen === screen ? 'page' : undefined} className={itemClass(currentScreen === screen)}>
+                        <button data-screen-link={screen} onClick={() => navigate(screen)} aria-current={currentScreen === screen ? 'page' : undefined} className="rail-link">
                           {screenLabels[screen]}
                         </button>
                       </li>
@@ -91,10 +109,12 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
               </div>
             );
           })}
-          <div className="mt-3 border-t border-white/8 pt-3">
-            <button data-screen-link="settings" onClick={() => navigate('settings')} aria-current={currentScreen === 'settings' ? 'page' : undefined} className={itemClass(currentScreen === 'settings')}>
-              <Settings className="size-4" /> Settings
-            </button>
+          <div className="rail-divider">
+            <div className="rail-row" data-current={currentScreen === 'settings'}>
+              <button data-screen-link="settings" onClick={() => navigate('settings')} aria-current={currentScreen === 'settings' ? 'page' : undefined} className="rail-link">
+                <Settings className="size-[18px]" aria-hidden="true" /> Settings
+              </button>
+            </div>
           </div>
         </nav>
       </aside>

@@ -11,8 +11,8 @@ import { buildMentorProjectEvidence } from '../../utils/mentorContext';
 import { askFirebaseMentor } from '../../firebase/aiLogicService';
 
 export const experimentCacheKey = (uid: string, projectId: string) => `devmentor_lab_history:${uid}:${projectId}`;
-const inputClass = 'mt-2 w-full min-w-0 rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-slate-100';
-const panel = 'min-w-0 rounded-3xl border border-white/10 bg-black/20 p-4 sm:p-6';
+const inputClass = 'mt-2 w-full min-w-0 rounded-xl border border-ui-line bg-ui-panel p-3 text-sm text-ui-ink';
+const panel = 'min-w-0 rounded-3xl border border-ui-line bg-ui-inset p-4 sm:p-6';
 
 export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { project: Project; onNavigate: (screen: ScreenId) => void; onUpdateProject: (project: Project) => void | Promise<void> }) {
   const { user } = useAuth();
@@ -93,28 +93,28 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
       <button disabled={Boolean(busy)} aria-pressed={view === 'history'} onClick={() => setView('history')}><History className="w-4 h-4"/> History ({history.length})</button>
       <button disabled={Boolean(busy)} onClick={() => { setExperiment(newExperiment(project.id)); setCompare(false); setView('workspace'); setNotice(''); }}><Plus className="w-4 h-4"/> New experiment</button>
     </div>
-    {loading && <p role="status" className="text-sm text-slate-400">Loading experiment history…</p>}
-    {notice && <div role="status" className="rounded-xl border border-cyan-400/20 p-4 text-sm text-cyan-100">{notice}</div>}
+    {loading && <p role="status" className="text-sm text-ui-muted">Loading experiment history…</p>}
+    {notice && <div role="status" className="rounded-xl border border-ui-accent/25 p-4 text-sm text-ui-accent-secondary">{notice}</div>}
     {view === 'history' ? <div className={panel}>
-      <h2 className="text-xl font-semibold text-white">AI Experiment History</h2>
-      <p className="mt-2 text-xs text-slate-400">The latest 10 experiments for {project.title}. Scores are your evaluations.</p>
-      {!history.length && !loading && <div className="py-10 text-center"><p className="text-slate-300">Create your first AI experiment.</p><button className="mt-4 rounded-xl bg-violet-600 px-4 py-3 text-sm text-white" onClick={() => setView('workspace')}>Create experiment</button></div>}
-      <div className="mt-4 space-y-3">{history.map((row) => <button key={row.id} className="w-full min-w-0 rounded-2xl border border-white/10 p-4 text-left hover:border-fuchsia-400/30" onClick={() => { setExperiment(row); setCompare(Boolean(row.promptB)); setView('workspace'); }}>
-        <div className="flex flex-wrap justify-between gap-2"><strong className="break-words text-white">{row.name || 'Untitled experiment'}</strong><span className="text-xs text-cyan-300">{row.outputA && row.outputB ? 'Compared' : row.outputA || row.outputB ? 'Result saved' : 'Draft'}</span></div>
-        <p className="mt-2 text-xs text-slate-400">{project.title} · {new Date(row.updatedAt).toLocaleString()} · A: {score(row, 'A')} · B: {score(row, 'B')}</p>
-        <p className="mt-2 line-clamp-2 break-words text-xs text-slate-300">{row.outputA || row.goal}</p>{row.notes && <p className="mt-2 line-clamp-2 text-xs text-slate-400">Notes: {row.notes}</p>}
+      <h2 className="text-xl font-semibold text-ui-ink">AI Experiment History</h2>
+      <p className="mt-2 text-xs text-ui-muted">The latest 10 experiments for {project.title}. Scores are your evaluations.</p>
+      {!history.length && !loading && <div className="py-10 text-center"><p className="text-ui-body">Create your first AI experiment.</p><button className="mt-4 rounded-xl bg-ui-solid px-4 py-3 text-sm text-ui-on-solid" onClick={() => setView('workspace')}>Create experiment</button></div>}
+      <div className="mt-4 space-y-3">{history.map((row) => <button key={row.id} className="w-full min-w-0 rounded-2xl border border-ui-line p-4 text-left hover:border-ui-accent/25" onClick={() => { setExperiment(row); setCompare(Boolean(row.promptB)); setView('workspace'); }}>
+        <div className="flex flex-wrap justify-between gap-2"><strong className="break-words text-ui-ink">{row.name || 'Untitled experiment'}</strong><span className="text-xs text-ui-accent-secondary">{row.outputA && row.outputB ? 'Compared' : row.outputA || row.outputB ? 'Result saved' : 'Draft'}</span></div>
+        <p className="mt-2 text-xs text-ui-muted">{project.title} · {new Date(row.updatedAt).toLocaleString()} · A: {score(row, 'A')} · B: {score(row, 'B')}</p>
+        <p className="mt-2 line-clamp-2 break-words text-xs text-ui-body">{row.outputA || row.goal}</p>{row.notes && <p className="mt-2 line-clamp-2 text-xs text-ui-muted">Notes: {row.notes}</p>}
       </button>)}</div>
     </div> : <>
       <fieldset disabled={Boolean(busy)} className={`${panel} space-y-4`}>
         <legend className="sr-only">Experiment setup</legend>
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-white">Define an experiment</h2><span className="max-w-full break-words text-xs text-cyan-200">Project: {project.title}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-ui-ink">Define an experiment</h2><span className="max-w-full break-words text-xs text-ui-accent-secondary">Project: {project.title}</span></div>
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          <label className="min-w-0 text-xs text-slate-300">Experiment name<input className={inputClass} value={experiment.name} maxLength={120} onChange={(event) => patch('name', event.target.value)}/></label>
-          <label className="min-w-0 text-xs text-slate-300">AI task type<select className={inputClass} value={experiment.taskType} onChange={(event) => patch('taskType', event.target.value)}>{experimentTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <label className="min-w-0 text-xs text-ui-body">Experiment name<input className={inputClass} value={experiment.name} maxLength={120} onChange={(event) => patch('name', event.target.value)}/></label>
+          <label className="min-w-0 text-xs text-ui-body">AI task type<select className={inputClass} value={experiment.taskType} onChange={(event) => patch('taskType', event.target.value)}>{experimentTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
         </div>
-        <label className="block text-xs text-slate-300">Goal<textarea className={inputClass} rows={2} maxLength={2000} value={experiment.goal} onChange={(event) => patch('goal', event.target.value)}/></label>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">{([['expectedOutput', 'Expected output'], ['constraints', 'Constraints'], ['testInput', 'Test input']] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-slate-300">{label}<textarea className={inputClass} rows={3} maxLength={key === 'testInput' ? 4000 : 2000} value={experiment[key]} onChange={(event) => patch(key, event.target.value)}/></label>)}</div>
-        <label className="flex items-center gap-3 text-sm text-slate-200"><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)}/> Compare Prompt A and Prompt B</label>
+        <label className="block text-xs text-ui-body">Goal<textarea className={inputClass} rows={2} maxLength={2000} value={experiment.goal} onChange={(event) => patch('goal', event.target.value)}/></label>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">{([['expectedOutput', 'Expected output'], ['constraints', 'Constraints'], ['testInput', 'Test input']] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-ui-body">{label}<textarea className={inputClass} rows={3} maxLength={key === 'testInput' ? 4000 : 2000} value={experiment[key]} onChange={(event) => patch(key, event.target.value)}/></label>)}</div>
+        <label className="flex items-center gap-3 text-sm text-ui-body"><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)}/> Compare Prompt A and Prompt B</label>
       </fieldset>
       <div className={`grid min-w-0 gap-4 ${compare ? 'xl:grid-cols-2' : ''}`}>
         {(['A', ...(compare ? ['B'] : [])] as Array<'A' | 'B'>).map((variant) => {
@@ -122,20 +122,20 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
           const result = variant === 'A' ? experiment.outputA : experiment.outputB;
           const scoreKey = variant === 'A' ? 'scoresA' : 'scoresB';
           return <section key={variant} className={panel}>
-            <h3 className="font-semibold text-white">Prompt {variant}</h3>
-            <label className="block text-xs text-slate-300"><span className="sr-only">Prompt {variant}</span><textarea aria-label={`Prompt ${variant}`} disabled={Boolean(busy)} className={`${inputClass} font-mono`} rows={6} maxLength={4000} value={experiment[promptKey]} onChange={(event) => patch(promptKey, event.target.value)}/></label>
+            <h3 className="font-semibold text-ui-ink">Prompt {variant}</h3>
+            <label className="block text-xs text-ui-body"><span className="sr-only">Prompt {variant}</span><textarea aria-label={`Prompt ${variant}`} disabled={Boolean(busy)} className={`${inputClass} font-mono`} rows={6} maxLength={4000} value={experiment[promptKey]} onChange={(event) => patch(promptKey, event.target.value)}/></label>
             <div className="mt-3 flex flex-wrap gap-2 lab-result-actions">
               <button disabled={Boolean(busy) || loading || !experiment.name.trim() || !experiment.goal.trim() || !experiment[promptKey].trim()} onClick={() => run(variant)}>{busy === variant ? 'Generating…' : `Run Prompt ${variant}`}</button>
               {variant === 'A' && <button disabled={Boolean(busy) || loading || !experiment.prompt.trim()} onClick={() => run('improve')}><Sparkles className="w-4 h-4"/>{busy === 'improve' ? 'Improving…' : 'Improve with HeyTavo'}</button>}
             </div>
-            <div aria-label={`Output ${variant}`} aria-busy={busy === variant} className="mt-4 min-h-32 whitespace-pre-wrap break-words rounded-2xl border border-white/10 bg-slate-950 p-4 text-xs leading-6 text-slate-200">{busy === variant ? 'HeyTavo is running this experiment…' : result || 'Run this prompt to generate an output.'}</div>
+            <div aria-label={`Output ${variant}`} aria-busy={busy === variant} className="mt-4 min-h-32 whitespace-pre-wrap break-words rounded-2xl border border-ui-line bg-ui-panel p-4 text-xs leading-6 text-ui-body">{busy === variant ? 'HeyTavo is running this experiment…' : result || 'Run this prompt to generate an output.'}</div>
             {result && <><ExperimentResultActions variant={variant} result={result} experiment={experiment} project={project} onNavigate={onNavigate} onUpdateProject={onUpdateProject} onSave={() => save()} onRetry={() => run(variant)} disabled={Boolean(busy) || loading}/>
-              <fieldset disabled={Boolean(busy)} className="mt-5 grid min-w-0 grid-cols-2 gap-3"><legend className="mb-3 text-xs text-slate-300">Your evaluation — Output {variant} ({score(experiment, variant)})</legend>{evaluationCriteria.map((criterion) => <label key={criterion} className="min-w-0 text-xs text-slate-400">{criterion}<select aria-label={`${criterion} ${variant}`} className={inputClass} value={experiment[scoreKey][criterion] || ''} onChange={(event) => { const next = { ...experiment[scoreKey] }; if (event.target.value) next[criterion] = Number(event.target.value); else delete next[criterion]; patch(scoreKey, next); }}><option value="">Not rated</option>{[1,2,3,4,5].map((value) => <option key={value} value={value}>{value}/5</option>)}</select></label>)}</fieldset>
+              <fieldset disabled={Boolean(busy)} className="mt-5 grid min-w-0 grid-cols-2 gap-3"><legend className="mb-3 text-xs text-ui-body">Your evaluation — Output {variant} ({score(experiment, variant)})</legend>{evaluationCriteria.map((criterion) => <label key={criterion} className="min-w-0 text-xs text-ui-muted">{criterion}<select aria-label={`${criterion} ${variant}`} className={inputClass} value={experiment[scoreKey][criterion] || ''} onChange={(event) => { const next = { ...experiment[scoreKey] }; if (event.target.value) next[criterion] = Number(event.target.value); else delete next[criterion]; patch(scoreKey, next); }}><option value="">Not rated</option>{[1,2,3,4,5].map((value) => <option key={value} value={value}>{value}/5</option>)}</select></label>)}</fieldset>
             </>}
           </section>;
         })}
       </div>
-      <section className={panel}><label className="text-sm text-slate-300">Experiment notes<textarea disabled={Boolean(busy)} value={experiment.notes} maxLength={2000} onChange={(event) => patch('notes', event.target.value)} className={inputClass} rows={3}/></label><button disabled={Boolean(busy) || loading || !experiment.name.trim()} onClick={saveCurrent} className="mt-3 min-h-11 rounded-xl bg-fuchsia-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy === 'save' ? 'Saving…' : 'Save experiment'}</button></section>
+      <section className={panel}><label className="text-sm text-ui-body">Experiment notes<textarea disabled={Boolean(busy)} value={experiment.notes} maxLength={2000} onChange={(event) => patch('notes', event.target.value)} className={inputClass} rows={3}/></label><button disabled={Boolean(busy) || loading || !experiment.name.trim()} onClick={saveCurrent} className="mt-3 min-h-11 rounded-xl bg-ui-solid px-4 py-2 text-sm font-semibold text-ui-on-solid disabled:opacity-40">{busy === 'save' ? 'Saving…' : 'Save experiment'}</button></section>
     </>}
   </section>;
 }

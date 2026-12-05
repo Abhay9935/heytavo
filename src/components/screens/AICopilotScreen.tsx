@@ -117,53 +117,53 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   return (
     <div className="max-w-7xl mx-auto pb-14 space-y-5">
-      <header className="rounded-[30px] p-5 sm:p-6 border border-fuchsia-400/15 bg-[radial-gradient(circle_at_82%_20%,rgba(217,70,239,.13),transparent_28%),linear-gradient(135deg,rgba(17,24,39,.96),rgba(2,6,23,.98))]">
+      <header className="rounded-[30px] p-5 sm:p-6 border border-ui-accent/25 ui-page-banner">
         <div className="grid lg:grid-cols-[1fr_auto] items-center gap-6">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">HeyTavo</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review code, debug issues, and plan your next change with the context of {project.title}.</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-ui-ink">HeyTavo</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-ui-muted">Review code, debug issues, and plan your next change with the context of {project.title}.</p>
           </div>
           <DevMentorLogo variant="mentor" size="lg" animated />
         </div>
       </header>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <section className="rounded-3xl border border-white/6 bg-slate-950/70 overflow-hidden flex min-h-96 flex-col">
-          <div className="px-4 py-3 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><MessageSquareText className="w-4 h-4 text-fuchsia-300"/><div><div className="text-xs font-bold text-white">Conversation</div><div className="text-[9px] text-slate-600">Project context is included automatically</div></div></div>
-            <div className="flex p-1 rounded-xl bg-black/20 border border-white/5">{(['guided','normal','expert'] as CopilotMode[]).map((item) => <button key={item} onClick={() => changeMode(item)} className={`px-3 py-1.5 rounded-lg text-[9px] capitalize ${mode === item ? 'bg-fuchsia-500/15 text-fuchsia-100' : 'text-slate-600'}`}>{item}</button>)}</div>
+        <section className="rounded-3xl border border-ui-line bg-ui-panel overflow-hidden flex min-h-96 flex-col">
+          <div className="px-4 py-3 border-b border-ui-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2"><MessageSquareText className="w-4 h-4 text-ui-accent"/><div><div className="text-xs font-bold text-ui-ink">Conversation</div><div className="text-[9px] text-ui-muted">Project context is included automatically</div></div></div>
+            <div className="flex p-1 rounded-xl bg-ui-inset border border-ui-line">{(['guided','normal','expert'] as CopilotMode[]).map((item) => <button key={item} onClick={() => changeMode(item)} className={`px-3 py-1.5 rounded-lg text-[9px] capitalize ${mode === item ? 'bg-ui-accent-tint text-ui-accent' : 'text-ui-muted'}`}>{item}</button>)}</div>
           </div>
 
           <div className="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 max-h-[500px]">
-            {historyLoading && <div className="text-xs text-slate-600">Loading your saved HeyTavo conversation…</div>}
-            {!historyLoading && messages.length===0 && <div className="rounded-2xl border border-dashed border-white/8 p-5 text-xs text-slate-500">Hi, I’m HeyTavo. Ask me about your project. This conversation is saved to your account.</div>}
-            {historyError && <div className="rounded-xl border border-rose-400/15 bg-rose-500/5 p-3 text-[10px] text-rose-200">{historyError}</div>}
-            {messages.map((message, index) => <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-6 whitespace-pre-wrap ${message.role === 'user' ? 'bg-fuchsia-600 text-white' : 'bg-black/25 border border-white/6 text-slate-300'}`}>{message.text}{message.role === 'assistant' && message.model && <div className="mt-2 text-[8px] uppercase tracking-wider text-emerald-400">HeyTavo</div>}</div></div>)}
-            {loading && <div className="text-xs text-slate-500 flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 animate-spin"/> HeyTavo is thinking…</div>}
+            {historyLoading && <div className="text-xs text-ui-muted">Loading your saved HeyTavo conversation…</div>}
+            {!historyLoading && messages.length===0 && <div className="rounded-2xl border border-dashed border-ui-line p-5 text-xs text-ui-muted">Hi, I’m HeyTavo. Ask me about your project. This conversation is saved to your account.</div>}
+            {historyError && <div className="rounded-xl border border-ui-danger/25 bg-ui-danger-tint p-3 text-[10px] text-ui-danger">{historyError}</div>}
+            {messages.map((message, index) => <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs leading-6 whitespace-pre-wrap ${message.role === 'user' ? 'bg-ui-solid text-ui-ink' : 'bg-ui-inset border border-ui-line text-ui-body'}`}>{message.text}{message.role === 'assistant' && message.model && <div className="mt-2 text-[8px] uppercase tracking-wider text-ui-success">HeyTavo</div>}</div></div>)}
+            {loading && <div className="text-xs text-ui-muted flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 animate-spin"/> HeyTavo is thinking…</div>}
           </div>
 
-          <div className="p-4 border-t border-white/5 space-y-3">
-            {imageDataUrl && <div className="flex items-center gap-3 rounded-xl bg-black/20 border border-white/5 p-2"><img src={imageDataUrl} alt="Attached screenshot" className="w-14 h-14 rounded-lg object-cover"/><div className="flex-1 min-w-0"><div className="text-[10px] text-white truncate">{imageName}</div><div className="text-[9px] text-slate-600">Screenshot attached to next message</div></div><button onClick={() => { setImageDataUrl(undefined); setImageName(''); }} className="p-2 text-slate-600 hover:text-white"><X className="w-4 h-4"/></button></div>}
+          <div className="p-4 border-t border-ui-line space-y-3">
+            {imageDataUrl && <div className="flex items-center gap-3 rounded-xl bg-ui-inset border border-ui-line p-2"><img src={imageDataUrl} alt="Attached screenshot" className="w-14 h-14 rounded-lg object-cover"/><div className="flex-1 min-w-0"><div className="text-[10px] text-ui-ink truncate">{imageName}</div><div className="text-[9px] text-ui-muted">Screenshot attached to next message</div></div><button onClick={() => { setImageDataUrl(undefined); setImageName(''); }} className="p-2 text-ui-muted hover:text-ui-ink"><X className="w-4 h-4"/></button></div>}
             <form onSubmit={(e) => { e.preventDefault(); sendRequest(question, imageDataUrl); if (imageDataUrl) { setImageDataUrl(undefined); setImageName(''); } }} className="flex gap-2">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Tell HeyTavo what you are trying to do…" className="min-w-0 flex-1 h-11 rounded-xl bg-black/25 border border-white/7 px-4 text-xs text-white placeholder-slate-600" />
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Tell HeyTavo what you are trying to do…" className="min-w-0 flex-1 h-11 rounded-xl bg-ui-inset border border-ui-line px-4 text-xs text-ui-ink placeholder-ui-muted" />
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleImage(e.target.files?.[0])}/>
-              <button type="button" onClick={() => fileRef.current?.click()} className="w-11 h-11 shrink-0 rounded-xl border border-white/7 text-slate-500 hover:text-white grid place-items-center" aria-label="Attach screenshot"><Paperclip className="w-4 h-4"/></button>
-              <button disabled={loading || (!question.trim() && !imageDataUrl)} className="w-11 h-11 shrink-0 rounded-xl bg-fuchsia-600 text-white grid place-items-center disabled:opacity-40" aria-label="Send message"><Send className="w-4 h-4"/></button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="w-11 h-11 shrink-0 rounded-xl border border-ui-line text-ui-muted hover:text-ui-ink grid place-items-center" aria-label="Attach screenshot"><Paperclip className="w-4 h-4"/></button>
+              <button disabled={loading || (!question.trim() && !imageDataUrl)} className="w-11 h-11 shrink-0 rounded-xl bg-ui-solid text-ui-on-solid grid place-items-center disabled:opacity-40" aria-label="Send message"><Send className="w-4 h-4"/></button>
             </form>
           </div>
         </section>
 
         <aside className="space-y-4">
-          <section className="rounded-3xl border border-white/6 bg-black/15 p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-white"><DevMentorLogoIcon className="w-4 h-4"/> Start a guided workflow</div>
-            <div className="space-y-2 mt-4">{workflows.map(({ icon: Icon, label, prompt }) => <button key={label} onClick={() => sendRequest(prompt)} disabled={loading} className="w-full min-h-12 px-3 rounded-xl bg-slate-950/70 border border-white/5 text-left flex items-center gap-3 hover:border-fuchsia-400/20 disabled:opacity-40"><Icon className="w-4 h-4 text-fuchsia-300 shrink-0"/><span className="text-[10px] font-semibold text-slate-300">{label}</span></button>)}</div>
+          <section className="rounded-3xl border border-ui-line bg-ui-inset p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><DevMentorLogoIcon className="w-4 h-4"/> Start a guided workflow</div>
+            <div className="space-y-2 mt-4">{workflows.map(({ icon: Icon, label, prompt }) => <button key={label} onClick={() => sendRequest(prompt)} disabled={loading} className="w-full min-h-12 px-3 rounded-xl bg-ui-panel border border-ui-line text-left flex items-center gap-3 hover:border-ui-accent/25 disabled:opacity-40"><Icon className="w-4 h-4 text-ui-accent shrink-0"/><span className="text-[10px] font-semibold text-ui-body">{label}</span></button>)}</div>
           </section>
 
-          <details className="rounded-2xl border border-white/8 bg-black/15 p-4">
-            <summary className="cursor-pointer text-sm font-medium text-slate-200">
-              <ListChecks className="mr-2 inline size-4 text-cyan-300" /> Project context
+          <details className="rounded-2xl border border-ui-line bg-ui-inset p-4">
+            <summary className="cursor-pointer text-sm font-medium text-ui-body">
+              <ListChecks className="mr-2 inline size-4 text-ui-accent-secondary" /> Project context
             </summary>
-            <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-400">
+            <ul className="mt-3 space-y-2 text-xs leading-relaxed text-ui-muted">
               {contextFacts.map((fact) => <li key={fact}>{fact}</li>)}
               {projectEvidence.repository && <li>Repository: {projectEvidence.repository.findings.length} prioritized findings</li>}
               <li>QA: {projectEvidence.qa.failed} failed and {projectEvidence.qa.passed} passed checks</li>

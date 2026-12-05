@@ -1,7 +1,7 @@
 .intake-screen { --intake-line: #d9e2e7; --intake-paper: #fffdf8; --intake-ink: #162538; --intake-accent: #007b8e; width: min(100% - 32px, 1320px); margin: 20px auto 24px; color: var(--intake-ink); }
 .intake-page-title { display: flex; gap: 16px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-.intake-page-title p { color: #416276; font-size: .82rem; font-weight: 650; }
-.intake-page-title h1, .intake-brief h2 { font-size: clamp(1.45rem, 3vw, 2.25rem); color: #132337; font-weight: 780; letter-spacing: -.04em; }
+.intake-page-title p { color: var(--ui-muted); font-size: .82rem; font-weight: 650; }
+.intake-page-title h1 { font-size: clamp(1.45rem, 3vw, 2.25rem); color: var(--ui-ink); font-weight: 780; letter-spacing: -.04em; }
 .intake-page-title > button { display: none; }
 .intake-layout { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
 .intake-chat, .intake-paper { min-width: 0; display: flex; flex-direction: column; min-height: min(560px, 68dvh); height: max(465px, calc(var(--intake-viewport, 100dvh) - 195px)); border: 1px solid var(--intake-line); border-radius: 16px; overflow: hidden; }
@@ -69,18 +69,7 @@
 .intake-close { margin-left: auto; min-width: 44px; min-height: 44px; }
 .intake-screen :is(button, textarea, select):focus-visible { outline: 2px solid #0083a0; outline-offset: 2px; }
 .intake-chat :is(button, textarea):focus-visible { outline-color: #7fe7fb; }
-.spatial-app[data-public-page="intake"] { background: #f3f6f8; }
-.spatial-app[data-public-page="intake"] > .spatial-header {
-  --app-header-background: #fbfdfe;
-  --app-header-border: #d6e3eb;
-  --app-header-shadow: 0 3px 10px #1739550b;
-  color: #18304a;
-  backdrop-filter: none;
-}
-.spatial-app[data-public-page="intake"] .spatial-header [aria-label="HeyTavo home"] .text-white { color: #14283e; }
-.spatial-app[data-public-page="intake"] .spatial-header button:not([class*="gradient"]) { color: #23465d; background: #f1f6f9; border-color: #d5e3ea; }
-.spatial-app[data-public-page="intake"] .spatial-header [aria-label="HeyTavo home"] { background: none; }
-.spatial-app[data-public-page="intake"] .spatial-header [aria-label="New Project"] { background: #194bdf; color: #fff; box-shadow: none; }
+.spatial-app[data-public-page="intake"] { background: var(--ui-canvas); }
 .intake-options { border: 1px solid var(--intake-line); border-radius: 8px; margin-bottom: 12px; padding: 10px 12px; background: #fff; }
 .intake-options summary { cursor: pointer; font-size: .9rem; font-weight: 730; }
 .intake-options-fields { display: grid; gap: 10px; margin-top: 10px; }

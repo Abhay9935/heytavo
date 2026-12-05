@@ -48,35 +48,35 @@
   margin: 10px 0;
 }
 .studio-kicker {
-  color: #90ddeb;
+  color: var(--ui-accent-secondary);
   font: 600 10px/1.7 var(--font-mono);
   letter-spacing: 0.15em;
   text-transform: uppercase;
 }
 .studio-note {
-  color: var(--studio-muted, #a6b7cd);
+  color: var(--studio-muted, var(--ui-muted));
   font-size: 12px;
   line-height: 1.75;
 }
 .studio-empty {
-  color: var(--studio-muted, #a6b7cd);
+  color: var(--studio-muted, var(--ui-muted));
   padding: 18px;
-  border: 1px dashed var(--studio-border, #475569);
+  border: 1px dashed var(--studio-border, var(--ui-line));
   border-radius: 12px;
   margin: 12px 0;
 }
 .studio-status {
   padding: 12px;
-  border: 1px solid #34d39955;
+  border: 1px solid color-mix(in srgb, var(--ui-success) 32%, var(--ui-line));
   border-radius: 10px;
-  color: #a7f3d0;
+  color: var(--ui-success);
 }
 .studio-error {
   padding: 14px;
-  border: 1px solid #fb718555;
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 32%, var(--ui-line));
   border-radius: 12px;
-  background: #fb718510;
-  color: #fecdd3;
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
@@ -94,9 +94,9 @@
   font-size: 12px;
   padding: 10px 13px;
   min-height: 40px;
-  border: 1px solid #88c7df45;
-  background: var(--studio-panel, #102033);
-  color: var(--studio-fg, #e4f4ff);
+  border: 1px solid var(--ui-line);
+  background: var(--studio-panel, var(--ui-panel));
+  color: var(--studio-fg, var(--ui-body));
   border-radius: 9px;
   cursor: pointer;
   white-space: normal;
@@ -107,13 +107,13 @@
 }
 .learning-studio button:hover,
 .learning-tutor button:hover {
-  border-color: #99e7ee;
-  background: #1b3450;
+  border-color: var(--ui-line-strong);
+  background: var(--ui-accent-tint);
 }
 .learning-studio button[aria-pressed="true"] {
-  border-color: #b4a0ed;
-  background: #4c2675;
-  color: #fff;
+  border-color: var(--ui-line-strong);
+  background: var(--ui-solid);
+  color: var(--ui-ink);
 }
 .learning-studio button:disabled,
 .learning-tutor button:disabled {
@@ -122,14 +122,14 @@
 }
 .learning-studio :focus-visible,
 .learning-tutor :focus-visible {
-  outline: 2px solid #8ddfee !important;
+  outline: 2px solid var(--ui-line) !important;
   outline-offset: 3px !important;
 }
 .studio-field {
   display: grid;
   gap: 7px;
   font-size: 12px;
-  color: var(--studio-muted, #a6b7cd);
+  color: var(--studio-muted, var(--ui-muted));
   margin: 12px 0;
 }
 .studio-field input,
@@ -141,9 +141,9 @@
   padding: 10px 12px;
   font: inherit;
   font-size: 13px;
-  background: var(--studio-panel, #101b2b);
-  color: var(--studio-fg, #e5edf8);
-  border: 1px solid var(--studio-border, #475569);
+  background: var(--studio-panel, var(--ui-panel));
+  color: var(--studio-fg, var(--ui-body));
+  border: 1px solid var(--studio-border, var(--ui-line));
   border-radius: 9px;
   min-height: 42px;
 }
@@ -196,7 +196,7 @@
 }
 .studio-panel a,
 .learning-studio a {
-  color: #94dcea;
+  color: var(--ui-accent-secondary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -245,7 +245,7 @@
 .design-preview-large {
   max-height: 520px;
   min-height: 220px;
-  background: #0b1221;
+  background: var(--ui-panel);
   margin-bottom: 18px;
 }
 .design-preview-button {
@@ -277,7 +277,7 @@
 .design-swatches i {
   width: 90px;
   height: 42px;
-  border: 1px solid #94a3b855;
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
 .tutor-actions {
@@ -311,7 +311,7 @@
 }
 .tutor-message strong {
   font-size: 11px;
-  color: #a4dbe9;
+  color: var(--ui-accent-secondary);
 }
 .tutor-message > div {
   white-space: pre-wrap;
@@ -320,7 +320,7 @@
 }
 .tutor-user {
   margin-left: 24px;
-  background: #7c3aed12;
+  background: var(--ui-accent-tint);
 }
 .tutor-assistant {
   margin-right: 12px;
@@ -331,19 +331,19 @@
   margin: 12px 0 6px;
 }
 .token-keyword {
-  color: #c4afff;
+  color: var(--ui-accent);
 }
 .token-string {
-  color: #a9e0b1;
+  color: var(--ui-success);
 }
 .token-comment {
-  color: #95a6ba;
+  color: var(--ui-muted);
 }
 .token-directive {
-  color: #7dd5ee;
+  color: var(--ui-accent-secondary);
 }
 .token-number {
-  color: #f4c790;
+  color: var(--ui-warning);
 }
 html[data-devmentor-theme="light"] .learning-studio,
 html[data-devmentor-theme="light"] .learning-tutor,
@@ -357,27 +357,27 @@ html[data-devmentor-theme="light"] .learning-tutor,
 }
 .light .studio-kicker,
 html[data-devmentor-theme="light"] .studio-kicker {
-  color: #155e75;
+  color: var(--ui-accent-secondary);
 }
 .light .studio-error,
 html[data-devmentor-theme="light"] .studio-error {
-  color: #881337;
+  color: var(--ui-danger);
 }
 .light .studio-status,
 html[data-devmentor-theme="light"] .studio-status {
-  color: #065f46;
+  color: var(--ui-success);
 }
 .light .studio-panel a,
 html[data-devmentor-theme="light"] .studio-panel a {
-  color: #155e75;
+  color: var(--ui-accent-secondary);
 }
 .light .learning-studio button:hover,
 .light .learning-tutor button:hover {
-  background: #dbe8f7;
-  color: #14283e;
+  background: var(--ui-accent-tint);
+  color: var(--ui-body);
 }
 .light .tutor-message strong {
-  color: #155e75;
+  color: var(--ui-accent-secondary);
 }
 @media (max-width: 1100px) {
   .design-filters {
@@ -429,17 +429,17 @@ html[data-devmentor-theme="light"] .studio-panel a {
   }
 }
 html[data-devmentor-theme="light"] .studio-panel a {
-  color: #155e75;
+  color: var(--ui-accent-secondary);
 }
 html[data-devmentor-theme="light"] .tutor-message strong {
-  color: #155e75;
+  color: var(--ui-accent-secondary);
 }
 
 /* Keep the input transparent above syntax text even when global form rules
    load after this lazy stylesheet. Otherwise the form surface obscures code. */
 
-.token-function {color:#91d7ff;}
+.token-function {color:var(--ui-accent-secondary);}
 .token-variable {color:inherit;}
-.token-operator {color:#efc5ff;}
+.token-operator {color:var(--ui-accent);}
 
 /* Diagnostics augment the existing textarea, syntax layer and line gutter. */

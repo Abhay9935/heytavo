@@ -113,60 +113,60 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {saveError && <p role="alert" className="rounded-xl border border-rose-400/20 p-3 text-xs text-rose-200">{saveError}</p>}
+      {saveError && <p role="alert" className="rounded-xl border border-ui-danger/25 p-3 text-xs text-ui-danger">{saveError}</p>}
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-ui-line">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-400">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ui-accent">
             <MapPin className="w-4 h-4" />
             <span>Screen 11 of 14</span>
           </div>
-          <h1 className="text-xl font-bold text-white tracking-tight mt-1">
+          <h1 className="text-xl font-bold text-ui-ink tracking-tight mt-1">
             Development Milestone Roadmap
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-ui-muted">
             Step-by-step phased engineering tasks with deliverables, time estimates, and beginner pitfall traps.
           </p>
         </div>
 
         {/* Global Progress Metric Box */}
-        <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg flex items-center gap-4 text-xs font-mono shrink-0">
+        <div className="p-3 bg-ui-panel border border-ui-line rounded-lg flex items-center gap-4 text-xs font-mono shrink-0">
           <div>
-            <div className="text-[10px] text-slate-400">Total Progress</div>
-            <div className="text-white font-bold">{completedCount}/{totalTasks} ({progressPercent}%)</div>
+            <div className="text-[10px] text-ui-muted">Total Progress</div>
+            <div className="text-ui-ink font-bold">{completedCount}/{totalTasks} ({progressPercent}%)</div>
           </div>
-          <div className="h-6 w-px bg-slate-800" />
+          <div className="h-6 w-px bg-ui-hover" />
           <div>
-            <div className="text-[10px] text-slate-400">Est. Hours</div>
-            <div className="text-indigo-400 font-bold">~{totalHours} hrs</div>
+            <div className="text-[10px] text-ui-muted">Est. Hours</div>
+            <div className="text-ui-accent font-bold">~{totalHours} hrs</div>
           </div>
         </div>
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full h-2 bg-slate-900 border border-slate-800 rounded-full overflow-hidden">
+      <div className="w-full h-2 bg-ui-panel border border-ui-line rounded-full overflow-hidden">
         <div
-          className="h-full bg-indigo-500 rounded-full transition-all duration-300"
+          className="h-full bg-ui-solid rounded-full transition-all duration-300"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       {adaptiveSuggestions.length > 0 && (
-        <section className="rounded-3xl border border-amber-400/15 bg-amber-500/[.025] p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-amber-300">ADAPTIVE ROADMAP RECOMMENDATIONS</div><h2 className="text-sm font-bold text-white mt-1">New evidence suggests {adaptiveSuggestions.length} task{adaptiveSuggestions.length===1?'':'s'}</h2><p className="text-[10px] text-slate-500 mt-2 leading-5">These come from repository findings or recorded QA failures. Review them first; HeyTavo will never insert them silently.</p></div><Sparkles className="w-5 h-5 text-amber-300"/></div>
-          <div className="grid lg:grid-cols-2 gap-3 mt-4">{adaptiveSuggestions.map((task)=><article key={task.id} className="rounded-2xl border border-white/6 bg-black/20 p-4"><div className="flex items-center justify-between gap-2"><span className="text-[9px] uppercase text-amber-300">{task.source}</span><span className="text-[9px] text-slate-600">{task.difficulty} · ~{task.estimatedHours}h</span></div><h3 className="text-xs font-bold text-white mt-2">{task.title}</h3><p className="text-[10px] text-slate-500 mt-2 leading-5">{task.reason || task.description}</p><div className="text-[9px] text-slate-600 mt-3">Verify: {task.verificationMethod}</div><button disabled={saving} onClick={()=>addAdaptiveTask(task)} className="mt-3 px-3 py-2 rounded-xl border border-amber-400/15 bg-amber-500/7 text-[10px] text-amber-100">Add to Roadmap</button></article>)}</div>
+        <section className="rounded-3xl border border-ui-warning/25 bg-amber-500/[.025] p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-4"><div><div className="text-[10px] uppercase tracking-[.2em] text-ui-warning">ADAPTIVE ROADMAP RECOMMENDATIONS</div><h2 className="text-sm font-bold text-ui-ink mt-1">New evidence suggests {adaptiveSuggestions.length} task{adaptiveSuggestions.length===1?'':'s'}</h2><p className="text-[10px] text-ui-muted mt-2 leading-5">These come from repository findings or recorded QA failures. Review them first; HeyTavo will never insert them silently.</p></div><Sparkles className="w-5 h-5 text-ui-warning"/></div>
+          <div className="grid lg:grid-cols-2 gap-3 mt-4">{adaptiveSuggestions.map((task)=><article key={task.id} className="rounded-2xl border border-ui-line bg-ui-inset p-4"><div className="flex items-center justify-between gap-2"><span className="text-[9px] uppercase text-ui-warning">{task.source}</span><span className="text-[9px] text-ui-muted">{task.difficulty} · ~{task.estimatedHours}h</span></div><h3 className="text-xs font-bold text-ui-ink mt-2">{task.title}</h3><p className="text-[10px] text-ui-muted mt-2 leading-5">{task.reason || task.description}</p><div className="text-[9px] text-ui-muted mt-3">Verify: {task.verificationMethod}</div><button disabled={saving} onClick={()=>addAdaptiveTask(task)} className="mt-3 px-3 py-2 rounded-xl border border-ui-warning/25 bg-ui-warning-tint text-[10px] text-ui-warning">Add to Roadmap</button></article>)}</div>
         </section>
       )}
 
       <section className="glass-panel rounded-3xl p-5 sm:p-6 overflow-hidden relative">
-        <div className="absolute -left-16 top-1/2 -translate-y-1/2 w-52 h-52 rounded-full bg-violet-600/10 blur-3xl" />
+        <div className="absolute -left-16 top-1/2 -translate-y-1/2 w-52 h-52 rounded-full bg-ui-accent-tint blur-3xl" />
         <div className="relative z-10">
           <div className="flex items-center justify-between gap-3 mb-5">
             <div>
-              <div className="text-[10px] uppercase tracking-[.22em] text-violet-300/70 font-mono">Spatial roadmap</div>
-              <h2 className="text-sm font-bold text-white mt-1">Navigate the build path in depth</h2>
+              <div className="text-[10px] uppercase tracking-[.22em] text-ui-accent font-mono">Spatial roadmap</div>
+              <h2 className="text-sm font-bold text-ui-ink mt-1">Navigate the build path in depth</h2>
             </div>
-            <span className="text-[10px] text-slate-600">Bright = done · Violet = current · Dim = upcoming</span>
+            <span className="text-[10px] text-ui-muted">Bright = done · Violet = current · Dim = upcoming</span>
           </div>
           <div className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <div className="hidden lg:block absolute left-[8%] right-[8%] top-1/2 h-px bg-gradient-to-r from-emerald-400/20 via-violet-400/35 to-slate-700/20" />
@@ -175,14 +175,14 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
               const current = index === currentPhaseIndex && !done;
               const percent = phase.tasks.length ? Math.round((phase.tasks.filter((task) => task.completed).length / phase.tasks.length) * 100) : 0;
               return (
-                <button key={phase.id} onClick={() => togglePhase(phase.id)} className={`relative z-10 rounded-2xl p-3 text-left border min-h-[108px] ${done ? 'bg-emerald-500/7 border-emerald-400/20 shadow-[0_0_24px_rgba(52,211,153,.06)]' : current ? 'bg-violet-500/12 border-violet-400/35 shadow-[0_0_32px_rgba(124,58,237,.12)]' : 'bg-black/10 border-white/5 opacity-70'}`}>
+                <button key={phase.id} onClick={() => togglePhase(phase.id)} className={`relative z-10 rounded-2xl p-3 text-left border min-h-[108px] ${done ? 'bg-ui-success-tint border-ui-success/25 shadow-[0_0_24px_rgba(52,211,153,.06)]' : current ? 'bg-ui-accent-tint border-ui-accent/25 shadow-[0_0_32px_rgba(124,58,237,.12)]' : 'bg-ui-inset border-ui-line opacity-70'}`}>
                   <div className="flex items-center justify-between">
-                    <span className={`w-7 h-7 rounded-lg grid place-items-center font-mono text-[10px] font-bold border ${done ? 'text-emerald-200 border-emerald-400/25 bg-emerald-500/10' : current ? 'text-violet-100 border-violet-400/30 bg-violet-500/15' : 'text-slate-500 border-white/5 bg-white/[.02]'}`}>P{phase.phaseNumber}</span>
-                    <span className="text-[9px] font-mono text-slate-600">{percent}%</span>
+                    <span className={`w-7 h-7 rounded-lg grid place-items-center font-mono text-[10px] font-bold border ${done ? 'text-ui-success border-ui-success/25 bg-ui-success-tint' : current ? 'text-ui-accent border-ui-accent/25 bg-ui-accent-tint' : 'text-ui-muted border-ui-line bg-white/[.02]'}`}>P{phase.phaseNumber}</span>
+                    <span className="text-[9px] font-mono text-ui-muted">{percent}%</span>
                   </div>
-                  <div className={`mt-3 text-[11px] font-semibold leading-snug ${done ? 'text-emerald-100' : current ? 'text-violet-100' : 'text-slate-400'}`}>{phase.phaseName}</div>
-                  {current && <div className="mt-2 text-[9px] uppercase tracking-wider text-violet-300 animate-pulse">Current phase</div>}
-                  {done && <div className="mt-2 text-[9px] uppercase tracking-wider text-emerald-300">Completed</div>}
+                  <div className={`mt-3 text-[11px] font-semibold leading-snug ${done ? 'text-ui-success' : current ? 'text-ui-accent' : 'text-ui-muted'}`}>{phase.phaseName}</div>
+                  {current && <div className="mt-2 text-[9px] uppercase tracking-wider text-ui-accent animate-pulse">Current phase</div>}
+                  {done && <div className="mt-2 text-[9px] uppercase tracking-wider text-ui-success">Completed</div>}
                 </button>
               );
             })}
@@ -205,63 +205,63 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
               {/* Phase Header */}
               <div
                 onClick={() => togglePhase(phase.id)}
-                className="p-4 sm:p-5 bg-slate-950/60 border-b border-slate-800/80 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-950 transition-colors"
+                className="p-4 sm:p-5 bg-ui-panel border-b border-ui-line flex items-center justify-between gap-3 cursor-pointer hover:bg-ui-panel transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-7 h-7 rounded-md bg-indigo-950 border border-indigo-800/80 flex items-center justify-center text-indigo-400 font-mono text-xs font-bold shrink-0">
+                  <div className="w-7 h-7 rounded-md bg-ui-solid border border-ui-accent/25 flex items-center justify-center text-ui-accent font-mono text-xs font-bold shrink-0">
                     P{phase.phaseNumber}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-bold text-white truncate">
+                      <h2 className="text-sm font-bold text-ui-ink truncate">
                         {phase.phaseName}
                       </h2>
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-[11px] font-mono text-ui-muted">
                         (~{phase.estimatedHoursTotal} hrs)
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                    <p className="text-xs text-ui-muted truncate mt-0.5">
                       {phase.summary}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-slate-400">
+                  <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-ui-muted">
                     <span>{phaseCompleted}/{phase.tasks.length} tasks</span>
-                    <span className="text-slate-300 font-semibold">{phasePercent}%</span>
+                    <span className="text-ui-body font-semibold">{phasePercent}%</span>
                   </div>
                   {isCollapsed ? (
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                    <ChevronDown className="w-4 h-4 text-ui-muted" />
                   ) : (
-                    <ChevronUp className="w-4 h-4 text-slate-400" />
+                    <ChevronUp className="w-4 h-4 text-ui-muted" />
                   )}
                 </div>
               </div>
 
               {/* Tasks List */}
               {!isCollapsed && (
-                <div className="p-4 sm:p-5 space-y-3 bg-slate-900/40">
+                <div className="p-4 sm:p-5 space-y-3 bg-ui-panel">
                   {phase.tasks.map((task) => (
                     <div
                       key={task.id}
                       className={`p-3.5 rounded-lg border transition-all ${
                         task.completed
-                          ? 'bg-slate-950/40 border-slate-800/50 opacity-80'
-                          : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                          ? 'bg-ui-panel border-ui-line opacity-80'
+                          : 'bg-ui-panel border-ui-line hover:border-ui-line'
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         <button
                           type="button"
                           disabled={saving} onClick={() => handleToggleTask(phase.id, task.id)}
-                          className="mt-0.5 text-indigo-400 hover:text-indigo-300 transition-colors shrink-0"
+                          className="mt-0.5 text-ui-accent hover:text-ui-accent transition-colors shrink-0"
                           aria-label={`Mark ${task.title} as ${task.completed ? 'incomplete' : 'completed'}`}
                         >
                           {task.completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 fill-emerald-950" />
+                            <CheckCircle2 className="w-4 h-4 text-ui-success fill-emerald-950" />
                           ) : (
-                            <Circle className="w-4 h-4 text-slate-500 hover:text-slate-300" />
+                            <Circle className="w-4 h-4 text-ui-muted hover:text-ui-body" />
                           )}
                         </button>
 
@@ -270,31 +270,31 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
                             <span
                               className={`text-xs font-bold ${
                                 task.completed
-                                  ? 'text-slate-400 line-through'
-                                  : 'text-white'
+                                  ? 'text-ui-muted line-through'
+                                  : 'text-ui-ink'
                               }`}
                             >
                               {task.title}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                            <span className="text-[11px] font-mono text-ui-muted shrink-0">
                               {task.estimatedHours}h estimated
                             </span>
                           </div>
 
-                          <p className="text-xs text-slate-400 leading-relaxed">
+                          <p className="text-xs text-ui-muted leading-relaxed">
                             {task.description}
                           </p>
 
                           <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-2 text-[11px]">
-                            <div className="text-slate-300 font-mono">
-                              <strong className="text-slate-400">Deliverable:</strong> {task.deliverable}
+                            <div className="text-ui-body font-mono">
+                              <strong className="text-ui-muted">Deliverable:</strong> {task.deliverable}
                             </div>
                           </div>
 
                           {/* Critical Beginner Pitfall Alert */}
                           {task.criticalBeginnerPitfall && (
-                            <div className="mt-2 p-2 bg-amber-950/20 border border-amber-900/40 rounded flex items-start gap-2 text-[11px] text-amber-300">
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                            <div className="mt-2 p-2 bg-ui-warning-tint border border-ui-warning/25 rounded flex items-start gap-2 text-[11px] text-ui-warning">
+                              <AlertTriangle className="w-3.5 h-3.5 text-ui-warning shrink-0 mt-0.5" />
                               <span>
                                 <strong>Beginner Trap:</strong> {task.criticalBeginnerPitfall}
                               </span>

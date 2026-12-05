@@ -309,14 +309,19 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
-      assert.deepEqual((await primaryNav.getByRole('button').allTextContents()).map(label => label.trim()),
+      assert.deepEqual((await primaryNav.locator('.rail-row [data-screen-link]').allTextContents()).map(label => label.trim()),
         ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy', 'Settings']);
-      const links = await page.locator('[data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
+      const links = await page.locator('.rail-row [data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
         await link.click(); await ready(page, id);
         assert.equal(new URL(page.url()).searchParams.get('screen'), id);
       }
+      const blueprintToggle = primaryNav.getByRole('button', { name: 'Blueprints pages' });
+      await blueprintToggle.click();
+      await primaryNav.getByRole('button', { name: 'Authentication', exact: true }).click();
+      await ready(page, 'auth_planner');
+      assert.equal(await primaryNav.locator('[data-screen-link="auth_planner"]').getAttribute('aria-current'), 'page');
       await page.getByRole('button', { name: 'Account profile' }).click(); await ready(page, 'profile');
       await page.locator('[data-screen-link="settings"]').click(); await ready(page, 'settings');
       await page.goBack(); await ready(page, 'profile'); await page.goForward(); await ready(page, 'settings');

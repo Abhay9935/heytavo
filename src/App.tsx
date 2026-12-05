@@ -13,7 +13,6 @@ import { Sidebar } from './components/Sidebar';
 import { ExportModal } from './components/ExportModal';
 import { AuthProvider, useAuth } from './firebase/authContext';
 import { deleteProjectForUser, getUserProjects, recordRoadmapProgress, updateProjectWithBlueprint } from './firebase/firestoreService';
-import { SpatialBackground } from './components/ui/SpatialBackground';
 import { DevMentorLogo } from './components/brand/DevMentorLogo';
 import { PageNavigationBar } from './components/navigation/NavigationChrome';
 import { ProjectOnboardingGuide } from './components/onboarding/ProjectOnboardingGuide';
@@ -63,7 +62,7 @@ const WhatsNewScreen = screenRegistry.whats_new.component;
 
 function ScreenLoader() {
   return (
-    <div className="min-h-[240px] flex flex-col items-center justify-center gap-3 text-slate-400" role="status" aria-live="polite">
+    <div className="min-h-[240px] flex flex-col items-center justify-center gap-3 text-ui-muted" role="status" aria-live="polite">
       <DevMentorLogo variant="icon" size="md" animated className="dm-logo-loading" decorative />
       <span className="text-sm">Loading your HeyTavo workspace…</span>
     </div>
@@ -100,19 +99,19 @@ class WorkspaceErrorBoundary extends React.Component<
     const section = screenLabels[this.props.screen];
     const isModuleLoadFailure = /dynamically imported module|module script|failed to fetch/i.test(this.state.errorMessage);
     return (
-      <div className="max-w-2xl mx-auto my-10 p-6 rounded-xl border border-rose-800/60 bg-rose-950/30 text-center space-y-4">
-        <div className="text-sm font-semibold text-rose-200">
+      <div className="max-w-2xl mx-auto my-10 p-6 rounded-xl border border-ui-danger/25 bg-ui-danger-tint text-center space-y-4">
+        <div className="text-sm font-semibold text-ui-danger">
           {isModuleLoadFailure ? `${section} could not finish loading.` : `${section} hit an unexpected error.`}
         </div>
-        <p className="text-xs text-slate-300">
+        <p className="text-xs text-ui-body">
           {isModuleLoadFailure
             ? 'HeyTavo will keep your project intact. Reload this section after the network or development server reconnects.'
             : 'Your project is still available. Return to Dashboard and open another section while HeyTavo keeps the rest of the app running.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">Reload Screen</button>
-          <button onClick={() => this.props.onNavigate('dashboard')} className="px-4 py-2 rounded-md bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Dashboard</button>
-          <button onClick={() => this.props.onNavigate('landing')} className="px-4 py-2 rounded-md border border-slate-700 bg-slate-900 text-xs font-semibold text-slate-200">Home</button>
+          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-ui-solid hover:bg-ui-solid-hover text-xs font-semibold text-ui-on-solid">Reload Screen</button>
+          <button onClick={() => this.props.onNavigate('dashboard')} className="px-4 py-2 rounded-md bg-ui-solid hover:bg-ui-solid-hover text-xs font-semibold text-ui-on-solid">Dashboard</button>
+          <button onClick={() => this.props.onNavigate('landing')} className="px-4 py-2 rounded-md border border-ui-line bg-ui-panel text-xs font-semibold text-ui-body">Home</button>
         </div>
       </div>
     );
@@ -120,13 +119,13 @@ class WorkspaceErrorBoundary extends React.Component<
 }
 
 const ProjectRequiredState: React.FC<{ screen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ screen, onNavigate }) => (
-  <section className="max-w-3xl mx-auto rounded-[30px] border border-violet-400/15 bg-violet-500/[.035] p-8 text-center">
-    <div className="text-[10px] uppercase tracking-[.24em] text-violet-300">{screenLabels[screen]}</div>
-    <h1 className="text-2xl font-bold text-white mt-3">Select a project for {screenLabels[screen]}.</h1>
-    <p className="text-xs text-slate-500 mt-3 leading-6">Open an existing workspace or create a project to get started.</p>
+  <section className="max-w-3xl mx-auto rounded-[30px] border border-ui-accent/25 bg-violet-500/[.035] p-8 text-center">
+    <div className="text-[10px] uppercase tracking-[.24em] text-ui-accent">{screenLabels[screen]}</div>
+    <h1 className="text-2xl font-bold text-ui-ink mt-3">Select a project for {screenLabels[screen]}.</h1>
+    <p className="text-xs text-ui-muted mt-3 leading-6">Open an existing workspace or create a project to get started.</p>
     <div className="flex flex-wrap justify-center gap-2 mt-6">
-      <button onClick={() => onNavigate('create_project')} className="px-4 py-2.5 rounded-xl bg-violet-600 text-xs font-semibold text-white">Create Project</button>
-      <button onClick={() => onNavigate('projects')} className="px-4 py-2.5 rounded-xl border border-white/8 text-xs text-slate-300">Open Workspaces</button>
+      <button onClick={() => onNavigate('create_project')} className="px-4 py-2.5 rounded-xl bg-ui-solid text-xs font-semibold text-ui-on-solid">Create Project</button>
+      <button onClick={() => onNavigate('projects')} className="px-4 py-2.5 rounded-xl border border-ui-line text-xs text-ui-body">Open Workspaces</button>
     </div>
   </section>
 );
@@ -156,12 +155,12 @@ function AppContent() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const theme = storage.getItem('devmentor_theme') || 'dark';
+    const theme = storage.getItem('devmentor_theme') || 'light';
     const resolvedTheme = theme === 'system'
       ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : theme;
     root.dataset.devmentorTheme = resolvedTheme;
-    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'violet';
+    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'cyan';
     root.classList.toggle('manual-reduced-motion', storage.getItem('devmentor_spatial_motion') === 'off');
     const fontScale = storage.getItem('devmentor_font_scale') || 'medium';
     root.style.fontSize = fontScale === 'small' ? '14px' : fontScale === 'large' ? '18px' : '16px';
@@ -416,18 +415,18 @@ function AppContent() {
   // The landing navigation updates automatically if/when Firebase resolves an existing session.
   if ((authLoading && !['landing', 'create_project'].includes(currentScreen)) || (!user && !screenRegistry[currentScreen].public)) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
+      <div className="min-h-screen bg-ui-panel flex flex-col items-center justify-center text-ui-ink p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
-        <div className="text-sm font-medium text-slate-300">Authenticating HeyTavo session…</div>
+        <div className="text-sm font-medium text-ui-body">Authenticating HeyTavo session…</div>
       </div>
     );
   }
 
   if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && (!['landing', 'login', 'create_project'].includes(currentScreen) || requiresScopedProject)) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
+      <div className="min-h-screen bg-ui-panel flex flex-col items-center justify-center text-ui-ink p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
-        <div className="text-sm font-medium text-slate-300">Loading your HeyTavo workspace…</div>
+        <div className="text-sm font-medium text-ui-body">Loading your HeyTavo workspace…</div>
       </div>
     );
   }
@@ -541,9 +540,8 @@ function AppContent() {
   const isStandaloneScreen = screenRegistry[currentScreen].public;
 
   return (
-    <div data-public-page={currentScreen === 'create_project' ? 'intake' : undefined} className="spatial-app min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {currentScreen !== 'landing' && currentScreen !== 'create_project' && <SpatialBackground />}
-      {/* The landing page owns its floating public navigation. Workspace screens keep the existing Header unchanged. */}
+    <div data-public-page={currentScreen === 'create_project' ? 'intake' : currentScreen === 'login' ? 'sign-in' : undefined} className="spatial-app flex flex-col font-sans">
+      {/* The landing page owns its floating public navigation. */}
       {currentScreen !== 'landing' && (
         <Header key={`header:${user?.uid || 'anonymous'}:${activeProject.id}`}
           currentScreen={currentScreen}
@@ -575,7 +573,7 @@ function AppContent() {
           </WorkspaceErrorBoundary>
         </main>
       ) : (
-        <div className="flex-1 flex flex-col md:flex-row w-full max-w-[1600px] mx-auto">
+        <div className="app-shell">
           {/* Dashboard Sidebar */}
           <Sidebar
             currentScreen={currentScreen}
@@ -585,9 +583,9 @@ function AppContent() {
           />
 
           {/* Sub-planner Viewport */}
-          <main data-screen={currentScreen} className="flex-1 min-w-0 px-4 pt-6 pb-8 sm:px-6 lg:px-8">
-            {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
-            {hasActiveProject && activeProject.blueprintStatus === 'missing' && (currentScreen === 'dashboard' || screenRegistry[currentScreen].requiresProject) && <div role="alert" className="mb-4 rounded-xl border border-amber-400/20 p-3 text-xs text-amber-200">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
+          <main data-screen={currentScreen} className="app-content">
+            {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
+            {hasActiveProject && activeProject.blueprintStatus === 'missing' && (currentScreen === 'dashboard' || screenRegistry[currentScreen].requiresProject) && <div role="alert" className="mb-4 rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
             {user?.uid && hasActiveProject && <ProjectOnboardingGuide key={`${user.uid}:${activeProject.id}`} userId={user.uid} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
             <WorkspaceErrorBoundary key={screenStateKey} onNavigate={navigateTo} screen={currentScreen} userId={user?.uid} projectId={hasActiveProject ? activeProject.id : undefined}>
               <Suspense fallback={<ScreenLoader />}>{renderActiveScreen()}</Suspense>

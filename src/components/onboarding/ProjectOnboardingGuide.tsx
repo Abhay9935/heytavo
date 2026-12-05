@@ -76,22 +76,22 @@ export function ProjectOnboardingGuide({
   const nextStep = steps.find((step) => !completed.has(step.id)) || steps[steps.length - 1];
 
   return (
-    <section className="mb-4 rounded-2xl border border-violet-400/15 bg-[linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.035))] p-4 sm:p-5" aria-label="HeyTavo onboarding">
+    <section className="mb-4 rounded-2xl border border-ui-accent/25 bg-[linear-gradient(135deg,rgba(124,58,237,.08),rgba(6,182,212,.035))] p-4 sm:p-5" aria-label="HeyTavo onboarding">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-[9px] uppercase tracking-[.18em] text-violet-300">
+          <div className="flex flex-wrap items-center gap-2 text-[9px] uppercase tracking-[.18em] text-ui-accent">
             <Compass className="h-4 w-4" /> Guided setup · Step {Math.min(done + 1, steps.length)} of {steps.length}
           </div>
-          <h2 className="mt-2 text-sm font-semibold text-white">{nextStep.title}</h2>
-          <p className="mt-1 max-w-3xl text-[10px] leading-5 text-slate-400">{nextStep.description}</p>
+          <h2 className="mt-2 text-sm font-semibold text-ui-ink">{nextStep.title}</h2>
+          <p className="mt-1 max-w-3xl text-[10px] leading-5 text-ui-muted">{nextStep.description}</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {nextStep.screen && (
-            <button onClick={() => onNavigate(nextStep.screen!)} className="min-h-10 rounded-xl bg-violet-600 px-4 py-2 text-[10px] font-semibold text-white">
+            <button onClick={() => onNavigate(nextStep.screen!)} className="min-h-10 rounded-xl bg-ui-solid px-4 py-2 text-[10px] font-semibold text-ui-on-solid">
               Continue setup <ArrowRight className="ml-1 inline h-3.5 w-3.5" />
             </button>
           )}
-          <button onClick={() => persist({ ...state, skipped: true })} className="min-h-10 rounded-xl border border-white/8 px-3 py-2 text-[10px] text-slate-400 hover:text-white">
+          <button onClick={() => persist({ ...state, skipped: true })} className="min-h-10 rounded-xl border border-ui-line px-3 py-2 text-[10px] text-ui-muted hover:text-ui-ink">
             <X className="mr-1 inline h-3.5 w-3.5" /> Skip tour
           </button>
         </div>

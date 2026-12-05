@@ -3,10 +3,10 @@
   display: block;
   width: 100%;
   max-width: 100%;
-  border: 1px solid #64748b66;
+  border: 1px solid var(--ui-line);
   border-radius: 12px;
-  background: #060c18;
-  color: #e2e8f0;
+  background: var(--ui-panel);
+  color: var(--ui-body);
   padding: 12px;
   margin: 8px 0 14px;
   font: inherit;
@@ -19,7 +19,7 @@
 .feature-workspace label {
   display: block;
   font-size: 13px;
-  color: #bdcce0;
+  color: var(--ui-body);
   margin-top: 14px;
 }
 .feature-workspace button {
@@ -31,7 +31,7 @@
   margin: 6px 8px 6px 0;
 }
 .feature-next {
-  border-color: #22d3ee55;
+  border-color: var(--ui-line-strong);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
@@ -40,25 +40,25 @@
 .feature-next progress {
   width: 100%;
   height: 9px;
-  accent-color: #8b5cf6;
+  accent-color: var(--ui-solid);
 }
 .feature-wireframe {
-  border: 1px dashed #a78bfa88;
+  border: 1px dashed var(--ui-line-strong);
   border-radius: 16px;
   padding: 20px;
   margin: 20px 0;
-  background: #080f20;
+  background: var(--ui-inset);
   max-width: 750px;
 }
 .feature-wireframe header {
   font-size: 19px;
   font-weight: 700;
-  color: #e0e7ff;
+  color: var(--ui-body);
   margin-bottom: 14px;
 }
 .feature-wireframe > div {
   padding: 14px;
-  border: 1px solid #67e8f944;
+  border: 1px solid var(--ui-line-strong);
   border-radius: 12px;
 }
 .feature-wireframe-result {
@@ -68,7 +68,7 @@
 }
 .feature-wireframe-result span {
   display: block;
-  background: #18233c;
+  background: var(--ui-accent-tint);
   padding: 12px;
   border-radius: 8px;
 }

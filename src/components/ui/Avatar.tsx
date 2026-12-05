@@ -5,5 +5,5 @@ export function Avatar({ src, label, className = '' }: { src?: string | null; la
   const showPhoto = Boolean(src && src !== failedSource && /^https?:\/\//.test(src));
   return showPhoto
     ? <img src={src!} alt={label} className={className} referrerPolicy="no-referrer" onError={() => setFailedSource(src!)} />
-    : <span aria-label={label} className={`${className} grid place-items-center bg-violet-600/20 text-violet-200 font-bold`}>{label.trim()[0]?.toUpperCase() || 'U'}</span>;
+    : <span aria-label={label} className={`${className} grid place-items-center bg-ui-accent-tint text-ui-accent font-bold`}>{label.trim()[0]?.toUpperCase() || 'U'}</span>;
 }

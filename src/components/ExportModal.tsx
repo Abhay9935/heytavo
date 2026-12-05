@@ -135,32 +135,32 @@ ${bp.security
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-3xl bg-slate-900 border border-slate-800 rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+      <div className="w-full max-w-3xl bg-ui-panel border border-ui-line rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-ui-line bg-ui-panel">
           <div>
-            <h2 className="text-sm font-semibold text-white">Export Development Blueprint</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h2 className="text-sm font-semibold text-ui-ink">Export Development Blueprint</h2>
+            <p className="text-xs text-ui-muted mt-0.5">
               Copy or download your blueprint for HeyTavo, Google AI Studio, or Antigravity IDE
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-md hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-ui-muted hover:text-ui-ink rounded-md hover:bg-ui-hover transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Format Selector Bar */}
-        <div className="flex flex-wrap gap-3 items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/50">
-          <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800 text-xs">
+        <div className="flex flex-wrap gap-3 items-center justify-between px-4 sm:px-6 py-3 border-b border-ui-line bg-ui-panel">
+          <div className="flex items-center gap-1 p-1 bg-ui-panel rounded-lg border border-ui-line text-xs">
             <button
               onClick={() => setFormat('markdown')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
                 format === 'markdown'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-ui-solid text-ui-ink shadow-sm'
+                  : 'text-ui-muted hover:text-ui-body'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -170,8 +170,8 @@ ${bp.security
               onClick={() => setFormat('json')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
                 format === 'json'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-ui-solid text-ui-ink shadow-sm'
+                  : 'text-ui-muted hover:text-ui-body'
               }`}
             >
               <Code2 className="w-3.5 h-3.5" />
@@ -182,18 +182,18 @@ ${bp.security
           <div className="flex items-center gap-2">
             <button
               onClick={handleDownload}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ui-body bg-ui-hover hover:bg-ui-hover border border-ui-line rounded-md transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download</span>
             </button>
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-md transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ui-on-solid bg-ui-solid hover:bg-ui-solid-hover rounded-md transition-colors"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-300" />
+                  <Check className="w-3.5 h-3.5 text-ui-success" />
                   <span>Copied!</span>
                 </>
               ) : (
@@ -206,9 +206,9 @@ ${bp.security
           </div>
         </div>
 
-        {copyError && <p role="alert" className="px-4 py-2 text-xs text-amber-200">{copyError}</p>}
+        {copyError && <p role="alert" className="px-4 py-2 text-xs text-ui-warning">{copyError}</p>}
         {/* Content Viewer */}
-        <div className="p-6 overflow-y-auto font-mono text-xs text-slate-300 bg-slate-950/70 select-all leading-relaxed whitespace-pre-wrap">
+        <div className="p-6 overflow-y-auto font-mono text-xs text-ui-body bg-ui-panel select-all leading-relaxed whitespace-pre-wrap">
           {contentToDisplay}
         </div>
       </div>

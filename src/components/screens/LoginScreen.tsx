@@ -27,20 +27,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ redirectNotice }) => {
   };
 
   return (
-    <div className="grid gap-5 md:grid-cols-2 items-stretch">
-      <section className="order-2 md:order-0 glass-panel rounded-3xl relative overflow-hidden p-6 flex flex-col justify-between">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(124,58,237,.14),transparent_38%)]" />
+    <div className="sign-in-grid grid gap-5 md:grid-cols-2 items-stretch">
+      <section className="sign-in-identity order-2 md:order-0 glass-panel relative overflow-hidden p-6 flex flex-col justify-between">
+
         <div className="relative z-10">
           <div className="holo-label rounded-full px-3 py-1.5 text-[10px] font-semibold w-fit">
             <Sparkles className="w-3 h-3" /> SECURE DEVELOPER IDENTITY
           </div>
-          <h2 className="text-3xl font-bold tracking-tight text-white mt-4 max-w-md">Enter your connected AI development workspace.</h2>
-          <p className="text-sm text-slate-400 leading-relaxed mt-2 max-w-md">HeyTavo uses Firebase for authenticated workspace persistence and keeps privileged HeyTavo calls on the server. Connection and sync status are verified after sign-in.</p>
+          <h2 className="text-3xl font-bold tracking-tight text-ui-ink mt-4 max-w-md">Enter your connected AI development workspace.</h2>
+          <p className="text-sm text-ui-muted leading-relaxed mt-2 max-w-md">Sign in to open your projects, save your work, and continue building with HeyTavo.</p>
         </div>
 
         <div className="relative z-10 flex-1 grid place-items-center py-2">
           <div className="relative grid place-items-center">
-            <div className="absolute w-64 h-64 rounded-full bg-[radial-gradient(circle,rgba(34,211,238,.12),rgba(124,58,237,.12),transparent_68%)] blur-2xl" aria-hidden="true" />
+
             <DevMentorLogo variant="hero" size="xl" animated className="dm-auth-hero" />
           </div>
         </div>
@@ -52,48 +52,48 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ redirectNotice }) => {
             { icon: Cloud, label: 'Google Cloud', value: isConfigured ? 'Config loaded' : 'Config required' },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="spatial-card rounded-xl p-2 lg:p-3">
-              <Icon className="w-4 h-4 text-cyan-300" />
-              <div className="text-[10px] text-slate-500 mt-3">{label}</div>
-              <div className="text-xs font-semibold text-slate-200 mt-0.5">{value}</div>
+              <Icon className="w-4 h-4 text-ui-accent-secondary" />
+              <div className="text-[10px] text-ui-muted mt-3">{label}</div>
+              <div className="text-xs font-semibold text-ui-body mt-0.5">{value}</div>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="glass-panel rounded-3xl p-6 flex flex-col justify-center relative overflow-hidden">
-        <div className="absolute -top-24 -right-20 w-64 h-64 rounded-full bg-violet-600/10 blur-3xl" />
+      <section className="sign-in-form glass-panel p-6 flex flex-col justify-center relative overflow-hidden">
+
         <div className="relative z-10 max-w-md w-full mx-auto">
           <div className="mb-6">
             <DevMentorLogo variant="full" size="lg" showTagline className="dm-auth-wordmark" />
-            <h1 className="text-2xl font-bold tracking-tight text-white mt-5">Welcome back, developer.</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-ui-ink mt-5">Welcome back, developer.</h1>
           </div>
 
-          <p className="text-xs text-slate-400 leading-relaxed mb-5">Sign in with Google to unlock the project dashboard, AI Copilot, roadmap tracking, Firestore persistence, security plans, and deployment guidance.</p>
+          <p className="text-xs text-ui-muted leading-relaxed mb-5">Use your Google account to open your HeyTavo workspace.</p>
 
           {redirectNotice && (
-            <div className="mb-4 p-3.5 bg-amber-500/6 border border-amber-400/20 rounded-xl flex items-start gap-2.5 text-xs text-amber-100">
-              <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3.5 bg-ui-warning-tint border border-ui-warning/25 rounded-xl flex items-start gap-2.5 text-xs text-ui-warning">
+              <AlertCircle className="w-4 h-4 text-ui-warning shrink-0 mt-0.5" />
               <div><span className="font-semibold">Authentication required.</span> {redirectNotice}</div>
             </div>
           )}
 
           {authError && (
-            <div className="mb-4 p-3.5 bg-rose-500/7 border border-rose-400/20 rounded-xl flex items-start justify-between gap-2 text-xs text-rose-100">
-              <div className="flex items-start gap-2"><AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" /><span>{authError}</span></div>
-              <button onClick={clearError} className="text-rose-300 hover:text-white px-1" aria-label="Dismiss error">✕</button>
+            <div className="mb-4 p-3.5 bg-ui-danger-tint border border-ui-danger/25 rounded-xl flex items-start justify-between gap-2 text-xs text-ui-danger">
+              <div className="flex items-start gap-2"><AlertCircle className="w-4 h-4 text-ui-danger shrink-0 mt-0.5" /><span>{authError}</span></div>
+              <button onClick={clearError} className="text-ui-danger hover:text-ui-ink px-1" aria-label="Dismiss error">✕</button>
             </div>
           )}
 
           {!isConfigured && (
-            <div className="mb-4 p-3.5 bg-violet-500/7 border border-violet-400/18 rounded-xl space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-violet-200"><Key className="w-4 h-4" /> Firebase configuration notice</div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">Live Firebase credentials are not loaded. Add the project environment values to enable production Google authentication.</p>
+            <div className="mb-4 p-3.5 bg-ui-accent-tint border border-ui-accent/25 rounded-xl space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-ui-accent"><Key className="w-4 h-4" /> Firebase configuration notice</div>
+              <p className="text-[11px] text-ui-muted leading-relaxed">Live Firebase credentials are not loaded. Add the project environment values to enable production Google authentication.</p>
             </div>
           )}
 
-          <button onClick={handleSignIn} disabled={loading} className="w-full flex items-center justify-center gap-3 py-3.5 px-4 bg-white hover:bg-slate-100 text-slate-950 font-semibold text-sm rounded-xl shadow-[0_14px_34px_rgba(255,255,255,.08)] border border-white/80 disabled:opacity-60 disabled:cursor-not-allowed">
+          <button onClick={handleSignIn} disabled={loading} className="w-full flex items-center justify-center gap-3 py-3.5 px-4 bg-ui-panel hover:bg-ui-hover text-ui-ink font-semibold text-sm rounded-xl shadow-[0_14px_34px_rgba(255,255,255,.08)] border border-ui-line disabled:opacity-60 disabled:cursor-not-allowed">
             {loading ? (
-              <><div className="w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" /><span>Authenticating securely…</span></>
+              <><div className="w-4 h-4 border-2 border-ui-line border-t-transparent rounded-full animate-spin" /><span>Authenticating securely…</span></>
             ) : (
               <>
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -107,7 +107,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ redirectNotice }) => {
             )}
           </button>
 
-          <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-slate-600"><LockKeyhole className="w-3 h-3 text-emerald-400" /> Firebase ID tokens · owner-scoped Firestore rules</div>
+          <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-ui-muted"><LockKeyhole className="w-3 h-3 text-ui-success" /> Firebase ID tokens · owner-scoped Firestore rules</div>
         </div>
       </section>
     </div>
