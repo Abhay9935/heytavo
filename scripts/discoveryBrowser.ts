@@ -328,81 +328,42 @@ export async function runDiscoveryChecks(
 export async function runLandingChecks(page: Page, base: string) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [width, height] of [
-    [1920, 1080],
-    [1728, 1117],
-    [1536, 864],
-    [1440, 900],
-    [1366, 768],
-    [1280, 800],
-    [1280, 720],
-    [1024, 768],
-    [768, 1024],
-    [430, 932],
-    [390, 844],
-    [360, 800],
+    [1920, 1080], [1728, 1117], [1536, 864], [1440, 900], [1366, 768],
+    [1280, 800], [1280, 720], [1024, 768], [768, 1024],
+    [430, 932], [390, 844], [360, 800],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(`${base}/?screen=landing`);
     await page.locator("#landing-hero-title").waitFor();
+    await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".engineer-poster img")?.naturalWidth);
     const layout = await page.evaluate(() => {
       const next = document.querySelector("#workflow")!.getBoundingClientRect();
-      const actions = [
-        ...document.querySelectorAll(".landing-hero-actions button"),
-      ].map((n) => n.getBoundingClientRect());
+      const [primary, secondary] = Array.from(document.querySelectorAll(".engineer-actions > *"), (element) => element.getBoundingClientRect());
       return {
         overflow: document.documentElement.scrollWidth > innerWidth + 1,
         nextTop: next.top,
-        labelsVisible: [
-          ...document.querySelectorAll(".dm-core-node-label"),
-        ].every((n) => {
-          const r = n.getBoundingClientRect();
-          return r.left >= 0 && r.right <= innerWidth && r.width > 0;
-        }),
-        ctasOverlap: actions.some((a, i) =>
-          actions
-            .slice(i + 1)
-            .some(
-              (b) =>
-                a.left < b.right &&
-                a.right > b.left &&
-                a.top < b.bottom &&
-                a.bottom > b.top,
-            ),
-        ),
+        ctasOverlap: primary.right > secondary.left && primary.bottom > secondary.top,
+        ctasFit: [primary, secondary].every(({left, right, top, bottom}) =>
+          left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight),
       };
     });
     assert.equal(layout.overflow, false, `Landing overflow at ${width}`);
-    assert.equal(
-      layout.labelsVisible,
-      true,
-      `Floating labels visible at ${width}`,
-    );
     assert.equal(layout.ctasOverlap, false, `CTA overlap at ${width}`);
-    if (width >= 1024)
-      assert.ok(
-        layout.nextTop >= height - 1,
-        `Only the hero occupies the opening viewport at ${width}×${height}`,
-      );
-    assert.equal(
-      await page
-        .locator(".dm-core-nucleus,.dm-logo-core,.dm-logo-core-field")
-        .count(),
-      0,
-    );
-    assert.ok(await page.locator(".dm-core-hero-mark path").count());
+    assert.equal(layout.ctasFit, true, `Opening CTAs visible at ${width}`);
+    assert.ok(layout.nextTop >= height - 1, `Opening shot fits ${width}×${height}`);
+    assert.equal(await page.locator(".engineer-canvas canvas").count(), 0, "Reduced motion uses the poster");
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const scroll = page.getByRole("button", {
-    name: "Scroll to system overview",
-    exact: true,
-  });
-  await scroll.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").innerText(), "Skip animation");
   await page.keyboard.press("Enter");
-  assert.ok(
-    await page.evaluate(() => window.scrollY > 0),
-    "Scroll cue is keyboard operable with reduced motion",
-  );
-  console.log(
-    "Landing checks passed: twelve viewport sizes, visible floating labels, aligned CTAs, full-viewport hero composition and sphere removal.",
-  );
+  await page.waitForFunction(() => location.hash === "#workflow" && window.scrollY > 0);
+  assert.equal(await page.locator("#workflow").evaluate((node) => node === document.activeElement), true);
+
+  const sample = page.locator("#build");
+  await sample.getByRole("button", { name: "AI Mentor", exact: true }).click();
+  await sample.getByRole("button", { name: "View Mentor’s sample response" }).click();
+  await sample.getByRole("heading", { name: "Mentor AI suggests a route guard" }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("__audit_cloud_projects")), null);
+  console.log("Landing checks passed: twelve viewport sizes, poster, keyboard skip, isolated sample action and result.");
 }

@@ -443,7 +443,18 @@ try {
   const guestPage = await guest.newPage(); watch(guestPage);
   await runLandingChecks(guestPage, base);
   await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
-  await guestPage.getByRole('region').getByRole('button', { name: 'Start Building', exact: true }).click();
+  await guestPage.locator('.engineer-copy').getByRole('button', { name: 'Open workspace', exact: true }).click();
+  await ready(guestPage, 'login');
+  assert.equal(await guestPage.evaluate(() => sessionStorage.getItem('devmentor_post_login_screen')), 'dashboard');
+  await guestPage.getByRole('button', { name: /Google/ }).click();
+  await ready(guestPage, 'dashboard');
+  await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
+  await guestPage.locator('.engineer-final').getByRole('button', { name: 'Build your first project', exact: true }).click();
+  await ready(guestPage, 'create_project');
+
+  // A separate navigation reloads the fixture as a guest before testing discovery handoff.
+  await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
+  await guestPage.locator('.engineer-final').getByRole('button', { name: 'Build your first project', exact: true }).click();
   await ready(guestPage, 'create_project');
   await completeDiscovery(guestPage, 'Personal developer portfolio', undefined, { features: 'Public work, biography, contact links' });
   assert.equal(await guestPage.evaluate(() => localStorage.getItem('__audit_cloud_projects')), null, 'Discovery does not write projects');

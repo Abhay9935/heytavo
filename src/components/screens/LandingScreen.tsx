@@ -1,25 +1,42 @@
-import React from 'react';
+import { useEffect } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import '../../styles/landing.css';
 import type { ScreenId } from '../../types/blueprint';
+import { DevMentorLogo } from '../brand/DevMentorLogo';
+import { EngineerHero } from '../landing/EngineerHero';
+import { FeatureTour } from '../landing/FeatureTour';
 import { LandingNav } from '../landing/LandingNav';
-import { HeroSection } from '../landing/HeroSection';
-import { IdeaDemo } from '../landing/IdeaDemo';
-import { DeveloperPipeline } from '../landing/DeveloperPipeline';
-import { MentorSection, RepositorySection } from '../landing/MentorProduction';
-import { FinalCTA } from '../landing/FinalCTA';
 
-interface LandingScreenProps { onNavigate:(screen:ScreenId)=>void; }
+export function LandingScreen({ onNavigate }: { onNavigate: (screen: ScreenId) => void }) {
+  useEffect(() => {
+    if (!location.hash) return;
+    const frame = requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
-export const LandingScreen:React.FC<LandingScreenProps>=({onNavigate})=>{
-  const navigate=(screen:ScreenId)=>onNavigate(screen);
-  return <div className="devmentor-landing min-h-screen text-slate-100 relative overflow-hidden">
-    <div className="landing-noise" aria-hidden="true"/>
-    <LandingNav onNavigate={onNavigate}/>
-    <HeroSection onNavigate={onNavigate}/>
-    <DeveloperPipeline onNavigate={navigate}/>
-    <IdeaDemo onNavigate={navigate}/>
-    <MentorSection onNavigate={navigate}/>
-    <RepositorySection onNavigate={navigate}/>
-    <FinalCTA onNavigate={onNavigate}/>
+  const navigate = (screen: ScreenId) => {
+    // Section anchors belong to the landing page. Keep workspace URLs canonical.
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    onNavigate(screen);
+  };
+
+  const open = () => navigate('dashboard');
+  return <div className="engineer-landing">
+    <a className="engineer-keyboard-skip" href="#workflow">Skip animation</a>
+    <LandingNav onOpen={open} />
+    <EngineerHero onOpen={open} />
+    <FeatureTour onNavigate={navigate} />
+    <section className="engineer-final engineer-wrap" aria-labelledby="engineer-final-title">
+      <div>
+        <h2 id="engineer-final-title">Ready to build?</h2>
+        <p>Start with an idea and turn it into a plan you can ship.</p>
+      </div>
+      <button className="engineer-button" type="button" onClick={() => navigate('create_project')}>Build your first project <ArrowUpRight size={19} aria-hidden="true" /></button>
+    </section>
+    <footer className="engineer-footer engineer-wrap">
+      <DevMentorLogo variant="full" size="sm" />
+      <a href="#top">Back to top ↑</a>
+      <button type="button" onClick={open}>Open workspace</button>
+    </footer>
   </div>;
-};
+}
