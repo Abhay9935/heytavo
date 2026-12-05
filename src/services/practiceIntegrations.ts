@@ -190,4 +190,4 @@ export async function integrationRequest<T>(
   return data as T;
 }
 export const solutionPath = (slug: string, language: PracticeLanguage) =>
-  `solutions/devmentor/${slug.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 100)}${editorLanguages.find((l) => l.id === language)?.extension || ".txt"}`;
+  `solutions/hitavo/${slug.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 100)}${editorLanguages.find((l) => l.id === language)?.extension || ".txt"}`;

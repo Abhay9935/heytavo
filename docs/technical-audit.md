@@ -1,4 +1,4 @@
-# DevMentor AI technical audit
+# Hitavo technical audit
 
 Audit date: 2026-10-25 (Asia/Kolkata). Changes were made in `/workspace/devmentor-ai`, the cloud checkout. The Mac directory `/Users/abhaykumar/Desktop/devblueprint-ai` is not mounted here; it was not changed directly.
 
@@ -46,7 +46,7 @@ The browser tests use an isolated Vite server with test authentication, project 
 
 A central screen registry supplies component loaders, titles, parent destinations, access policy and project requirements. The prop-specific renderer remains in App and is checked against that registry. All dynamic import paths and named exports were checked. Lazy loading remains enabled.
 
-The sidebar headings **AI-Assisted Workflow** and **Production Readiness** are intentionally collapsible groups, not additional screen IDs. Their existing destinations remain separate: Build With DevMentor / Mentor AI / Prompt Studio and Repository Scanner / Security / QA / Release Pipeline. They were not replaced with artificial overview pages.
+The sidebar headings **AI-Assisted Workflow** and **Production Readiness** are intentionally collapsible groups, not additional screen IDs. Their existing destinations remain separate: Build Guide / AI Mentor / Prompt Studio and Repository Scanner / Security / QA / Release Pipeline. They were not replaced with artificial overview pages.
 
 ## Validation
 

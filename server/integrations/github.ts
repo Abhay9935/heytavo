@@ -86,7 +86,7 @@ export function validateGitHubTarget(value: any) {
     path.includes("..")
   )
     throw new IntegrationFault(
-      "Use a source filename under solutions/ (for example solutions/devmentor/sum.c).",
+      "Use a source filename under solutions/ (for example solutions/hitavo/sum.c).",
     );
   if (
     typeof message !== "string" ||
@@ -426,7 +426,7 @@ export function createGitHubIntegration(
           );
           if (!base.res.ok || !base.data.object?.sha)
             throw new IntegrationFault("Could not read the base branch.", 502);
-          branch = `devmentor/solution-${Date.now()}-${randomBytes(4).toString("hex")}`;
+          branch = `hitavo/solution-${Date.now()}-${randomBytes(4).toString("hex")}`;
           const created = await api(
             uid,
             `/repos/${t.repository}/git/refs`,

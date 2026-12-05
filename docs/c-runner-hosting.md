@@ -16,7 +16,7 @@ Keep the service's base HTTPS URL and API credential in your hosting settings. D
 
 ### 2. Deploy the gateway
 
-[Deploy the repository's gateway blueprint on Render](https://render.com/deploy?repo=https://github.com/Abhay9935/devmentor-ai).
+[Deploy the repository's gateway blueprint on Render](https://render.com/deploy?repo=https://github.com/Abhay9935/heytavo).
 
 The root `render.yaml` selects the dedicated `infra/execution/Dockerfile`, a free web-service plan, `/health`, and the existing Firebase project. Free services can sleep; initial requests can take longer. Review Render's current terms before choosing a different plan.
 
@@ -36,7 +36,7 @@ After deployment, copy Render's **actual assigned service URL**. Do not guess it
 
 ### 3. Connect the permanent frontend
 
-In [GitHub Actions variables](https://github.com/Abhay9935/devmentor-ai/settings/variables/actions), create the repository variable:
+In [GitHub Actions variables](https://github.com/Abhay9935/heytavo/settings/variables/actions), create the repository variable:
 
 - Name: `VITE_CODE_EXECUTION_URL`
 - Value: your gateway's actual HTTPS URL followed by `/api/code-execution`
@@ -45,7 +45,7 @@ This URL is public configuration. **Do not put a provider key in it.** The workf
 
 If you want me to connect it in a follow-up, share only the public gateway URL after creating the service; keep provider credentials in Render.
 
-Run [Deploy HeyTavo to Firebase Hosting](https://github.com/Abhay9935/devmentor-ai/actions/workflows/firebase-hosting-merge.yml) using **Run workflow** on `main`, or publish a new verified commit. Wait for deployment success, then refresh the permanent URL. If the variable is blank, existing same-origin backend behavior is preserved; the current static Hosting deployment will report execution unavailable.
+Run [Deploy HeyTavo to Firebase Hosting](https://github.com/Abhay9935/heytavo/actions/workflows/firebase-hosting-merge.yml) using **Run workflow** on `main`, or publish a new verified commit. Wait for deployment success, then refresh the permanent URL. If the variable is blank, existing same-origin backend behavior is preserved; the current static Hosting deployment will report execution unavailable.
 
 ### 4. Verify actual execution
 

@@ -148,7 +148,7 @@ const githubFetch: typeof fetch = async (input, init) => {
     return send({ object: { sha: "base-commit" } });
   if (url.endsWith("/git/refs")) {
     assert.equal(method, "POST");
-    assert.ok(body.ref.startsWith("refs/heads/devmentor/"));
+    assert.ok(body.ref.startsWith("refs/heads/hitavo/"));
     return send({ ref: body.ref }, 201);
   }
   if (url.endsWith("/pulls"))
@@ -279,7 +279,7 @@ const pr = await gh.push("owner", {
   createPr: true,
 });
 assert.ok(pr.prUrl);
-assert.ok(pr.branch.startsWith("devmentor/"));
+assert.ok(pr.branch.startsWith("hitavo/"));
 prFail = true;
 const partial = await gh.push("owner", {
   ...target,

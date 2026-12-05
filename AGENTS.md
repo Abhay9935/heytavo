@@ -5,7 +5,7 @@ HeyTavo is a React/Vite/TypeScript application backed by Firebase. The permanent
 
 https://devblueprint-ai-abk-1022.web.app
 
-The source-of-truth repository is `Abhay9935/devmentor-ai`, default branch `main`.
+The source-of-truth repository is `Abhay9935/heytavo`, default branch `main`.
 
 ## Required verification before publishing
 For code changes, use the repository scripts and do not claim success without observed results.

@@ -1,6 +1,6 @@
 # Workspace quality follow-up
 
-Date: 25 October 2026 (Asia/Kolkata). Scope: the existing DevMentor AI application, following the reported cloud-project and Error Center failures. The original React/Vite/Express/Firebase architecture and screen registry remain in place.
+Date: 25 October 2026 (Asia/Kolkata). Scope: the existing developer workspace, following the reported cloud-project and Error Center failures. The original React/Vite/Express/Firebase architecture and screen registry remain in place.
 
 ## Root causes and fixes
 
@@ -39,11 +39,11 @@ The existing Draft Workspace, Structured JSON Lab, Prompt Evaluator and Error De
 
 ## Landing and responsive UI
 
-The headline and CTA hierarchy remain: **Build software with an AI engineer.**, Start Building, Explore DevMentor and See Live Workflow. The hero now uses an extruded SVG DM mark with a metallic surface, glass depth, a cyan/violet nucleus, thin orbits, deliberate connected labels and a six-degree maximum pointer tilt. No WebGL dependency was added. Core animations pause when hidden/off-screen and honor reduced-motion settings.
+The headline and CTA hierarchy remain: **Build software with an AI engineer.**, Start Building, Explore the workspace and See Live Workflow. The hero now uses an extruded SVG DM mark with a metallic surface, glass depth, a cyan/violet nucleus, thin orbits, deliberate connected labels and a six-degree maximum pointer tilt. No WebGL dependency was added. Core animations pause when hidden/off-screen and honor reduced-motion settings.
 
 The landing description identifies developers and learners and explains the immediate workflow. Navigation supports anchor highlighting and mobile Escape handling. The pipeline wraps on narrow screens. Workspace bottom navigation is limited to workspace screens. Lab guidance is expandable so the experiment form is easier to reach.
 
-Viewport matrix: **360, 390, 430, 768, 1024, 1280, 1440, 1920 px**. Screenshots cover Landing, Dashboard, Error Center, Lab, Architecture Hub, Build With DevMentor, Profile and Settings at 360 and 1440 px. The controlled browser suite also checks every canonical screen at all eight widths for document overflow. Screenshots and machine-readable results are local artifacts under `.debug/` and are not committed.
+Viewport matrix: **360, 390, 430, 768, 1024, 1280, 1440, 1920 px**. Screenshots cover Landing, Dashboard, Error Center, Lab, Architecture Hub, Build Guide, Profile and Settings at 360 and 1440 px. The controlled browser suite also checks every canonical screen at all eight widths for document overflow. Screenshots and machine-readable results are local artifacts under `.debug/` and are not committed.
 
 ## Verification
 
@@ -121,7 +121,7 @@ The full browser matrix passed all eight widths. After the final byte-limit and 
 | `ai_copilot` | Mentor AI Chat | `AICopilotScreen` | Fixed |
 | `ai_lab` | Mentor AI Lab | `AIInnovationLabScreen` | Fixed |
 | `prompt_generator` | Prompt Studio | `PromptGeneratorScreen` | Fixed |
-| `build_guide` | Build With DevMentor | `BuildGuideScreen` | Working |
+| `build_guide` | Build Guide | `BuildGuideScreen` | Working |
 | `roadmap` | Development Roadmap | `RoadmapScreen` | Fixed |
 | `security` | Security Controls | `SecurityScreen` | Fixed |
 | `testing` | QA Execution | `TestingScreen` | Fixed |

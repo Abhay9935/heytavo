@@ -88,7 +88,7 @@ export const learningResources: LearningResource[] = [
     resourceTitle:
       "Original HeyTavo native-programming lessons and design concepts",
     author: "HeyTavo project",
-    sourceUrl: "https://github.com/Abhay9935/devmentor-ai",
+    sourceUrl: "https://github.com/Abhay9935/heytavo",
     license:
       "CC BY 4.0 for newly authored educational text, examples and original design concepts",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0/",

@@ -1,4 +1,4 @@
-# DevMentor AI product cleanup
+# Hitavo product cleanup audit
 
 ## Feature decisions
 
