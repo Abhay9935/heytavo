@@ -94,7 +94,7 @@ function Studio({ driver, onFailure, onReady }: Omit<Props, 'visible'>) {
     const viewport = screenViewport(aspect);
     const endDistance = viewport.h / (2 * Math.tan(fov * Math.PI / 360)) * .997;
 
-    from.set(2.79 + .36 * portrait, 3.12 - .10 * portrait, 4.55 + 2.02 * portrait);
+    from.set(2.79 + .36 * portrait, 3.12 - .10 * portrait, 4.66 + 2.48 * portrait);
     to.set(1.32 + .05 * portrait, 2.55 - .07 * portrait, 2.76 + .97 * portrait);
     cameraEnd.copy(displayCenter).addScaledVector(displayNormal, endDistance);
     camera.position.copy(from).lerp(to, approach).lerp(cameraEnd, align);
@@ -102,7 +102,7 @@ function Studio({ driver, onFailure, onReady }: Omit<Props, 'visible'>) {
     look.lerp(displayCenter, align);
     camera.up.copy(up).lerp(displayUp, align);
     camera.fov = fov;
-    const openingX = (1 - portrait) * .208 + .055 * portrait;
+    const openingX = (1 - portrait) * .216 + .058 * portrait;
     const offsetX = openingX * (1 - approach * .88) * (1 - align);
     const offsetY = (.065 + .126 * portrait) * (1 - .50 * approach) * (1 - align);
     camera.setViewOffset(size.width, size.height, -offsetX * size.width, -offsetY * size.height, size.width, size.height);
@@ -144,7 +144,7 @@ function Studio({ driver, onFailure, onReady }: Omit<Props, 'visible'>) {
           (index === 1 ? .42 * frame.click * reach : -.075 * reach);
       });
     }
-    if (head.current) head.current.rotation.set(.08 + .10 * approach - .14 * align, -.44 + .085 * Math.sin(p * 11), .045);
+    if (head.current) head.current.rotation.set(.08 + .10 * approach - .14 * align, -.98 + .115 * approach + .042 * Math.sin(p * 11), .045);
     if (activeKey.current) {
       const right = rightDown > leftDown;
       activeKey.current.visible = typing * Math.max(leftDown, rightDown) > .34;
@@ -170,13 +170,14 @@ function Studio({ driver, onFailure, onReady }: Omit<Props, 'visible'>) {
   });
 
   return <BoxGeometryContext.Provider value={surface.rounded}>
-    <color attach="background" args={['#100e17']} />
-    <fog attach="fog" args={['#100e17', 5.6, 15]} />
-    <hemisphereLight args={['#b8b0d8', '#433023', 1.5]} />
-    <spotLight position={[2.2, 4.75, 2.0]} color="#ffe0ae" intensity={138} angle={.62} penumbra={.81} decay={2} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-.00045} shadow-normalBias={.025} />
-    <directionalLight position={[-1, 3, -3]} color="#ae82ff" intensity={2.7} />
-    <pointLight position={[.55, 1.82, .25]} color="#bad5fe" intensity={5.2} distance={1.45} decay={2} />
-    <pointLight position={[2.5, 1.8, -2.5]} color="#774dc9" intensity={29} distance={6} decay={2} />
+    <color attach="background" args={['#130f14']} />
+    <fog attach="fog" args={['#130f14', 6.0, 15]} />
+    <hemisphereLight args={['#d9c4bd', '#563c33', 1.07]} />
+    <spotLight position={[1.64, 4.48, 2.55]} color="#ffd9b4" intensity={105} angle={.62} penumbra={.81} decay={2} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-.00045} shadow-normalBias={.025} />
+    <directionalLight position={[-.65, 2.45, -3]} color="#b382ff" intensity={2.0} />
+    <pointLight position={[.55, 1.82, .25]} color="#d4bbec" intensity={3.8} distance={1.45} decay={2} />
+    <pointLight position={[1.95, 1.95, -2.77]} color="#8b49e9" intensity={11} distance={6} decay={2} />
+    <pointLight position={[.12, 2.49, -2.62]} color="#9650ff" intensity={8} distance={3} decay={2} />
     <Desk surface={surface} />
     <Robot surface={surface} arms={arms} head={head} />
     <Laptop surface={surface} texture={texture} activeKey={activeKey} />

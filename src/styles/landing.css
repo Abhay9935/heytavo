@@ -3,7 +3,7 @@
   --engineer-muted: #aaa5bc;
   --engineer-line: #2b2938;
   --engineer-violet: #c9b5ff;
-  --engineer-bg: #100e17;
+  --engineer-bg: #130f14;
   --engineer-gutter: clamp(22px, 6vw, 92px);
   position: relative;
   background: var(--engineer-bg);
@@ -114,8 +114,8 @@
 .engineer-vignette {
   opacity: var(--shot-copy);
   background:
-    linear-gradient(90deg, #100e17 1%, #121019f5 14%, #121019cc 30%, #12101940 50%, transparent 69%),
-    linear-gradient(0deg, #100e17 1%, #100e1700 26%, #100e1700 78%, #100e17b5 100%);
+    linear-gradient(90deg, #130f14 1%, #171216f5 14%, #171216cc 30%, #17121640 50%, transparent 69%),
+    linear-gradient(0deg, #130f14 1%, #130f1400 26%, #130f1400 78%, #130f14b5 100%);
 }
 .engineer-copy {
   padding-block: 85px 65px;
@@ -344,8 +344,8 @@
   .engineer-nav-links { display: none; }
   .engineer-nav-tour { display: block; }
   .engineer-vignette {
-    background: linear-gradient(90deg, #100e17 1%, #100e17de 21%, #100e1761 45%, transparent 72%),
-      linear-gradient(0deg, #100e17 1%, #100e1700 22%, #100e1700 78%, #100e17b5 100%);
+    background: linear-gradient(90deg, #130f14 1%, #130f14de 21%, #130f1461 45%, transparent 72%),
+      linear-gradient(0deg, #130f14 1%, #130f1400 22%, #130f1400 78%, #130f14b5 100%);
   }
 }
 @media (max-width: 680px), (max-width: 1000px) and (orientation: portrait) {
@@ -360,7 +360,7 @@
   .engineer-track[data-motion="on"] .engineer-build-anchor { top: 18svh; }
   .engineer-shot { align-items: start; }
   .engineer-vignette {
-    background: linear-gradient(180deg, #100e17 3%, #100e17f7 22%, #100e17bb 36%, transparent 60%, #100e1730 79%, #100e17dc 99%);
+    background: linear-gradient(180deg, #130f14 3%, #130f14f7 22%, #130f14bb 36%, transparent 60%, #130f1430 79%, #130f14dc 99%);
   }
   .engineer-copy { padding: clamp(88px, 13svh, 141px) 0 0; }
   .engineer-copy h1 { font-size: clamp(53px, 13.2vw, 79px); margin: 12px 0 13px; letter-spacing: -.07em; }
