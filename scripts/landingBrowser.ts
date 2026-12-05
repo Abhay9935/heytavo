@@ -182,7 +182,7 @@ try {
   await page.locator('.engineer-final').getByRole('button', { name: 'Build your first project' }).click();
   await page.locator('main[data-screen="create_project"]').waitFor();
   await landing(page);
-  await page.locator('.engineer-copy').getByRole('button', { name: 'Open workspace' }).click();
+  await page.locator('.engineer-nav').getByRole('button', { name: 'Open workspace' }).click();
   await page.locator('main[data-screen="login"]').waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('devmentor_post_login_screen')), 'dashboard');
   await landing(page, '#mentor-demo');

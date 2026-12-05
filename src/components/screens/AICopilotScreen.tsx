@@ -77,6 +77,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         imageDataUrl: screenshot,
         copilotMode: mode,
         contextPage: 'HeyTavo · Conversation',
+        milestoneId: new URLSearchParams(location.search).get('item') || undefined,
         conversation: messages.slice(-8).map((item) => ({ role: item.role, text: item.text.slice(0, 1800) })),
       });
       const assistantMessage:ChatMessage={role:'assistant',text:data.answer,mode:data.mode,model:data.model,createdAt:new Date().toISOString()};

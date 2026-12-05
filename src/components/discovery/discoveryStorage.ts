@@ -1,3 +1,4 @@
+import { isIntakePlan } from "./projectIntake";
 import { session, storage } from "../../utils/browserStorage";
 import {
   newDiscovery,
@@ -7,8 +8,8 @@ import {
 
 export const guestDraftKey = "devmentor_discovery:guest:v1";
 export const handoffKey = "devmentor_discovery:sign-in-handoff";
-export const draftKey = (uid?: string) =>
-  uid ? `devmentor_discovery:${uid}:v1` : guestDraftKey;
+export const draftKey = (uid?: string, projectId?: string) =>
+  uid ? `devmentor_discovery:${uid}:v1${projectId ? `:${projectId}` : ""}` : guestDraftKey;
 const validId = /^proj_[a-f0-9-]{36}$/i;
 
 export function parseDiscovery(raw: string | null): DiscoveryDraft | null {
@@ -83,6 +84,7 @@ export function parseDiscovery(raw: string | null): DiscoveryDraft | null {
     return {
       version: 1,
       id: value.id,
+      intake: isIntakePlan(value.intake) ? value.intake : undefined,
       answers,
       skipped: Array.isArray(value.skipped)
         ? value.skipped.filter((id: unknown) => ids.includes(id as QuestionId))
@@ -118,13 +120,13 @@ export function parseDiscovery(raw: string | null): DiscoveryDraft | null {
     return null;
   }
 }
-export function loadDiscovery(uid?: string): DiscoveryDraft {
-  if (uid && session.getItem(handoffKey) === "1") {
+export function loadDiscovery(uid?: string, projectId?: string): DiscoveryDraft {
+  if (uid && !projectId && session.getItem(handoffKey) === "1") {
     const guest = parseDiscovery(session.getItem(guestDraftKey));
     if (guest) return guest;
   }
   const restored = parseDiscovery(
-    (uid ? storage : session).getItem(draftKey(uid)),
+    (uid ? storage : session).getItem(draftKey(uid, projectId)),
   );
   if (restored) return restored;
   const draft = newDiscovery();
@@ -135,7 +137,7 @@ export function loadDiscovery(uid?: string): DiscoveryDraft {
     draft.knownSkill = skill;
   return draft;
 }
-export function saveDiscovery(draft: DiscoveryDraft, uid?: string): boolean {
+export function saveDiscovery(draft: DiscoveryDraft, uid?: string, projectId?: string): boolean {
   if (draft.answers.experience) {
     const text = draft.answers.experience;
     const skill = /advanced|expert/i.test(text)
@@ -152,10 +154,10 @@ export function saveDiscovery(draft: DiscoveryDraft, uid?: string): boolean {
       );
   }
   return (uid ? storage : session).setItem(
-    draftKey(uid),
+    draftKey(uid, projectId),
     JSON.stringify(draft),
   );
 }
-export function clearDiscovery(uid?: string) {
-  (uid ? storage : session).removeItem(draftKey(uid));
+export function clearDiscovery(uid?: string, projectId?: string) {
+  (uid ? storage : session).removeItem(draftKey(uid, projectId));
 }

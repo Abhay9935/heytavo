@@ -97,7 +97,8 @@ export function requirementsFromDiscovery(
     .map((s) => s.trim())
     .filter(Boolean);
   const roles = rolesFrom(a.roles || "", users, a.permissions || d.privacy);
-  const features = d.features.length
+  const confirmedItems = draft.intake?.items.filter((item) => item.section === "first" && item.approved);
+  const features = confirmedItems ? confirmedItems.map((item) => item.text) : d.features.length
     ? d.features
     : [a.priorities || a.journey || a.idea || "Primary user journey"];
   const future = splitRequirements(a.future || "").filter(
@@ -144,7 +145,7 @@ export function requirementsFromDiscovery(
     targetUsers: users,
     userRoles: roles,
     primaryGoal: a.goal || a.success || a.idea || "",
-    coreUserJourney: (steps.length ? steps : [a.journey || features[0]]).map(
+    coreUserJourney: (steps.length ? steps : [a.journey || features[0] || a.idea || "Primary user journey"]).map(
       (label, index) => ({
         id: `journey_${index}`,
         label,
@@ -152,8 +153,8 @@ export function requirementsFromDiscovery(
         roleId: roles[0].id,
       }),
     ),
-    mustHaveFeatures: features.map((name) => ({
-      id: `feature_${requirementId(name)}`,
+    mustHaveFeatures: features.map((name, index) => ({
+      id: `feature_${requirementId(confirmedItems?.[index]?.id || name)}`,
       name,
       outcome: `${users[0] || "The user"} can ${name.replace(/^./, (c) => c.toLowerCase())}.`,
       priority: "must",

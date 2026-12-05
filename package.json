@@ -23,7 +23,7 @@
     "test:firestore": "tsx scripts/projectLoadingTest.ts && tsx scripts/projectDeletionTest.ts && tsx scripts/notificationRulesTest.ts",
     "deploy:test": "npm run lint && npm run build:client && firebase deploy --only hosting --project devblueprint-ai-abk-1022",
     "deploy:hosting": "npm run deploy:test",
-    "test:discovery": "tsx scripts/discoverySmoke.ts && tsx scripts/productPlanSmoke.ts && tsx scripts/implementationGuideSmoke.ts",
+    "test:discovery": "tsx scripts/discoverySmoke.ts && tsx scripts/productPlanSmoke.ts && tsx scripts/implementationGuideSmoke.ts && tsx scripts/projectJourneySmoke.ts",
     "release:prepare": "node scripts/prepareFirebaseRelease.mjs",
     "test:learning": "tsx scripts/learningStudioSmoke.ts",
     "test:native-examples": "tsx scripts/nativeLessonExamples.ts",

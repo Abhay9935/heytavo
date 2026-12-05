@@ -405,6 +405,7 @@ export function projectFromDiscovery(
       version: 1,
       answers: draft.answers,
       details: draft.details,
+      ...(draft.intake ? { intake: draft.intake } : {}),
       brief: discoveryBrief(draft),
       generation: raw ? 'ai-enriched' : 'local-fallback',
       extractedFacts: d.facts,

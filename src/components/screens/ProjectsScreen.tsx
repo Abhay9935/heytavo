@@ -1,3 +1,5 @@
+import { projectLink } from '../../project/projectJourney';
+import { isIntakePlan } from '../discovery/projectIntake';
 import { Modal } from '../ui/Modal';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
@@ -104,6 +106,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
               {project.archived && <button disabled={Boolean(busyId)} onClick={()=>runUpdate({...project,archived:false,archivedAt:null,status:'active'},'Project reopened.')} className="px-2.5 py-2 rounded-lg border border-cyan-400/12 text-[9px] text-cyan-200 flex items-center gap-1"><RotateCcw className="w-3 h-3"/>Reopen</button>}
               <button disabled={Boolean(busyId)} onClick={()=>{if(!busyId){setNotice('');setDeleteCandidate(project);}}} className="px-2.5 py-2 rounded-lg border border-rose-400/12 text-[9px] text-rose-200 flex items-center gap-1"><Trash2 className="w-3 h-3"/>Delete</button>
             </div>
+            {isIntakePlan(project.blueprint.geminiData?.discovery?.intake) && <a href={projectLink(project, 'create_project')} className="mt-3 text-xs text-cyan-300 underline">Open project chat</a>}
             <div className="grid grid-cols-2 gap-2 mt-auto pt-5"><button disabled={project.archived||Boolean(busyId)} onClick={()=>openProject(project)} className="px-3 py-2.5 rounded-xl bg-violet-500/12 border border-violet-400/20 text-[10px] font-semibold text-violet-100 flex items-center justify-center gap-1.5 disabled:opacity-40"><ExternalLink className="w-3.5 h-3.5" /> Open</button><button disabled={project.archived||Boolean(busyId)} onClick={()=>askAboutProject(project)} className="px-3 py-2.5 rounded-xl border border-cyan-400/15 text-[10px] text-cyan-200 flex items-center justify-center gap-1.5 disabled:opacity-40"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button></div>
           </article>;
         })}

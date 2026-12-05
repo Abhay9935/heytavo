@@ -1,3 +1,4 @@
+import { ClientJourney } from './components/playbook/ClientJourney';
 import type {ImplementationArea} from './project/implementationGuide';
 /**
  * @license
@@ -264,7 +265,7 @@ function AppContent() {
   // in session storage so a deep link survives sign-in without a race with LoginScreen.
   useEffect(() => {
     if (authLoading) return;
-    if (!user && !screenRegistry[currentScreen].public) {
+    if (!user && (!screenRegistry[currentScreen].public || (currentScreen === 'create_project' && new URLSearchParams(location.search).has('project')))) {
       session.setItem('devmentor_post_login_screen', currentScreen);
       setRedirectNotice('Please sign in with Google to access this HeyTavo section.');
       setCurrentScreen('login', true);
@@ -278,7 +279,11 @@ function AppContent() {
   // Missing project data stays genuinely empty. We never inject a bundled demo
   // project or synthesize unsaved architecture merely to keep a screen populated.
   const ownedProjects = user?.uid ? allProjects.filter((project) => project.ownerId === user.uid) : [];
-  const activeProject = ownedProjects.find((p) => p.id === activeProjectId) || ownedProjects.find((p) => !p.archived) || ownedProjects[0] || EMPTY_PROJECT;
+  const requestedProjectId = new URLSearchParams(location.search).get('project');
+  const requiresScopedProject = (screenRegistry[currentScreen].requiresProject || currentScreen === 'create_project') && Boolean(requestedProjectId);
+  const requestedProject = ownedProjects.find((project) => project.id === requestedProjectId);
+  const activeProject = (requiresScopedProject ? requestedProject : ownedProjects.find((project) => project.id === activeProjectId)
+    || ownedProjects.find((project) => !project.archived) || ownedProjects[0]) || EMPTY_PROJECT;
   const hasActiveProject = isRealProject(activeProject);
 
   useEffect(() => {
@@ -309,6 +314,12 @@ function AppContent() {
   const handleSelectProject = (proj: Project) => {
     if (!userProjects.some((item) => item.id === proj.id)) return;
     setActiveProjectId(proj.id);
+    const url = new URL(location.href);
+    if (url.searchParams.has('project')) {
+      url.searchParams.set('project', proj.id);
+      url.searchParams.delete('item');
+      history.replaceState(history.state, '', url);
+    }
     if (user?.uid) storage.setItem(`devmentor_active_project_id:${user.uid}`, proj.id);
   };
 
@@ -405,7 +416,7 @@ function AppContent() {
     );
   }
 
-  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && !['landing', 'login', 'create_project'].includes(currentScreen)) {
+  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && (!['landing', 'login', 'create_project'].includes(currentScreen) || requiresScopedProject)) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
@@ -417,6 +428,14 @@ function AppContent() {
   const implementation = (area: ImplementationArea, workspace: React.ReactNode) =>
     <ImplementationGuide key={`${activeProject.id}:${area}`} project={activeProject} area={area} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject}>{workspace}</ImplementationGuide>;
   const renderActiveScreen = () => {
+    if (requiresScopedProject && authLoading) return <ScreenLoader />;
+    if (requiresScopedProject && !requestedProject) {
+      return <section role="alert" className="mx-auto max-w-xl space-y-3 rounded-xl p-5">
+        <h1 className="text-xl font-semibold">Project unavailable</h1>
+        <p>This link requires access to the saved project. Switch to the account that owns it or open one of your projects.</p>
+        <button type="button" onClick={() => navigateTo('projects')}>Open my projects</button>
+      </section>;
+    }
     if (!hasActiveProject && screenRegistry[currentScreen].requiresProject) {
       return <ProjectRequiredState screen={currentScreen} onNavigate={navigateTo} />;
     }
@@ -433,15 +452,23 @@ function AppContent() {
         return (
           <CreateProjectScreen
             onNavigate={navigateTo}
+            savedProject={requiresScopedProject ? requestedProject : undefined}
+            onUpdateProject={handleUpdateActiveProject}
             onProjectCreated={handleProjectCreated}
+            onViewBlueprint={(project) => {
+              const url = new URL(location.href);
+              url.searchParams.set('project', project.id);
+              history.replaceState(history.state, '', url);
+              navigateTo('architecture_spec');
+            }}
           />
         );
       case 'dashboard':
         return <DashboardScreen projects={userProjects} activeProject={activeProject} onSelectProject={handleSelectProject} onNavigate={navigateTo} />;
       case 'project_overview':
-        return <ProductDashboard project={activeProject} onNavigate={navigateTo} />;
+        return <ClientJourney page="overview" project={activeProject} onSave={handleUpdateActiveProject}><ProductDashboard project={activeProject} onNavigate={navigateTo} /></ClientJourney>;
       case 'architecture_spec':
-        return <ArchitectureSpecScreen project={activeProject} onNavigate={navigateTo} />;
+        return <ClientJourney page="blueprint" project={activeProject} onSave={handleUpdateActiveProject}><ArchitectureSpecScreen project={activeProject} onNavigate={navigateTo} /></ClientJourney>;
       case 'specification':
         return <SpecificationScreen project={activeProject} />;
       case 'pages_planner':
@@ -474,10 +501,9 @@ function AppContent() {
         return <BuildGuideScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />;
       case 'roadmap':
         return (
-          <RoadmapScreen
-            project={activeProject}
-            onUpdateProject={handleUpdateActiveProject}
-          />
+          <ClientJourney page="roadmap" project={activeProject} onSave={handleUpdateActiveProject}>
+            <RoadmapScreen project={activeProject} onUpdateProject={handleUpdateActiveProject} />
+          </ClientJourney>
         );
       case 'security':
         return implementation('security', <SecurityScreen project={activeProject} onNavigate={navigateTo} />);
@@ -504,7 +530,7 @@ function AppContent() {
     }
   };
 
-  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'dashboard' || currentScreen === 'error_center' || currentScreen === 'uiux_planner' ? activeProject.id : ''}`;
+  const screenStateKey = `${user?.uid || 'anonymous'}:${currentScreen}:${requestedProjectId || ''}:${screenRegistry[currentScreen].requiresProject || currentScreen === 'dashboard' || currentScreen === 'error_center' || currentScreen === 'uiux_planner' ? activeProject.id : ''}`;
   const isStandaloneScreen = screenRegistry[currentScreen].public;
 
   return (

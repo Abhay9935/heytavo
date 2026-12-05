@@ -397,3 +397,4 @@
   vertical-align: .04em;
   filter: drop-shadow(0 3px 10px #102bd275);
 }
+.engineer-nav-plan { position: fixed; z-index: 12; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; min-height: 44px; padding: 0 13px; color: #0e2239; background: #c0afff; border: 1px solid #eee8ff; border-radius: 8px; font-weight: 750; box-shadow: 0 3px 16px #0b102754; }

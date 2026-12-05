@@ -23,8 +23,8 @@ export function LandingScreen({ onNavigate }: { onNavigate: (screen: ScreenId) =
   const open = () => navigate('dashboard');
   return <div className="engineer-landing">
     <a className="engineer-keyboard-skip" href="#workflow">Skip animation</a>
-    <LandingNav onOpen={open} />
-    <EngineerHero onOpen={open} />
+    <LandingNav onPlan={() => navigate('create_project')} onOpen={open} />
+    <EngineerHero onOpen={() => navigate('create_project')} />
     <FeatureTour onNavigate={navigate} />
     <section className="engineer-final engineer-wrap" aria-labelledby="engineer-final-title">
       <div>

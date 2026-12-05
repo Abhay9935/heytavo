@@ -1,872 +1,366 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUp, Bot, ClipboardList, ExternalLink, X } from 'lucide-react';
+import type { Project, ScreenId } from '../../types/blueprint';
+import { useAuth } from '../../firebase/authContext';
+import { createProjectWithBlueprint } from '../../firebase/firestoreService';
+import { generateBlueprintWithFirebaseAI, planIntakeTurn } from '../../firebase/aiLogicService';
+import { isFirebaseConfigured } from '../../firebase/config';
+import { session } from '../../utils/browserStorage';
+import { applyProductPlan } from '../../project/productPlan';
+import { requirementsFromDiscovery } from '../../project/requirements';
+import { milestoneList, readJourney, withJourney } from '../../project/projectJourney';
+import { copyTextSafely } from '../../utils/copyText';
+import { userFacingError } from '../../utils/userFacingError';
+import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
+import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
+import { discoveryRequest, projectFromDiscovery, validGeneratedBlueprint } from '../discovery/discoveryProject';
+import { IntakeBlueprint, IntakeBrief } from '../discovery/IntakeBlueprint';
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowUp,
-  Check,
-  ImagePlus,
-  LoaderCircle,
-  RotateCcw,
-  Sparkles,
-  X,
-} from "lucide-react";
-import type {
-  Project,
-  ScreenId,
-  TechStackPreference,
-} from "../../types/blueprint";
-import { useAuth } from "../../firebase/authContext";
-import { createProjectWithBlueprint } from "../../firebase/firestoreService";
-import {
-  generateBlueprintWithFirebaseAI,
-  askDiscoveryArchitect,
-} from "../../firebase/aiLogicService";
-import { session } from "../../utils/browserStorage";
-import { userFacingError } from "../../utils/userFacingError";
-import {
-  acknowledgement,
-  answerQuestion,
-  discover,
-  discoveryQuestions,
-  isAnswered,
-  newDiscovery,
-  nextQuestion,
-  isResolved,
-  questionRecommendation,
-  type DiscoveryDraft,
-  type DiscoveryQuestion,
-} from "../discovery/discoveryEngine";
-import {
-  ConversationMessage,
-  DiscoveryProgress,
-  ProjectReview,
-  ProjectUnderstanding,
-  QuickReplies,
-} from "../discovery/DiscoveryPanels";
-import {
-  clearDiscovery,
-  guestDraftKey,
-  handoffKey,
-  loadDiscovery,
-  saveDiscovery,
-} from "../discovery/discoveryStorage";
-import {
-  discoveryRequest,
-  projectFromDiscovery,
-  validGeneratedBlueprint,
-} from "../discovery/discoveryProject";
-import {
-  discoveryBrief,
-} from "../discovery/discoveryEngine";
-import "../../styles/discovery.css";
+  alternateItem, appendIntakeMessage, approveItem, briefText, canReview, draftWithIntake, localTurn, mergeSuggestion, reviseItem, startIntake,
+  type IntakePlan, type IntakeSuggestion, type PlanItem, type PlanSection,
+} from '../discovery/projectIntake';
+import '../../styles/intake.css';
 
-interface CreateProjectScreenProps {
+interface Props {
   onNavigate: (screen: ScreenId) => void;
-  onProjectCreated: (newProject: Project) => void;
+  onProjectCreated: (project: Project) => void;
+  onViewBlueprint: (project: Project) => void;
+  savedProject?: Project;
+  onUpdateProject: (project: Project) => Promise<void>;
 }
 
-/** The sole create_project route. Draft answers are local; the existing atomic
- * Firestore service is called only after explicit confirmation and authentication. */
-export const CreateProjectScreen: React.FC<CreateProjectScreenProps> = ({
-  onNavigate,
-  onProjectCreated,
-}) => {
-  const { user, loading: authLoading } = useAuth();
-  const [draft, setDraft] = useState<DiscoveryDraft>(() =>
-    loadDiscovery(user?.uid),
-  );
-  const [input, setInput] = useState("");
-  const [recommendation, setRecommendation] = useState<ReturnType<
-    typeof questionRecommendation
-  > | null>(null);
-  const [alternatives, setAlternatives] = useState(false);
-  const [editing, setEditing] = useState<DiscoveryQuestion | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  const [durable, setDurable] = useState(true);
-  const [restartOpen, setRestartOpen] = useState(false);
-  const [reference, setReference] = useState<{
-    data: string;
-    name: string;
-  } | null>(null);
-  const [referenceBusy, setReferenceBusy] = useState(false);
-  const [aiResponses, setAiResponses] = useState<Record<string, string>>({});
-  const [aiThinking, setAiThinking] = useState(false);
-  const aiAbortRef = useRef<AbortController | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const questionRef = useRef<HTMLDivElement>(null);
-  const transcriptRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const generating = useRef(false);
-  const mounted = useRef(true);
-  const abortRef = useRef<AbortController | null>(null);
-  const prepared = useRef<{ signature: string; project: Project } | null>(null);
-  const current = editing || nextQuestion(draft);
-  const review = !current;
-  const questions = discoveryQuestions(draft);
-  const d = discover(draft);
+const refineQuestion = { id: 'refine', text: 'What would you like to add or make clearer?', replies: [] };
+const turnTimeout = 9_000;
+
+export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBlueprint, savedProject, onUpdateProject }: Props) {
+  const { user, loading } = useAuth();
+  const owner = user?.uid;
+  const savedId = savedProject?.id;
+  const [draft, setDraft] = useState(() => {
+    const restored = loadDiscovery(owner, savedId);
+    const savedDiscovery = savedProject?.blueprint.geminiData?.discovery;
+    return savedId && !restored.answers.idea
+      ? { ...restored, id: savedId, answers: savedDiscovery?.answers || { idea: savedProject?.appIdea }, intake: savedDiscovery?.intake,
+        details: { ...restored.details, ...savedDiscovery?.details, title: savedProject?.title || '' } }
+      : restored;
+  });
+  const plan = startIntake(draft);
+  const replyKey = `${draftKey(owner, savedId)}:reply`;
+  const [input, setInput] = useState(() => {
+    const key = owner && session.getItem(handoffKey) === '1' ? `${guestDraftKey}:reply` : replyKey;
+    return session.getItem(key) || '';
+  });
+  const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState('');
+  const [help, setHelp] = useState('');
+  const [asked, setAsked] = useState<PlanItem | null>(null);
+  const [proposed, setProposed] = useState<PlanItem | null>(null);
+  const [editing, setEditing] = useState<PlanItem | null>(null);
+  const [changed, setChanged] = useState('');
+  const [copied, setCopied] = useState('');
+  const [created, setCreated] = useState<Project | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [restart, setRestart] = useState(false);
+  const busy = useRef(false);
+  const controller = useRef<AbortController | null>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const prepared = useRef<{ draft: DiscoveryDraft; project: Project } | null>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      abortRef.current?.abort();
-    };
-  }, []);
-  useEffect(() => {
-    setDurable(saveDiscovery(draft, user?.uid));
-    if (user?.uid && session.getItem(handoffKey) === "1") {
+    if (created) return;
+    saveDiscovery(draft, owner, savedId);
+    session.setItem(replyKey, input);
+    if (owner && session.getItem(handoffKey) === '1') {
       session.removeItem(handoffKey);
       session.removeItem(guestDraftKey);
+      session.removeItem(`${guestDraftKey}:reply`);
     }
-  }, [draft, user?.uid]);
+  }, [draft, owner, replyKey, input, created, savedId]);
+
+  useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
-    if (transcriptRef.current)
-      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
-    if (Object.keys(draft.answers).length)
-      inputRef.current?.focus({ preventScroll: true });
-  }, [current?.id, editing, review]);
+    if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [draft.intake?.history.length, draft.intake?.question?.id, draft.intake?.stage, asked]);
+  useEffect(() => {
+    if (!changed) return;
+    const timer = window.setTimeout(() => setChanged(''), 850);
+    return () => window.clearTimeout(timer);
+  }, [changed]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      const node = root.current;
+      if (!node) return;
+      node.style.setProperty('--intake-viewport', `${viewport.height}px`);
+      node.dataset.keyboard = String(window.innerHeight - viewport.height > 110);
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    return () => viewport.removeEventListener('resize', fit);
+  }, []);
+  useEffect(() => {
+    if (editing && !editor.current?.open) editor.current?.showModal();
+  }, [editing]);
 
-  function submit(answer = input, skip = false) {
-    if (
-      !current ||
-      busy ||
-      (!skip && !answer.trim()) ||
-      (skip && !current.optional)
-    )
-      return;
-    if (
-      !skip &&
-      /^(?:not sure|i.?m not sure|help me decide|i don.t know)$/i.test(
-        answer.trim(),
-      )
-    ) {
-      setRecommendation(questionRecommendation(draft, current));
-      setAlternatives(false);
+  const update = (value: IntakePlan) => setDraft((previous) => draftWithIntake(previous, value));
+  const closeSheet = (restore = true) => {
+    sheet.current?.close();
+    setSheetOpen(false);
+    if (restore) lastFocus.current?.focus({ preventScroll: true });
+  };
+  function openSheet() {
+    lastFocus.current = document.activeElement as HTMLElement | null;
+    setSheetOpen(true);
+    sheet.current?.showModal();
+  }
+  function showReview() {
+    update({ ...plan, stage: 'review' });
+    setHelp('');
+  }
+  function editItem(item: PlanItem) {
+    if (sheet.current?.open) closeSheet(false);
+    setEditing(item);
+  }
+  function askItem(item: PlanItem) {
+    if (sheet.current?.open) closeSheet(false);
+    setAsked(item);
+    setProposed(null);
+    setHelp('');
+    requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
+  }
+
+  function applyAnswer(value: string, suggestion?: IntakeSuggestion) {
+    const local = localTurn(plan, value);
+    if (asked) {
+      const replacement = asked.id === 'booking-method' ? alternateItem(asked, suggestion?.replacement || value)
+        : suggestion?.replacement ? { ...asked, text: suggestion.replacement, approved: false } : alternateItem(asked, value);
+      const note = suggestion?.note || (replacement ? 'Review this alternative before changing your plan.' : 'Tell me the outcome you want, or use Edit on this item to enter your change.');
+      setProposed(replacement);
+      update(appendIntakeMessage(plan, { question: `About ${asked.text}`, answer: value, note }));
+    } else {
+      update(suggestion ? mergeSuggestion(local, suggestion) : local);
+    }
+    setHelp('');
+    setInput('');
+    setRetry('');
+    setError('');
+  }
+
+  async function send(value = input, offline = false) {
+    const answer = value.trim();
+    if (!answer || busy.current || created) return;
+    if (/^help me decide$/i.test(answer) && plan.question?.id === 'idea' && !asked) {
+      setHelp('A website is a good fit when people need to find information or contact you. An app fits when they need to return and do something repeatedly. Tell me what you want people to do.');
       return;
     }
-    setDraft((previous) => ({
-      ...answerQuestion(previous, current.id, answer, skip),
-      acceptedRecommendations: {
-        ...previous.acceptedRecommendations,
-        [current.id]: false,
-      },
-    }));
-    setRecommendation(null);
-    setAlternatives(false);
-    prepared.current = null;
-    setEditing(null);
-    setInput("");
-    setError("");
-  }
-  function edit(question: DiscoveryQuestion) {
-    if (busy) return;
-    setEditing(question);
-    setRecommendation(null);
-    setAlternatives(false);
-    setInput(draft.answers[question.id] || d.facts[question.id] || "");
-    setError("");
-    requestAnimationFrame(() =>
-      inputRef.current?.focus({ preventScroll: true }),
-    );
-  }
-  function changeDetails(key: keyof DiscoveryDraft["details"], value: string) {
-    prepared.current = null;
-    setDraft((previous) => ({
-      ...previous,
-      details: { ...previous.details, [key]: value },
-    }));
-  }
-  async function attach(file?: File) {
-    if (!file) return;
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      file.size > 2.5 * 1024 * 1024
-    ) {
-      setError("Choose a PNG, JPG or WebP image smaller than 2.5 MB.");
+    if (/^help me decide$/i.test(answer) && plan.question?.help && !asked) {
+      setHelp(plan.question.help);
       return;
     }
-    setReferenceBusy(true);
+    if (!isFirebaseConfigured || offline) {
+      applyAnswer(answer);
+      return;
+    }
+    busy.current = true;
+    setPending(true);
+    setError('');
+    setRetry('');
+    const request = new AbortController();
+    controller.current = request;
+    let timeout: number | undefined;
     try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () =>
-          reject(
-            new Error(
-              "The reference image could not be read. Try attaching it again.",
-            ),
-          );
-        reader.readAsDataURL(file);
-      });
-      if (mounted.current) {
-        setReference({ data, name: file.name });
-        prepared.current = null;
-        setError("");
+      const result = await Promise.race([
+        planIntakeTurn({ plan, selected: asked || undefined, answer, signal: request.signal }),
+        new Promise<never>((_, reject) => {
+          timeout = window.setTimeout(() => { request.abort(); reject(new Error('Intake response timed out')); }, turnTimeout);
+        }),
+      ]);
+      if (!request.signal.aborted) applyAnswer(answer, result);
+    } catch {
+      if (controller.current === request) {
+        setRetry(answer);
+        setError('HeyTavo couldn’t answer this turn. Your reply is still here.');
       }
-    } catch (cause) {
-      if (mounted.current)
-        setError(
-          userFacingError(cause, "The reference image could not be read."),
-        );
     } finally {
-      if (mounted.current) setReferenceBusy(false);
+      window.clearTimeout(timeout);
+      busy.current = false;
+      setPending(false);
     }
   }
 
-  async function generate() {
-    if (generating.current || !review || authLoading || referenceBusy) return;
-    if (!user?.uid) {
-      saveDiscovery(draft);
-      session.setItem(handoffKey, "1");
-      session.setItem("devmentor_post_login_screen", "create_project");
-      onNavigate("login");
+  function acceptProposal() {
+    if (!proposed || !asked) return;
+    const after = asked.id === 'goal' ? { ...plan, goal: proposed.text } : reviseItem(plan, asked, proposed.text, proposed.section);
+    update(after);
+    setChanged(asked.id);
+    setProposed(null);
+    setAsked(null);
+  }
+
+  async function create() {
+    if (busy.current || !canReview(plan) || loading) return;
+    if (!owner) {
+      saveDiscovery(draftWithIntake(draft, plan));
+      session.setItem(handoffKey, '1');
+      session.setItem('devmentor_post_login_screen', 'create_project');
+      onNavigate('login');
       return;
     }
-    generating.current = true;
-    setBusy(true);
-    setError("");
-    setStatus(
-      "Reading your discovery and preparing a project-specific blueprint…",
-    );
-    const signature = JSON.stringify([draft, reference?.data]);
+    busy.current = true;
+    setPending(true);
+    setError('');
+    let project = prepared.current?.draft === draft ? prepared.current.project : undefined;
     try {
-      let fullProject =
-        prepared.current?.signature === signature
-          ? prepared.current.project
-          : null;
-      if (!fullProject) {
-        const parameters = discoveryRequest(draft, reference?.data);
-        const controller = new AbortController();
-        abortRef.current = controller;
-        const timeout = window.setTimeout(() => controller.abort(), 35000);
+      const approved = draftWithIntake(draft, plan);
+      if (savedProject) {
+        const requirements = requirementsFromDiscovery(approved);
+        const nextFeatures = new Map(requirements.mustHaveFeatures.map((item) => [item.id, item.name]));
+        const state = readJourney(savedProject);
+        const attempts = { ...state.attempts };
+        const previousFeatures = new Map(savedProject.blueprint.productPlan?.requirements.mustHaveFeatures.map((item) => [item.id, item.name]) || []);
+        milestoneList(savedProject).forEach((milestone) => {
+          if (previousFeatures.get(milestone.featureId) !== nextFeatures.get(milestone.featureId)) delete attempts[milestone.id];
+        });
+        project = applyProductPlan({
+          ...savedProject, title: draft.details.title.trim() || savedProject.title,
+          blueprint: { ...savedProject.blueprint, geminiData: {
+            ...savedProject.blueprint.geminiData,
+            discovery: { ...savedProject.blueprint.geminiData?.discovery, answers: approved.answers, details: approved.details, intake: plan },
+          } },
+        }, requirements, savedProject.blueprint.productPlan?.selections);
+        project = withJourney(project, { ...state, attempts });
+      } else if (!project) {
+        setStatus('Preparing your development blueprint…');
+        const request = new AbortController();
+        controller.current = request;
+        const timer = window.setTimeout(() => request.abort(), turnTimeout);
         let raw: Record<string, unknown> | undefined;
-        setStatus(
-          "Enriching your blueprint with Firebase AI Logic. Your discovery stays safe if AI is unavailable…",
-        );
         try {
-          const result = await generateBlueprintWithFirebaseAI({
-            ...parameters,
-            idea: parameters.idea || "",
-            signal: controller.signal,
-          });
+          const params = discoveryRequest(approved);
+          const result = await generateBlueprintWithFirebaseAI({ ...params, idea: params.idea || plan.goal, signal: request.signal });
           if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
         } catch {
-          // Firebase AI Logic runs independently of a local Express server.
-          // A failed or timed-out model call uses the reviewed local proposal.
-          if (!mounted.current) return;
+          // The persisted plan remains the source of truth when enrichment is unavailable.
         } finally {
-          window.clearTimeout(timeout);
+          window.clearTimeout(timer);
         }
-        if (!mounted.current) return;
-        fullProject = projectFromDiscovery(draft, user.uid, raw);
-        prepared.current = { signature, project: fullProject };
-        setStatus(
-          raw
-            ? "Blueprint prepared. Saving it securely to your account…"
-            : "AI enrichment is unavailable. Saving a local blueprint built from your actual requirements…",
-        );
-      } else setStatus("Retrying the save of your prepared blueprint…");
-      if (
-        new TextEncoder().encode(JSON.stringify(fullProject.blueprint))
-          .byteLength > 900_000
-      ) {
-        throw new Error(
-          "This blueprint is too large to save as one project. Shorten a few discovery answers or reduce the first-version scope, then generate again. Your answers are preserved.",
-        );
+        project = projectFromDiscovery(approved, owner, raw);
+        prepared.current = { draft, project };
       }
-      // Stable draft ID + the existing atomic batch make retries target the same
-      // project/blueprint pair, including an ambiguous network acknowledgement.
-      let saveTimeout: number | undefined;
-      try {
-        await Promise.race([
-          createProjectWithBlueprint(user.uid, fullProject),
-          new Promise<never>((_, reject) => {
-            saveTimeout = window.setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    "Cloud saving is taking too long. Your discovery is preserved. Reconnect and retry; the same project ID will be reused.",
-                  ),
-                ),
-              25000,
-            );
-          }),
-        ]);
-      } finally {
-        window.clearTimeout(saveTimeout);
-      }
-      if (!mounted.current) return;
-      clearDiscovery(user.uid);
-      session.removeItem(handoffKey);
-      if (import.meta.env.DEV)
-        void user
-          .getIdToken()
-          .then((token) =>
-            fetch("/api/notifications/project-created", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ projectId: fullProject.id }),
-            }),
-          )
-          .catch(() => {
-            /* Optional notification must not block the saved project. */
-          });
-      onProjectCreated(fullProject);
-      onNavigate("build_guide");
+      setStatus('Saving the blueprint to your account…');
+      if (new TextEncoder().encode(JSON.stringify(project.blueprint)).byteLength > 900_000) throw new Error('This blueprint is too large to save. Shorten the longest items and try again.');
+      if (savedProject) await onUpdateProject(project);
+      else { await createProjectWithBlueprint(owner, project); onProjectCreated(project); }
+      clearDiscovery(owner, savedId);
+      session.removeItem(replyKey);
+      setCreated(project);
     } catch (cause) {
-      if (mounted.current)
-        setError(
-          userFacingError(
-            cause,
-            "Your blueprint could not be saved. Your discovery is still here. Check your connection and try again.",
-          ),
-        );
+      setError(userFacingError(cause, 'The saved project could not be created. Your draft is available to retry.'));
     } finally {
-      generating.current = false;
-      if (mounted.current) {
-        setBusy(false);
-        setStatus("");
-      }
+      busy.current = false;
+      setPending(false);
+      setStatus('');
     }
   }
 
-  const answered = questions.filter((q) => isAnswered(draft, q.id));
-  return (
-    <div className="project-discovery">
-      <header className="discovery-heading">
-        <div>
-          <div className="discovery-panel-kicker">
-            <span className="discovery-signal" /> YOUR IDEA. A CLEAR WAY
-            FORWARD.
-          </div>
-          <h1>
-            HeyTavo <span>Project Discovery</span>
-          </h1>
-          <p>Think out loud. We’ll work out what to build, together.</p>
-        </div>
-        <div className="discovery-session-actions">
-          <span>
-            {durable
-              ? "Draft saved on this browser"
-              : "Session only · browser storage unavailable"}
-          </span>
-          <button
-            type="button"
-            onClick={() => setRestartOpen(true)}
-            disabled={busy}
-            className="discovery-quiet"
-          >
-            <RotateCcw size={14} /> Restart
-          </button>
-        </div>
-      </header>
-      {restartOpen && (
-        <div className="discovery-restart" role="alert">
-          <span>
-            Start a new discovery? This replaces the saved conversation on this
-            browser.
-          </span>
-          <button
-            type="button"
-            className="discovery-secondary"
-            onClick={() => {
-              setDraft({
-                ...newDiscovery(),
-                knownSkill:
-                  draft.knownSkill ||
-                  (draft.answers.experience
-                    ? /advanced/i.test(draft.answers.experience)
-                      ? "advanced"
-                      : /intermediate/i.test(draft.answers.experience)
-                        ? "intermediate"
-                        : "beginner"
-                    : undefined),
-              });
-              setInput("");
-              setEditing(null);
-              setReference(null);
-              setError("");
-              prepared.current = null;
-              setRestartOpen(false);
-            }}
-          >
-            Start over
-          </button>
-          <button
-            type="button"
-            className="discovery-quiet"
-            onClick={() => setRestartOpen(false)}
-          >
-            Keep discovery
-          </button>
-        </div>
-      )}
-      <DiscoveryProgress draft={draft} stage={current?.stage || "Review"} />
-      <div className="discovery-layout">
-        <section
-          className="discovery-conversation"
-          aria-label="Project discovery conversation"
-          aria-busy={busy}
-        >
-          <div className="discovery-conversation-bar">
-            <span>
-              <Sparkles size={14} /> Project architect
-            </span>
-            <span>Guided discovery · works offline</span>
-          </div>
-          <div
-            className="discovery-transcript"
-            ref={transcriptRef}
-            role="log"
-            aria-label="Discovery messages"
-            aria-live="polite"
-            aria-relevant="additions"
-          >
-            {answered
-              .filter((q) => q.id !== editing?.id)
-              .map((question) => (
-                <React.Fragment key={question.id}>
-                  <ConversationMessage role="architect">
-                    {question.prompt}
-                  </ConversationMessage>
-                  <ConversationMessage
-                    role="user"
-                    label={question.label}
-                    onEdit={busy ? undefined : () => edit(question)}
-                  >
-                    {draft.skipped.includes(question.id)
-                      ? "Recommend this for me"
-                      : draft.answers[question.id]}
-                  </ConversationMessage>
-                  {acknowledgement(draft, question.id) && (
-                    <ConversationMessage role="architect">
-                      {acknowledgement(draft, question.id)}
-                    </ConversationMessage>
-                  )}
-                </React.Fragment>
-              ))}
-            {current && (
-              <div
-                ref={questionRef}
-                key={`${current.id}:${editing ? "edit" : "next"}`}
-                className="discovery-current-question"
-              >
-                <ConversationMessage role="architect">
-                  {editing && (
-                    <span className="discovery-editing">
-                      Editing an earlier answer · other answers stay saved
-                    </span>
-                  )}
-                  {current.prompt}
-                </ConversationMessage>
-              </div>
-            )}
-            {review && (
-              <ConversationMessage role="architect">
-                We have enough to plan {d.title}. I’ve pulled your requirements
-                and recommendations together below. You can still edit any
-                answer.
-              </ConversationMessage>
-            )}
-          </div>
-          {!review && current && (
-            <form
-              data-discovery-question={current.id}
-              className="discovery-composer"
-              onSubmit={(event) => {
-                event.preventDefault();
-                submit();
-              }}
-            >
-              {recommendation && (
-                <div className="discovery-scope-note" role="status">
-                  <strong>No problem — here’s a starting point.</strong>
-                  <p>{recommendation.answer}</p>
-                  <p>{recommendation.reason}</p>
-                  <div className="discovery-review-actions">
-                    <button
-                      type="button"
-                      className="discovery-secondary"
-                      onClick={() => {
-                        const id = current.id;
-                        const answer = recommendation.answer;
-                        submit(answer);
-                        setDraft((previous) => ({
-                          ...previous,
-                          acceptedRecommendations: {
-                            ...previous.acceptedRecommendations,
-                            [id]: true,
-                          },
-                        }));
-                      }}
-                    >
-                      Use this recommendation
-                    </button>
-                    <button
-                      type="button"
-                      className="discovery-quiet"
-                      onClick={() => setAlternatives(true)}
-                    >
-                      Show alternatives
-                    </button>
-                    <button
-                      type="button"
-                      className="discovery-quiet"
-                      onClick={() => {
-                        setRecommendation(null);
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      Use my own answer
-                    </button>
-                  </div>
-                </div>
-              )}
-              {(!recommendation || alternatives) && (
-                <QuickReplies
-                  choices={current.replies}
-                  onChoose={(answer) => submit(answer)}
-                  disabled={busy}
-                />
-              )}
-              <label htmlFor="discovery-answer">
-                {editing
-                  ? `Edit ${current.label.toLowerCase()}`
-                  : current.id === "idea"
-                    ? "Describe your idea"
-                    : "Your answer"}
-              </label>
-              <div className="discovery-input-wrap">
-                <textarea
-                  ref={inputRef}
-                  id="discovery-answer"
-                  rows={current.id === "idea" ? 3 : 2}
-                  value={input}
-                  maxLength={4000}
-                  onChange={(event) => setInput(event.target.value)}
-                  placeholder={
-                    current.id === "idea"
-                      ? "Describe your idea…"
-                      : "Tell me in your own words…"
-                  }
-                  disabled={busy}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      submit();
-                    }
-                  }}
-                />
-                <button
-                  type="submit"
-                  aria-label={editing ? "Save answer" : "Send answer"}
-                  disabled={busy || !input.trim()}
-                >
-                  <ArrowUp size={18} />
-                </button>
-              </div>
-              <div className="discovery-composer-footer">
-                <span>
-                  {current.hint}
-                  <small>Enter to send · Shift+Enter for a new line</small>
-                </span>
-                <div>
-                  {editing && (
-                    <button
-                      type="button"
-                      className="discovery-quiet"
-                      onClick={() => {
-                        setEditing(null);
-                        setInput("");
-                      }}
-                    >
-                      Cancel edit
-                    </button>
-                  )}
-                  {current.optional && (
-                    <button
-                      type="button"
-                      className="discovery-quiet"
-                      onClick={() => submit("", true)}
-                    >
-                      Skip for now
-                    </button>
-                  )}
-                </div>
-              </div>
-            </form>
-          )}
-          <div className="discovery-conversation-footer">
-            {!review &&
-              draft.answers.idea &&
-              questions.every((q) => q.optional || isResolved(draft, q.id)) && (
-                <button
-                  type="button"
-                  className="discovery-secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setDraft((previous) => ({
-                      ...previous,
-                      skipped: [
-                        ...new Set([
-                          ...previous.skipped,
-                          ...questions
-                            .filter(
-                              (q) => q.optional && !isResolved(previous, q.id),
-                            )
-                            .map((q) => q.id),
-                        ]),
-                      ],
-                    }));
-                    setEditing(null);
-                    setRecommendation(null);
-                  }}
-                >
-                  Review my requirements
-                </button>
-              )}
-            {answered.length > 0 && (
-              <button
-                type="button"
-                className="discovery-quiet"
-                disabled={busy}
-                onClick={() => edit(answered[answered.length - 1])}
-              >
-                <ArrowLeft size={13} /> Previous answer
-              </button>
-            )}
-            <button
-              type="button"
-              className="discovery-quiet"
-              disabled={busy}
-              onClick={() => onNavigate(user ? "projects" : "landing")}
-            >
-              Continue later
-            </button>
-          </div>
-        </section>
-        <ProjectUnderstanding draft={draft} />
-        {review && (
-          <div className="discovery-review-area">
-            <fieldset disabled={busy || referenceBusy}>
-              <ProjectReview
-                draft={draft}
-                onEdit={edit}
-                onGenerate={() => void generate()}
-                busy={busy || referenceBusy || authLoading}
-                signedIn={Boolean(user)}
-                onToolChange={(category, id) => {
-                  prepared.current = null;
-                  setDraft((previous) => ({
-                    ...previous,
-                    selections: { ...previous.selections, [category]: id },
-                  }));
-                }}
-                onContinue={() => {
-                  const question =
-                    questions.find((q) => draft.skipped.includes(q.id)) ||
-                    questions.find((q) => q.id === "success") ||
-                    questions[0];
-                  edit(question);
-                }}
-              />
-              <details className="discovery-details">
-                <summary>
-                  Fine-tune the name, design & technical preferences{" "}
-                  <span>Optional</span>
-                </summary>
-                <div className="discovery-detail-fields">
-                  <label>
-                    Project name
-                    <input
-                      maxLength={120}
-                      value={draft.details.title}
-                      placeholder={d.title}
-                      onChange={(e) => changeDetails("title", e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Design style
-                    <input
-                      maxLength={1000}
-                      value={draft.details.designStyle}
-                      placeholder="Describe the look and feel"
-                      onChange={(e) =>
-                        changeDetails("designStyle", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    Colors
-                    <input
-                      maxLength={1000}
-                      value={draft.details.colorPreference}
-                      placeholder="Your brand or preferred colors"
-                      onChange={(e) =>
-                        changeDetails("colorPreference", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    Inspiration
-                    <input
-                      maxLength={1000}
-                      value={draft.details.inspiration}
-                      placeholder="Design references or products you like"
-                      onChange={(e) =>
-                        changeDetails("inspiration", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    Target deadline
-                    <input
-                      maxLength={200}
-                      value={draft.details.deadline}
-                      placeholder="No rush, two weeks, a hackathon…"
-                      onChange={(e) =>
-                        changeDetails("deadline", e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    Stack preference
-                    <select
-                      value={draft.details.techStack}
-                      onChange={(e) =>
-                        changeDetails(
-                          "techStack",
-                          e.target.value as TechStackPreference,
-                        )
-                      }
-                    >
-                      <option value="">Use the recommendation</option>
-                      <option value="react_vite_tailwind">
-                        React + Vite + Firebase
-                      </option>
-                      <option value="nextjs_supabase">
-                        Next.js + Supabase
-                      </option>
-                      <option value="mern_stack">
-                        React + Express + MongoDB
-                      </option>
-                      <option value="python_fastapi_react">
-                        React + Python FastAPI
-                      </option>
-                    </select>
-                  </label>
-                  {(
-                    [
-                      "frontendRequirements",
-                      "backendRequirements",
-                      "databaseRequirements",
-                      "securityRequirements",
-                    ] as const
-                  ).map((key) => (
-                    <label key={key}>
-                      {key.replace("Requirements", " requirements")}
-                      <textarea
-                        rows={2}
-                        maxLength={4000}
-                        value={draft.details[key]}
-                        onChange={(e) => changeDetails(key, e.target.value)}
-                      />
-                    </label>
-                  ))}
-                  <div className="discovery-reference">
-                    <label htmlFor="discovery-reference">
-                      UI reference image{" "}
-                      <span>(optional, not saved with the draft)</span>
-                    </label>
-                    <input
-                      ref={fileRef}
-                      id="discovery-reference"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => void attach(e.target.files?.[0])}
-                    />
-                    {reference ? (
-                      <div>
-                        <img
-                          src={reference.data}
-                          alt="Your UI design reference"
-                        />
-                        <span>{reference.name}</span>
-                        <button
-                          type="button"
-                          className="discovery-quiet"
-                          aria-label="Remove reference image"
-                          onClick={() => {
-                            setReference(null);
-                            prepared.current = null;
-                            if (fileRef.current) fileRef.current.value = "";
-                          }}
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <p>
-                        <ImagePlus size={14} /> PNG, JPG or WebP · up to 2.5 MB.
-                        Reattach after refresh or leaving discovery.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </details>
-            </fieldset>
-          </div>
-        )}
+  function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    const data = new FormData(event.currentTarget);
+    const value = String(data.get('item') || '').trim();
+    const section = data.get('section') as PlanSection;
+    if (!value) return;
+    update(editing.id === 'goal' ? { ...plan, goal: value } : reviseItem(plan, editing, value, section));
+    setChanged(editing.id);
+    editor.current?.close();
+    setEditing(null);
+  }
+
+  const blueprint = {
+    plan, changedId: changed, disabled: pending || Boolean(created), onEdit: editItem, onAsk: askItem,
+    onApprove: (id: string) => { update(approveItem(plan, id)); setChanged(id); },
+    onAdd: () => editItem({ id: `manual-${crypto.randomUUID()}`, text: '', section: 'first', approved: true }),
+  };
+  const showInput = !created && (Boolean(asked) || plan.stage === 'chat');
+  const currentQuestion = asked ? `What would you like to change about “${asked.text}”?` : plan.question?.text;
+
+  return <div className="intake-screen" ref={root}>
+    <header className="intake-page-title">
+      <div><p>{savedProject ? savedProject.title : 'New project'}</p><h1>Plan your project</h1></div>
+      <div className="intake-title-actions">
+        {plan.goal && !savedProject && !created && <button className="intake-paper-button" type="button" disabled={pending} onClick={() => setRestart(true)}>Start over</button>}
+        {!created && <button className="intake-paper-button intake-mobile-blueprint" type="button" onClick={openSheet}><ClipboardList size={17} aria-hidden="true" />View my blueprint</button>}
       </div>
-      {busy && (
-        <div className="discovery-generation" role="status">
-          <LoaderCircle size={19} className="discovery-spinner" />
-          <div>
-            <strong>Building your project blueprint</strong>
-            <p>{status}</p>
-          </div>
+    </header>
+    {restart && <div className="intake-restart" role="alert">Replace this unsaved chat and blueprint? <button type="button" className="intake-paper-button" onClick={() => setRestart(false)}>Keep planning</button><button type="button" className="intake-paper-button" onClick={() => { setDraft(newDiscovery()); setInput(''); setRetry(''); setError(''); setHelp(''); setAsked(null); setProposed(null); setRestart(false); }}>Replace draft</button></div>}
+    {plan.stage === 'brief' && !asked && !created ? <div className="intake-brief-wrap">
+      <label className="intake-project-name">Project name<input maxLength={120} value={draft.details.title} onChange={(event) => setDraft((previous) => ({ ...previous, details: { ...previous.details, title: event.target.value } }))} /></label>
+      <IntakeBrief plan={plan} copied={copied} copy={() => { void copyTextSafely(briefText(plan)).then((success) => setCopied(success ? 'Brief copied.' : 'Clipboard unavailable. You can select and copy the brief.')); }} />
+      <div className="intake-brief-actions">
+        <button type="button" className="intake-paper-button" disabled={pending} onClick={() => update({ ...plan, stage: 'review' })}>Refine my plan</button>
+        <button className="intake-primary" type="button" disabled={pending || loading} onClick={() => void create()}>{savedProject ? 'Save blueprint changes' : owner ? 'Save project and blueprint' : 'Sign in to save project'}</button>
+      </div>
+      {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
+    </div> : <div className="intake-layout">
+      <section className="intake-chat" aria-label="Project conversation" aria-busy={pending}>
+        <header className="intake-panel-heading"><span className="intake-avatar"><Bot size={21} aria-hidden="true" /></span><h2>HeyTavo</h2></header>
+        <div className="intake-transcript" ref={transcript} role="log" aria-label="Project messages" aria-live="polite">
+          {plan.history.map((entry, index) => <div className="intake-exchange" key={index}>
+            <p className="intake-message">{entry.question}</p>
+            <p className="intake-message intake-answer">{entry.answer}</p>
+            {entry.note && <p className="intake-message">{entry.note}</p>}
+          </div>)}
+          {showInput && <div className="intake-question"><span className="intake-avatar"><Bot size={18} aria-hidden="true" /></span><p className="intake-message">{currentQuestion}</p></div>}
+          {!showInput && !created && <p className="intake-message">Your blueprint is ready to review. You can refine any item before saving the project.</p>}
+          {created && <div className="intake-message">Your project is saved. <button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
+            {!savedProject && <button type="button" className="intake-text-button" onClick={() => { setDraft(newDiscovery()); setCreated(null); }}>Plan another project</button>}
+          </div>}
         </div>
-      )}
-      {error && (
-        <div className="discovery-error" role="alert">
-          <AlertCircle size={18} />
-          <div>
-            <strong>Your discovery is safe</strong>
-            <p>{error}</p>
-            {review && (
-              <button
-                type="button"
-                className="discovery-secondary"
-                disabled={busy}
-                onClick={() => void generate()}
-              >
-                Retry project creation
-              </button>
-            )}
+        {showInput && <form className="intake-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          {asked && <div className="intake-context">About this item <strong>{asked.text}</strong><button type="button" aria-label="Close item discussion" onClick={() => { setAsked(null); setProposed(null); }}><X size={17} /></button></div>}
+          {!asked && Boolean(plan.question?.replies.length) && <div className="intake-replies">{plan.question!.replies.map((answer) => <button type="button" key={answer} disabled={pending} onClick={() => {
+            if (plan.question?.id === 'idea' && answer !== 'Help me decide') { setInput(`I want to build an ${answer.toLowerCase()} for `.replace('an website', 'a website')); composer.current?.focus(); }
+            else void send(answer);
+          }}>{answer}</button>)}</div>}
+          {help && <p className="intake-help" role="status">{help}</p>}
+          {proposed && <div className="intake-proposal"><strong>Suggested change</strong><p>{proposed.text}</p><button type="button" onClick={acceptProposal}>Accept change</button><button type="button" onClick={() => setProposed(null)}>Keep current plan</button></div>}
+          {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => void send(retry, true)}>Continue with this answer</button></div>}</div>}
+          <label htmlFor="discovery-answer">Your reply</label>
+          <div className="intake-input-row"><textarea rows={2} ref={composer} value={input} maxLength={4000} id="discovery-answer" placeholder="Tell HeyTavo in your own words…" readOnly={pending}
+            onChange={(event) => { setInput(event.target.value); setError(''); setRetry(''); }}
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+            <button className="intake-primary" type="submit" disabled={pending || !input.trim()} aria-label="Send reply"><ArrowUp size={20} /></button>
           </div>
-          <button
-            type="button"
-            className="discovery-quiet"
-            aria-label="Dismiss error"
-            onClick={() => setError("")}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      <footer className="discovery-bottom-note">
-        <Check size={13} /> Your idea stays yours. No project is created until
-        you confirm.
-      </footer>
-    </div>
-  );
-};
+          {pending && <p role="status">HeyTavo is considering your reply…</p>}
+          {!asked && canReview(plan) && <button type="button" className="intake-text-button" disabled={pending} onClick={showReview}>Review my plan</button>}
+        </form>}
+        {!showInput && !created && <div className="intake-review-actions">
+          <button type="button" className="intake-primary" onClick={() => update({ ...plan, stage: 'brief' })}>Looks good</button>
+          <button type="button" className="intake-text-button" onClick={() => update({ ...plan, stage: 'chat', question: plan.question || refineQuestion })}>Refine my plan</button>
+        </div>}
+      </section>
+      <aside className="intake-paper"><IntakeBlueprint {...blueprint} /></aside>
+    </div>}
+    <dialog className="intake-sheet" ref={sheet} aria-label="Project Blueprint" onCancel={(event) => { event.preventDefault(); closeSheet(); }}>
+      {sheetOpen && <IntakeBlueprint {...blueprint} onClose={() => closeSheet()} />}
+    </dialog>
+    <dialog className="intake-editor" ref={editor} aria-label="Edit blueprint item" onClose={() => setEditing(null)}>
+      {editing && <form onSubmit={saveEdit}>
+        <h2>{editing.text ? 'Edit blueprint item' : 'Add an item'}</h2>
+        <label>{editing.id === 'goal' ? 'Project goal' : 'Description'}<textarea required rows={3} maxLength={1000} name="item" defaultValue={editing.text} /></label>
+        <label>Section<select name="section" defaultValue={editing.section} disabled={editing.id === 'goal'}>
+          <option value="first">Build first</option><option value="later">Save for later</option><option value="open">Still to decide</option>
+        </select></label>
+        <div className="intake-brief-actions"><button type="button" className="intake-paper-button" onClick={() => editor.current?.close()}>Cancel</button><button className="intake-primary" type="submit">Save change</button></div>
+      </form>}
+    </dialog>
+  </div>;
+}

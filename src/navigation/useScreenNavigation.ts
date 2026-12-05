@@ -37,6 +37,10 @@ export function useScreenNavigation() {
     if (!target) return;
     const url = new URL(location.href);
     if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
+    if (target !== 'login' && !(replace && target === 'create_project') && !(target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot')) {
+      url.searchParams.delete('project');
+      url.searchParams.delete('item');
+    }
     updateScreenUrl(url, target);
     const nextDepth = replace ? depth() : depth() + 1;
     history[replace ? 'replaceState' : 'pushState']({ ...history.state, devmentorDepth: nextDepth }, '', url);

@@ -4,7 +4,8 @@ import {runProductPlaybookChecks} from './productPlaybookBrowser';
 /** Controlled browser regression tests. Mocks apply ONLY to this isolated Vite
  * server, never to npm run dev, the production build, or Firebase configuration. */
 import assert from 'node:assert/strict';
-import { completeDiscovery, runDiscoveryChecks, runLandingChecks } from './discoveryBrowser';
+import { runLandingChecks } from './discoveryBrowser';
+import { completeDiscovery, runJourneyChecks } from './journeyBrowser';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
@@ -49,6 +50,7 @@ const server = await createServer(mergeConfig(config.config, {
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=false;export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function planIntakeTurn(){return {question:null,replacement:null,changes:[]};}
       export async function askDiscoveryArchitect(){throw new Error('Live architect unavailable in browser fixture');}
       export async function askLearningTutor(request){window.__AUDIT_TUTOR_REQUESTS__=[...(window.__AUDIT_TUTOR_REQUESTS__||[]),request];if(window.__AUDIT_TUTOR_ERROR__){const kind=window.__AUDIT_TUTOR_ERROR__;if(kind===true)throw new Error('Live AI is temporarily unavailable.');const entries={setup:[403,'SERVICE_DISABLED','ai/api-not-enabled'],'app-check':[401,'APP_CHECK_TOKEN_INVALID','ai/fetch-error'],quota:[429,'RESOURCE_EXHAUSTED','ai/fetch-error'],model:[404,'NOT_FOUND','ai/fetch-error']};const [status,reason,code]=entries[kind]||[500,'UNKNOWN','ai/fetch-error'];throw Object.assign(new Error('Provider rejected fixture request'),{code,customErrorData:{status,errorDetails:[{reason}]}});}return {text:'Tutor fixture: '+request.intent+' — '+(request.context.problemTitle||request.context.currentLesson||request.context.selectedDesign?.title||'topic'),model:'audit-model'};}
       export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('HeyTavo is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
@@ -229,7 +231,7 @@ async function qualityFlows(page: Page) {
 }
 
 try {
-  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
   for (const mode of onlyFlows ? ['populated'] : ['empty', 'malformed', 'populated']) {
@@ -257,10 +259,21 @@ try {
     const page = await context.newPage(); watch(page);
     if(process.env.AUDIT_FEATURE_ONLY==='1'){try{await runFeatureWorkspaceChecks(page,base);}catch(error){await page.screenshot({path:'.debug/feature-workspace/failure.png',fullPage:true});await writeFile('.debug/feature-workspace/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_GUIDE_ONLY==='1'){try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:'.debug/implementation-guide/failure.png',fullPage:true});await writeFile('.debug/implementation-guide/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
+    if (process.env.AUDIT_JOURNEY_ONLY === '1') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      try { await runJourneyChecks(page, base); }
+      catch (error) {
+        await page.screenshot({ path: '.debug/journey-failure.png', fullPage: true });
+        await writeFile('.debug/journey-failure.txt', await page.locator('body').innerText());
+        throw error;
+      }
+      await context.close();
+      break;
+    }
     if(productOnly){
       await page.goto(`${base}/?screen=create_project`);await ready(page,'create_project');
       await completeDiscovery(page,'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.','Notes Companion');
-      await page.getByRole('button',{name:'Looks Good — Build My Project',exact:true}).click();await ready(page,'build_guide');
+      await page.getByRole('button',{name:'Save project and blueprint',exact:true}).click();await page.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
       await runProductPlaybookChecks(page,base);try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:".debug/implementation-guide/failure.png",fullPage:true});await writeFile(".debug/implementation-guide/failure.txt",await page.locator("main").innerText());throw error;}await context.close();continue;
     }
     for (const id of ids) {
@@ -319,6 +332,7 @@ try {
       await page.locator('header select').selectOption('audit-alpha'); await ready(page, 'vibe_workspace');
       assert.equal(await page.locator('main textarea').first().inputValue(), '<main>Alpha draft only</main>');
       await page.goto(`${base}/?screen=roadmap`); await ready(page, 'roadmap');
+      await page.getByText('Engineering tasks', { exact: true }).click();
       await page.evaluate(() => Object.assign(window, { __AUDIT_SAVE_ERROR__: true }));
       const task = page.getByRole('button', { name: /^Mark .* as completed$/ }).first(); const label = await task.getAttribute('aria-label');
       await task.click(); await page.getByRole('alert').filter({ hasText: 'Could not save the roadmap. Please retry.' }).waitFor();
@@ -332,14 +346,15 @@ try {
       await page.getByRole('button',{name:'Approve Feature Plan',exact:true}).click();
       await page.getByText('Feature plan approved. Architecture and build tasks saved.',{exact:true}).waitFor();
       await page.goto(`${base}/?screen=roadmap`);await ready(page,'roadmap');
+      await page.getByText('Engineering tasks', { exact: true }).click();
       await page.getByRole('heading',{name:'Feature: Dark mode',exact:true}).waitFor();
       // Creation is exercised with a controlled model response and cloud write.
       await page.goto(`${base}/?screen=create_project`); await ready(page, 'create_project');
       await completeDiscovery(page, 'Track campus issues with owner-scoped tasks', 'Created in audit');
-      await page.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
-      await ready(page, 'build_guide');
+      await page.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
+      await page.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
       // Delete the selected project without falling back to an unrelated screen.
-      await page.locator('[data-screen-link="projects"]').click(); await ready(page, 'projects');
+      await page.goto(`${base}/?screen=projects`); await ready(page, 'projects');
       const created = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Created in audit', exact: true }) });
       await created.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete permanently' }).click();
@@ -354,9 +369,9 @@ try {
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
       await completeDiscovery(page, 'Track study goals while HeyTavo is temporarily unavailable', 'Fallback in audit');
-      await page.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
-      await ready(page,'build_guide');
-      await page.locator('[data-screen-link="projects"]').click(); await ready(page,'projects');
+      await page.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
+      await page.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
+      await page.goto(`${base}/?screen=projects`); await ready(page,'projects');
       const fallbackCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Fallback in audit',exact:true})});
       await fallbackCard.waitFor();
       await fallbackCard.getByRole('button',{name:'Delete',exact:true}).click();
@@ -388,7 +403,7 @@ try {
       assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
       assert.ok(await menu.evaluate(node=>node===document.activeElement),'Focus returns to the menu button');
       await menu.click();
-      await page.locator('[data-screen-link="projects"]').click(); await ready(page, 'projects');
+      await page.goto(`${base}/?screen=projects`); await ready(page, 'projects');
       await page.getByRole('button', { name: 'Notifications', exact: true }).click();
       await page.getByRole('dialog', { name: 'Notifications' }).waitFor();
       await page.getByRole('button', { name: 'Close notifications' }).click();
@@ -402,10 +417,8 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
       const discoveryPage = await context.newPage(); watch(discoveryPage);
-      await runDiscoveryChecks(discoveryPage, base, async mode => {
-        blueprintMode = mode;
-        await discoveryPage.evaluate(value => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: value }), mode);
-      });
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await runJourneyChecks(discoveryPage, base);
       await discoveryPage.close();
       const productPage = await context.newPage(); watch(productPage);
       await runProductPlaybookChecks(productPage, base);
@@ -414,6 +427,8 @@ try {
     }
     await context.close();
   }
+  if (process.env.AUDIT_JOURNEY_ONLY === '1') process.exitCode = 0;
+  else {
   // Sign-in destination restoration and storage restrictions are tested separately.
   const context = await browser.newContext();
   await context.addInitScript((fixtures) => { if (window.top === window.self) Object.assign(window, { __AUDIT_PROJECTS__: fixtures, __AUDIT_AUTH__: false }); }, fixtures);
@@ -451,7 +466,7 @@ try {
   const guestPage = await guest.newPage(); watch(guestPage);
   await runLandingChecks(guestPage, base);
   await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
-  await guestPage.locator('.engineer-copy').getByRole('button', { name: 'Open workspace', exact: true }).click();
+  await guestPage.locator('.engineer-nav').getByRole('button', { name: 'Open workspace', exact: true }).click();
   await ready(guestPage, 'login');
   assert.equal(await guestPage.evaluate(() => sessionStorage.getItem('devmentor_post_login_screen')), 'dashboard');
   await guestPage.getByRole('button', { name: /Google/ }).click();
@@ -466,14 +481,14 @@ try {
   await ready(guestPage, 'create_project');
   await completeDiscovery(guestPage, 'Personal developer portfolio', undefined, { features: 'Public work, biography, contact links' });
   assert.equal(await guestPage.evaluate(() => localStorage.getItem('__audit_cloud_projects')), null, 'Discovery does not write projects');
-  await guestPage.getByRole('button', { name: 'Sign in & generate blueprint', exact: true }).click();
+  await guestPage.getByRole('button', { name: 'Sign in to save project', exact: true }).click();
   await ready(guestPage, 'login');
   await guestPage.getByRole('button', { name: /Google/ }).click();
   await ready(guestPage, 'create_project');
-  await guestPage.getByRole('heading', { name: 'Here’s what I understand' }).waitFor();
-  assert.ok(await guestPage.getByText('Public work, biography, contact links', { exact: true }).count());
-  await guestPage.getByRole('button', { name: 'Looks Good — Build My Project', exact: true }).click();
-  await ready(guestPage, 'build_guide');
+  await guestPage.getByRole('heading', { name: 'Project brief' }).waitFor();
+  await guestPage.getByRole('listitem').filter({ hasText: 'contact links' }).waitFor();
+  await guestPage.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
+  await guestPage.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
   assert.equal(await guestPage.evaluate(() => JSON.parse(localStorage.getItem('__audit_cloud_projects') || '[]').length), 1);
   await guest.close();
   const restricted = await browser.newContext();
@@ -489,6 +504,7 @@ try {
   await mkdir('.debug', { recursive: true });
   await writeFile(onlyFlows ? '.debug/workspace-interactions.json' : '.debug/application-audit.json', JSON.stringify({ testedAt: new Date().toISOString(), screens: ids.length, results, errors, note: 'Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration.' }, null, 2));
   console.log(`Browser audit passed: ${onlyFlows ? 'focused interaction checks' : `${ids.length} screens, 3 project-data modes, 8 viewport widths`}, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
+  }
 } finally {
   await browser.close(); await server.close();
 }

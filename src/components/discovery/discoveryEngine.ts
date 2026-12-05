@@ -1,3 +1,4 @@
+import type { IntakePlan } from "./projectIntake";
 import type {
   ExperienceLevel,
   TargetPlatform,
@@ -55,6 +56,7 @@ export interface DiscoveryQuestion {
 }
 export interface DiscoveryDraft {
   version: 1;
+  intake?: IntakePlan;
   id: string;
   knownSkill?: SkillLevel;
   selections?: ToolSelections;
