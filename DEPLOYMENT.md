@@ -46,3 +46,12 @@ firebase deploy --only firestore:rules,firestore:indexes
 Buildpacks can use the repository directly because `npm run build` creates both `dist/` and `server.js`, and `npm start` runs the production Node server.
 
 After deploying, add the production domain to Firebase Authentication -> Settings -> Authorized domains.
+
+## Tavoworkbench Hosting site
+
+1. Run **Deploy HeyTavo to Firebase Hosting** with **publish_tavoworkbench** enabled. The workflow creates the Site ID in `devblueprint-ai-abk-1022` if needed, deploys the same build to both sites, and checks the new homepage and a project deep link.
+2. Add `tavoworkbench.web.app` in Firebase Authentication → Settings → Authorized domains. Add it to the production reCAPTCHA Enterprise key's allowed domains for Firebase App Check. Keep the existing hostname in both lists.
+3. Test Google sign-in and a project link on `https://tavoworkbench.web.app/`. For a release with the new canonical URL, set the GitHub Actions repository variable `HEY_TAVO_PUBLIC_SITE_URL` to `https://tavoworkbench.web.app/` and run the workflow again. Future production runs then publish to both sites.
+4. If the production code runner is enabled, add the new origin to its `ALLOWED_ORIGINS` while keeping the existing origin. If production sends email, set its `APP_BASE_URL` to the new verified origin when switching the canonical URL.
+
+Browser-only drafts belong to the origin where they were created. Keeping the original site online lets existing users return to their drafts during the transition.

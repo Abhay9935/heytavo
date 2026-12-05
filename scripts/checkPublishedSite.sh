@@ -30,13 +30,10 @@ curl --silent --show-error --fail --location --max-time 15 "$site/manifest.webma
 curl --silent --show-error --fail --location --max-time 15 "$site/favicon.svg" | grep -q 'aria-label="HeyTavo"'
 printf 'Verified the HeyTavo manifest and favicon over HTTPS.\n'
 
-if [[ "$site" != 'https://heytavo.web.app' ]]; then
-  candidate='https://heytavo.web.app/'
-  if status=$(curl --silent --show-error --location --max-time 15 --output "$tmp_dir/candidate.html" --write-out '%{http_code}' "$candidate"); then
-    if [[ "$status" == 404 ]] && grep -qi 'site not found' "$tmp_dir/candidate.html"; then
-      printf '::notice title=Branded Firebase hostname::%s returns Firebase Site Not Found (HTTP 404). Firebase must still confirm whether the site ID can be assigned to this project.\n' "$candidate"
-    else
-      printf '::notice title=Branded Firebase hostname::%s returned HTTP %s. This public response does not establish site ownership.\n' "$candidate" "$status"
-    fi
+if [[ "${PUBLISH_TAVOWORKBENCH:-false}" == true ]]; then
+  workbench_site='https://tavoworkbench.web.app'
+  if [[ "$site" != "$workbench_site" ]]; then
+    fetch_brand_page "$workbench_site/" "$tmp_dir/workbench.html"
   fi
+  fetch_brand_page "$workbench_site$deep_path" "$tmp_dir/workbench-deep.html"
 fi
