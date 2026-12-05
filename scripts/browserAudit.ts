@@ -15,7 +15,7 @@ import { createEmptyBlueprint } from '../src/data/emptyProject';
 import { screenRegistry, type CanonicalScreenId } from '../src/navigation/screenRegistry';
 
 const root = process.cwd();
-const port = 3300;
+const port = Number(process.env.AUDIT_PORT || 3300);
 const base = `http://127.0.0.1:${port}`;
 const fixtures = ['Alpha', 'Beta'].map((name, index) => ({
   ...generateCustomBlueprint(`Audit ${name}`, index ? 'A handmade goods shop' : 'Track campus issues', 'junior_coder', 'web_app', 'react_vite_tailwind'),
@@ -145,6 +145,7 @@ async function qualityFlows(page: Page) {
   await page.reload();await ready(page,'prompt_generator');await page.getByRole('heading',{name:'Saved prompt contracts'}).waitFor();
   assert.ok(await page.getByRole('button').filter({hasText:'Code / refactor: Improve one feature'}).count());
   await page.locator('[data-screen-link="roadmap"]').click();await ready(page,'roadmap');
+  await page.getByText('Engineering tasks', { exact: true }).click();
   await page.getByText('Owner access experiment',{exact:true}).waitFor();
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Send to HeyTavo Chat',exact:true}).first().click();await ready(page,'ai_copilot');
@@ -416,11 +417,19 @@ try {
       await page.getByText(/Prepared in HeyTavo/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await qualityFlows(page);
-      const discoveryPage = await context.newPage(); watch(discoveryPage);
-      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await runJourneyChecks(discoveryPage, base);
-      await discoveryPage.close();
+      const journeyContext = await browser.newContext();
+      await journeyContext.addInitScript((projects) => {
+        if (window.top === window.self) Object.assign(window, { __AUDIT_PROJECTS__: projects });
+      }, fixtures);
+      await journeyContext.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const discoveryPage = await journeyContext.newPage(); watch(discoveryPage);
+      try { await runJourneyChecks(discoveryPage, base); }
+      finally { await journeyContext.close(); }
       const productPage = await context.newPage(); watch(productPage);
+      await productPage.goto(`${base}/?screen=create_project`);
+      await completeDiscovery(productPage, 'I want a website for college students to upload notes, chat with Gemini, save progress, log in with Google, and deploy on Firebase. No payments.', 'Notes Companion');
+      await productPage.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
+      await productPage.getByRole('button', { name: 'View blueprint', exact: true }).waitFor();
       await runProductPlaybookChecks(productPage, base);
       await runImplementationGuideChecks(productPage, base);
       await productPage.close();
@@ -435,7 +444,7 @@ try {
   await context.route('**/api/**', (route) => route.fulfill({ json: { success: true } }));
   await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
   const page = await context.newPage(); watch(page);
-  await page.goto(`${base}/?screen=architecture_spec`); await ready(page, 'login');
+  await page.goto(`${base}/?screen=architecture_spec&project=audit-beta&item=legacy-feature`); await ready(page, 'login');
   for (const [width, height] of [[1366, 768], [820, 1180], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const layout = await page.locator('main[data-screen="login"]').evaluate((main) => {
@@ -456,6 +465,9 @@ try {
     else assert.equal(layout.stackGap, 20);
   }
   await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'architecture_spec');
+  assert.equal(new URL(page.url()).searchParams.get('project'), 'audit-beta');
+  assert.equal(new URL(page.url()).searchParams.get('item'), 'legacy-feature');
+  await page.getByRole('heading', { name: 'Blueprint', exact: true }).waitFor();
   await context.close();
   // The public CTA starts discovery immediately. Sign-in is deferred until save,
   // and this tab's guest answers must survive the authentication handoff.

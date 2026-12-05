@@ -150,6 +150,7 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
   ])
     assert.ok(prompt.includes(part), `Stuck context includes ${part}`);
   await page.goto(`${base}/?screen=project_overview`);
+  await page.getByText("Project details", { exact: true }).click();
   await page.locator('[data-dashboard-layout="learning"]').waitFor();
   assert.ok(
     await page.getByText(/describes the planned application/).count(),
