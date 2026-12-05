@@ -6,13 +6,17 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      authorize_tavoworkbench:
+        description: Add tavoworkbench.web.app to Firebase Google sign-in authorized domains
+        type: boolean
+        default: false
       publish_tavoworkbench:
         description: Create the tavoworkbench site if needed and publish to it
         type: boolean
         default: false
 
 concurrency:
-  group: firebase-hosting-live
+  group: ${{ inputs.authorize_tavoworkbench && 'firebase-auth-tavoworkbench' || 'firebase-hosting-live' }}
   cancel-in-progress: true
 
 permissions:
@@ -32,6 +36,7 @@ env:
 
 jobs:
   build_test_deploy:
+    if: ${{ !inputs.authorize_tavoworkbench }}
     name: Build, test, and deploy live
     runs-on: ubuntu-latest
     steps:
@@ -103,3 +108,18 @@ jobs:
 
       - name: Verify live HeyTavo and legacy deep link
         run: bash scripts/checkPublishedSite.sh
+
+  authorize_tavoworkbench:
+    if: inputs.authorize_tavoworkbench
+    name: Authorize Tavoworkbench in Firebase Authentication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEVBLUEPRINT_AI_ABK_1022 }}
+      - run: node scripts/authorizeTavoworkbench.mjs
