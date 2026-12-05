@@ -1,27 +1,24 @@
-import { previewColors, workspaceLayout } from '../previewLayout';
+import { workspaceLayout } from '../previewLayout';
 import { display } from './studioLayout';
+import { screenViewport } from './displayGeometry';
 import { portfolio } from '../tourContent';
 import { buildFrame } from './choreography';
-
-export function screenViewport(aspect: number) {
-  const w = Math.min(display.width, display.height * aspect);
-  return { w, h: w / aspect };
-}
 
 export function paintScreen(context: CanvasRenderingContext2D, progress: number, aspect: number) {
   const frame = buildFrame(progress);
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
   context.save();
+  context.fillStyle = '#181726';
+  context.fillRect(0, 0, width, height);
+
+  // Keep the artwork and the camera handoff inside the same unobstructed screen area.
+  const contentAspect = frame.blueprint ? aspect : 1280 / 800;
+  const rect = screenViewport(contentAspect);
+  const w = width * rect.w / display.width;
+  const h = height * rect.h / display.height;
+  context.translate((width - w) / 2, (height - h) / 2);
   if (frame.blueprint) {
-    // The camera flies into this exact rectangle of the physical display.
-    // Its aspect matches the viewport, which lets the live HTML take its place.
-    const rect = screenViewport(aspect);
-    const w = width * rect.w / display.width;
-    const h = height * rect.h / display.height;
-    context.fillStyle = previewColors.backdrop;
-    context.fillRect(0, 0, width, height);
-    context.translate((width - w) / 2, (height - h) / 2);
     const layout = workspaceLayout(aspect);
     context.scale(w / layout.width, h / layout.height);
     for (const item of layout.elements) {
@@ -45,8 +42,7 @@ export function paintScreen(context: CanvasRenderingContext2D, progress: number,
       }
     }
   } else {
-    const scale = width / 1280;
-    context.scale(scale, scale);
+    context.scale(w / 1280, h / 800);
     const rect = (x: number, y: number, w: number, h: number, color: string, radius = 0) => {
       context.fillStyle = color;
       context.beginPath();
@@ -59,7 +55,6 @@ export function paintScreen(context: CanvasRenderingContext2D, progress: number,
       context.textBaseline = 'top';
       context.fillText(value, x, y);
     };
-    rect(0, 0, 1280, 800, '#181726');
     rect(25, 96, 1230, 672, '#f0e9d9', 16);
     rect(25, 20, 1230, 56, '#2e2a40', 9);
     rect(45, 43, 10, 10, '#eaa59c', 5);

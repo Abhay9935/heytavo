@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Color, InstancedMesh, Object3D, type CanvasTexture, type Group } from 'three';
-import { deskFrontZ, deskY, display, keyboardY, keyOrigin, keyPitch, laptop, trackpadZ } from './studioLayout';
+import { deskFrontZ, deskY, display, keyboardY, keyOrigin, keyPitch, laptop, laptopBezel, trackpadZ } from './studioLayout';
 import { Box, type Surface } from './materials';
 
 const deskDepth = 1.98;
@@ -105,10 +105,9 @@ export function Laptop({ surface, texture, activeKey }: { surface: Surface; text
       <cylinderGeometry args={[.048, .048, 1.738, 24]} />
     </mesh>
     <group position={[0, display.hingeY, display.hingeZ]} rotation={[display.tilt, 0, 0]}>
-      <Box at={[0, display.height / 2 + .042, -.023]} size={[1.795, 1.165, .068]} material={metal} castShadow />
-      <Box at={[0, display.height / 2 + .042, .015]} size={[1.755, 1.12, .024]} material={black} />
-      <mesh position={[0, display.height / 2 + .036, .03]}>
-        <planeGeometry args={[display.width, display.height]} />
+      <Box at={[0, laptopBezel.y, -.023]} size={[1.795, 1.165, .068]} material={metal} castShadow />
+      <Box at={[0, laptopBezel.y, laptopBezel.z]} size={[laptopBezel.width, laptopBezel.height, laptopBezel.depth]} material={black} />
+      <mesh geometry={surface.display} position={[0, display.y, display.z]}>
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
       <mesh position={[0, 1.09, .029]} material={cyan}><circleGeometry args={[.01, 12]} /></mesh>

@@ -4,6 +4,8 @@ import {
   MeshPhysicalMaterial, MeshStandardMaterial, RGBAFormat, SphereGeometry, SRGBColorSpace,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundedBoxCorner } from './studioLayout';
+import { createDisplayGeometry } from './displayGeometry';
 
 const standard = (color: string, metalness: number, roughness: number) => new MeshStandardMaterial({ color, metalness, roughness });
 const lit = (color: string, intensity: number) => new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: .4 });
@@ -74,7 +76,8 @@ export function createSurface() {
   const reflections = createReflections();
   const walnut = createWalnut();
   return {
-    rounded: new RoundedBoxGeometry(1, 1, 1, 3, .16),
+    rounded: new RoundedBoxGeometry(1, 1, 1, 3, roundedBoxCorner),
+    display: createDisplayGeometry(),
     smooth: new SphereGeometry(1, 32, 24),
     reflections,
     walnut,

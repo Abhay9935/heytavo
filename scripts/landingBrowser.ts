@@ -2,11 +2,41 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { preview } from 'vite';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { screenRegistry } from '../src/navigation/screenRegistry';
 import { screenDemos, utilityDemos } from '../src/components/landing/tourContent';
 import { createArmPose, forearmLength, setArmPose, upperLength } from '../src/components/landing/engineer/armMotion';
 import { buildFrame } from '../src/components/landing/engineer/choreography';
-import { deskY } from '../src/components/landing/engineer/studioLayout';
+import { deskY, display, laptopBezel, roundedBoxCorner } from '../src/components/landing/engineer/studioLayout';
+import { createDisplayGeometry, screenViewport } from '../src/components/landing/engineer/displayGeometry';
+
+const material = new MeshBasicMaterial();
+const panel = new Mesh(createDisplayGeometry(), material);
+const bezel = new Mesh(new RoundedBoxGeometry(1, 1, 1, 3, roundedBoxCorner), material);
+bezel.scale.set(laptopBezel.width, laptopBezel.height, laptopBezel.depth);
+bezel.updateMatrixWorld();
+const ray = new Raycaster();
+const origin = new Vector3();
+const towardsDisplay = new Vector3(0, 0, -1);
+const hit = (mesh: Mesh, x: number, y: number) => {
+  ray.set(origin.set(x, y, 1), towardsDisplay);
+  return ray.intersectObject(mesh).length > 0;
+};
+
+const points = panel.geometry.getAttribute('position');
+for (let index = 0; index < points.count; index++) {
+  assert.ok(hit(bezel, points.getX(index), points.getY(index)), 'The textured display stays within its physical bezel');
+}
+assert.equal(hit(panel, display.width * .49, display.height * .49), false, 'The laptop display clips the old square corner');
+for (const aspect of [390 / 844, 768 / 1024, 1080 / 760, 1.6, 1920 / 1080, 2560 / 1080]) {
+  const { w, h } = screenViewport(aspect);
+  assert.ok(Math.abs(w / h - aspect) < 1e-8, 'The camera handoff retains the viewport aspect ratio');
+  assert.ok(hit(panel, w * .499, h * .499), `The ${aspect} workspace rectangle fits within the laptop display`);
+}
+panel.geometry.dispose();
+bezel.geometry.dispose();
+material.dispose();
 
 for (const side of [0, 1] as const) {
   const pose = createArmPose(side);
@@ -206,7 +236,7 @@ try {
   assert.equal(await fallback.locator('.engineer-canvas canvas').count(), 0);
   assert.equal(await fallback.locator('.engineer-tour-nav').getByRole('link').count(), 4);
   assert.deepEqual(errors, []);
-  console.log(`Landing audit passed: desktop and touch playback, reverse, resize, handoff, keyboard skip, two CTAs, two fallbacks, ${features.length} feature demos.`);
+  console.log(`Landing audit passed: desktop and touch playback, reverse, resize, rounded display fit, handoff, keyboard skip, two CTAs, two fallbacks, ${features.length} feature demos.`);
 } finally {
   await browser.close();
   await new Promise<void>((resolve, reject) => server.httpServer.close((error) => error ? reject(error) : resolve()));

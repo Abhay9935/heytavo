@@ -9,7 +9,8 @@ import { buildFrame, ease } from './choreography';
 import { Desk, Laptop } from './Desk';
 import { BoxGeometryContext, createSurface } from './materials';
 import { newArm, Robot, type ArmRig } from './Robot';
-import { paintScreen, screenViewport } from './screenTexture';
+import { paintScreen } from './screenTexture';
+import { screenViewport } from './displayGeometry';
 
 export type SceneDriver = { progress: number; invalidate: (() => void) | null };
 
@@ -23,8 +24,8 @@ type Props = {
 const up = new Vector3(0, 1, 0);
 const displayCenter = laptopPoint(new Vector3(
   0,
-  display.hingeY + (.036 + display.height / 2) * Math.cos(display.tilt) - .03 * Math.sin(display.tilt),
-  display.hingeZ + (.036 + display.height / 2) * Math.sin(display.tilt) + .03 * Math.cos(display.tilt),
+  display.hingeY + display.y * Math.cos(display.tilt) - display.z * Math.sin(display.tilt),
+  display.hingeZ + display.y * Math.sin(display.tilt) + display.z * Math.cos(display.tilt),
 ));
 const displayNormal = new Vector3(0, -Math.sin(display.tilt), Math.cos(display.tilt)).applyAxisAngle(up, laptop.yaw);
 const displayUp = new Vector3(0, Math.cos(display.tilt), Math.sin(display.tilt)).applyAxisAngle(up, laptop.yaw);
