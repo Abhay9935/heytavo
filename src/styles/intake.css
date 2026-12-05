@@ -70,9 +70,17 @@
 .intake-screen :is(button, textarea, select):focus-visible { outline: 2px solid #0083a0; outline-offset: 2px; }
 .intake-chat :is(button, textarea):focus-visible { outline-color: #7fe7fb; }
 .spatial-app[data-public-page="intake"] { background: #f3f6f8; }
-.spatial-app[data-public-page="intake"] > .spatial-header { background: #fbfdfe; color: #18304a; border-bottom: 1px solid #d6e3eb; backdrop-filter: none; }
-.spatial-app[data-public-page="intake"] .spatial-header .dm-logo-wordmark strong { color: #14283e; }
+.spatial-app[data-public-page="intake"] > .spatial-header {
+  --app-header-background: #fbfdfe;
+  --app-header-border: #d6e3eb;
+  --app-header-shadow: 0 3px 10px #1739550b;
+  color: #18304a;
+  backdrop-filter: none;
+}
+.spatial-app[data-public-page="intake"] .spatial-header [aria-label="HeyTavo home"] .text-white { color: #14283e; }
 .spatial-app[data-public-page="intake"] .spatial-header button:not([class*="gradient"]) { color: #23465d; background: #f1f6f9; border-color: #d5e3ea; }
+.spatial-app[data-public-page="intake"] .spatial-header [aria-label="HeyTavo home"] { background: none; }
+.spatial-app[data-public-page="intake"] .spatial-header [aria-label="New Project"] { background: #194bdf; color: #fff; box-shadow: none; }
 .intake-options { border: 1px solid var(--intake-line); border-radius: 8px; margin-bottom: 12px; padding: 10px 12px; background: #fff; }
 .intake-options summary { cursor: pointer; font-size: .9rem; font-weight: 730; }
 .intake-options-fields { display: grid; gap: 10px; margin-top: 10px; }
