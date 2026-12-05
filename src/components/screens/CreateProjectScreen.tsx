@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, Bot, ClipboardList, ExternalLink, X } from 'lucide-react';
-import type { Project, ScreenId } from '../../types/blueprint';
+import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
 import { generateBlueprintWithFirebaseAI, planIntakeTurn } from '../../firebase/aiLogicService';
@@ -61,6 +61,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const [changed, setChanged] = useState('');
   const [copied, setCopied] = useState('');
   const [created, setCreated] = useState<Project | null>(null);
+  const [reference, setReference] = useState<{ name: string; dataUrl: string }>();
+  const [readingReference, setReadingReference] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [restart, setRestart] = useState(false);
   const busy = useRef(false);
@@ -70,7 +72,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const sheet = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLDialogElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const prepared = useRef<{ draft: DiscoveryDraft; project: Project } | null>(null);
+  const prepared = useRef<{ draft: DiscoveryDraft; reference?: string; project: Project } | null>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -206,7 +208,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   }
 
   async function create() {
-    if (busy.current || !canReview(plan) || loading) return;
+    if (busy.current || !canReview(plan) || loading || readingReference) return;
     if (!owner) {
       saveDiscovery(draftWithIntake(draft, plan));
       session.setItem(handoffKey, '1');
@@ -217,7 +219,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     busy.current = true;
     setPending(true);
     setError('');
-    let project = prepared.current?.draft === draft ? prepared.current.project : undefined;
+    let project = prepared.current?.draft === draft && prepared.current.reference === reference?.dataUrl ? prepared.current.project : undefined;
     try {
       const approved = draftWithIntake(draft, plan);
       if (savedProject) {
@@ -244,7 +246,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         const timer = window.setTimeout(() => request.abort(), turnTimeout);
         let raw: Record<string, unknown> | undefined;
         try {
-          const params = discoveryRequest(approved);
+          const params = discoveryRequest(approved, reference?.dataUrl);
           const result = await generateBlueprintWithFirebaseAI({ ...params, idea: params.idea || plan.goal, signal: request.signal });
           if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
         } catch {
@@ -253,7 +255,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           window.clearTimeout(timer);
         }
         project = projectFromDiscovery(approved, owner, raw);
-        prepared.current = { draft, project };
+        prepared.current = { draft, reference: reference?.dataUrl, project };
       }
       setStatus('Saving the blueprint to your account…');
       if (new TextEncoder().encode(JSON.stringify(project.blueprint)).byteLength > 900_000) throw new Error('This blueprint is too large to save. Shorten the longest items and try again.');
@@ -269,6 +271,33 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       setPending(false);
       setStatus('');
     }
+  }
+
+  async function readReference(file?: File) {
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2.5 * 1024 * 1024) {
+      setError('Choose a PNG, JPEG, or WebP image under 2.5 MB.');
+      return;
+    }
+    setReadingReference(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      setReference({ name: file.name, dataUrl });
+      setError('');
+    } catch (cause) {
+      setError(userFacingError(cause, 'The design reference could not be read.'));
+    } finally {
+      setReadingReference(false);
+    }
+  }
+
+  function changeDetail(key: keyof DiscoveryDraft['details'], value: string) {
+    setDraft((previous) => ({ ...previous, details: { ...previous.details, [key]: value } }));
   }
 
   function saveEdit(event: FormEvent<HTMLFormElement>) {
@@ -300,13 +329,28 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         {!created && <button className="intake-paper-button intake-mobile-blueprint" type="button" onClick={openSheet}><ClipboardList size={17} aria-hidden="true" />View my blueprint</button>}
       </div>
     </header>
-    {restart && <div className="intake-restart" role="alert">Replace this unsaved chat and blueprint? <button type="button" className="intake-paper-button" onClick={() => setRestart(false)}>Keep planning</button><button type="button" className="intake-paper-button" onClick={() => { setDraft(newDiscovery()); setInput(''); setRetry(''); setError(''); setHelp(''); setAsked(null); setProposed(null); setRestart(false); }}>Replace draft</button></div>}
+    {restart && <div className="intake-restart" role="alert">Replace this unsaved chat and blueprint? <button type="button" className="intake-paper-button" onClick={() => setRestart(false)}>Keep planning</button><button type="button" className="intake-paper-button" onClick={() => { setDraft(newDiscovery()); setInput(''); setRetry(''); setError(''); setHelp(''); setAsked(null); setProposed(null); setReference(undefined); setRestart(false); }}>Replace draft</button></div>}
     {plan.stage === 'brief' && !asked && !created ? <div className="intake-brief-wrap">
       <label className="intake-project-name">Project name<input maxLength={120} value={draft.details.title} onChange={(event) => setDraft((previous) => ({ ...previous, details: { ...previous.details, title: event.target.value } }))} /></label>
+      <details className="intake-options">
+        <summary>Project preferences and design reference</summary>
+        <div className="intake-options-fields">
+          {([
+            ['designStyle', 'Look and feel'], ['colorPreference', 'Preferred colors'], ['inspiration', 'Inspiration'], ['deadline', 'Target deadline'],
+            ['frontendRequirements', 'Frontend requirements'], ['backendRequirements', 'Backend requirements'],
+            ['databaseRequirements', 'Data requirements'], ['securityRequirements', 'Security requirements'],
+          ] as const).map(([key, label]) => <label key={key}>{label}<input value={draft.details[key]} maxLength={1000} onChange={(event) => changeDetail(key, event.target.value)} /></label>)}
+          <label>Preferred stack<select value={draft.details.techStack} onChange={(event) => changeDetail('techStack', event.target.value as TechStackPreference)}>
+            <option value="">Use the recommendation</option><option value="react_vite_tailwind">React and Firebase</option><option value="nextjs_supabase">Next.js and Supabase</option><option value="mern_stack">React, Express and MongoDB</option><option value="python_fastapi_react">Python, FastAPI and React</option>
+          </select></label>
+          {!savedProject && <label>Design reference image<input type="file" key={reference?.name || 'empty'} accept="image/png,image/jpeg,image/webp" onChange={(event) => void readReference(event.target.files?.[0])} /></label>}
+          {reference && <div><span>{reference.name}</span> <button type="button" className="intake-paper-button" onClick={() => setReference(undefined)}>Remove image</button></div>}
+        </div>
+      </details>
       <IntakeBrief plan={plan} copied={copied} copy={() => { void copyTextSafely(briefText(plan)).then((success) => setCopied(success ? 'Brief copied.' : 'Clipboard unavailable. You can select and copy the brief.')); }} />
       <div className="intake-brief-actions">
         <button type="button" className="intake-paper-button" disabled={pending} onClick={() => update({ ...plan, stage: 'review' })}>Refine my plan</button>
-        <button className="intake-primary" type="button" disabled={pending || loading} onClick={() => void create()}>{savedProject ? 'Save blueprint changes' : owner ? 'Save project and blueprint' : 'Sign in to save project'}</button>
+        <button className="intake-primary" type="button" disabled={pending || loading || readingReference} onClick={() => void create()}>{savedProject ? 'Save blueprint changes' : owner ? 'Save project and blueprint' : 'Sign in to save project'}</button>
       </div>
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </div> : <div className="intake-layout">

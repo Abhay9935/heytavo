@@ -368,7 +368,7 @@ try {
       blueprintMode='unavailable';
       await page.goto(`${base}/?screen=create_project`); await ready(page,'create_project');
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'unavailable' }));
-      await completeDiscovery(page, 'Track study goals while HeyTavo is temporarily unavailable', 'Fallback in audit');
+      await completeDiscovery(page, 'Track study goals while HeyTavo is temporarily unavailable. Include a checklist to track study goals.', 'Fallback in audit');
       await page.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
       await page.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
       await page.goto(`${base}/?screen=projects`); await ready(page,'projects');

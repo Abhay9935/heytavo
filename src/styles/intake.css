@@ -4,7 +4,7 @@
 .intake-page-title h1, .intake-brief h2 { font-size: clamp(1.45rem, 3vw, 2.25rem); color: #132337; font-weight: 780; letter-spacing: -.04em; }
 .intake-page-title > button { display: none; }
 .intake-layout { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
-.intake-chat, .intake-paper { min-width: 0; display: flex; flex-direction: column; min-height: min(560px, 68dvh); height: max(465px, calc(var(--intake-viewport, 100dvh) - 160px)); border: 1px solid var(--intake-line); border-radius: 16px; overflow: hidden; }
+.intake-chat, .intake-paper { min-width: 0; display: flex; flex-direction: column; min-height: min(560px, 68dvh); height: max(465px, calc(var(--intake-viewport, 100dvh) - 195px)); border: 1px solid var(--intake-line); border-radius: 16px; overflow: hidden; }
 .intake-chat { background: #14253b; color: #eaf5fc; border-color: #2d435b; color-scheme: dark; }
 .intake-paper, .intake-brief, .intake-sheet, .intake-editor { background: var(--intake-paper); color: var(--intake-ink); color-scheme: light; }
 .intake-panel-heading { flex: none; margin: 0; min-height: 62px; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--intake-line); }
@@ -70,6 +70,15 @@
 .intake-screen :is(button, textarea, select):focus-visible { outline: 2px solid #0083a0; outline-offset: 2px; }
 .intake-chat :is(button, textarea):focus-visible { outline-color: #7fe7fb; }
 .spatial-app[data-public-page="intake"] { background: #f3f6f8; }
+.spatial-app[data-public-page="intake"] > .spatial-header { background: #fbfdfe; color: #18304a; border-bottom: 1px solid #d6e3eb; backdrop-filter: none; }
+.spatial-app[data-public-page="intake"] .spatial-header .dm-logo-wordmark strong { color: #14283e; }
+.spatial-app[data-public-page="intake"] .spatial-header button:not([class*="gradient"]) { color: #23465d; background: #f1f6f9; border-color: #d5e3ea; }
+.intake-options { border: 1px solid var(--intake-line); border-radius: 8px; margin-bottom: 12px; padding: 10px 12px; background: #fff; }
+.intake-options summary { cursor: pointer; font-size: .9rem; font-weight: 730; }
+.intake-options-fields { display: grid; gap: 10px; margin-top: 10px; }
+.intake-options-fields label { display: grid; gap: 4px; font-size: .85rem; }
+.spatial-app .intake-options-fields :is(input,select,textarea) { width: 100%; min-height: 42px; padding: 7px 9px; background: #fff !important; color: #14283e !important; border: 1px solid #b4c7d0 !important; border-radius: 7px; box-shadow: none; }
+
 @media (max-width: 760px) {
   .intake-page-title { gap: 8px; margin-bottom: 10px; }
   .intake-page-title > button { display: inline-flex; }

@@ -146,7 +146,10 @@ function readIdea(text: string, plan: IntakePlan): IntakePlan {
   const audience = text.match(/\b(?:audience\s*(?::|is)\s*|(?:website|site|app|tool|portal|dashboard|platform)\s+for\s+)([^;,.\n]+?)(?=\s+(?:to|who|with|that)\s|[;,.\n]|$)/i)?.[1]
     || text.match(/\b(?:want|help|let) ([\w -]{2,60}?) (?:to |)(?:book|browse|track|manage|find|see)\b/i)?.[1]
     || (/\bstudents\b/i.test(text) ? 'Students' : '');
-  const first = text.match(/\b(?:(?:must.have|agreed|core) features?\s*:|features?\s*:|(?:should |must )?include\b|(?:with|needs)\s+)(.+?)(?=\s*(?:[.!\n]|;\s*(?:later|phase)|\b(?:save|defer)\b|\blater\b|$))/i)?.[1];
+  const explicitScope = text.match(/\b(?:(?:must.have|agreed|core) features?\s*:|features?\s*:|(?:should |must )?include\b)\s*(.+?)(?=\s*(?:[.!\n]|;\s*(?:later|phase)|\b(?:save for later|defer)\b|\blater\b|$))/i)?.[1];
+  const actions = text.match(/\b(?:website|site|app|tool|portal|dashboard|platform)\s+for\s+[^.;]+?\s+to\s+([^.;\n]+)/i)?.[1];
+  const description = text.match(/\b(?:with|needs)\s+([^.;\n]+)/i)?.[1];
+  const first = explicitScope || actions || description;
   const later = text.match(/\b(?:save for later|later|phase two|defer)\s*[:,-]?\s+([^.!\n]+)/i)?.[1];
   let items = [...listItems(first || '', 'first'), ...listItems(later || '', 'later')]
     .reduce(putItem, plan.items);

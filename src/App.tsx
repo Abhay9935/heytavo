@@ -285,6 +285,13 @@ function AppContent() {
   const activeProject = (requiresScopedProject ? requestedProject : ownedProjects.find((project) => project.id === activeProjectId)
     || ownedProjects.find((project) => !project.archived) || ownedProjects[0]) || EMPTY_PROJECT;
   const hasActiveProject = isRealProject(activeProject);
+  const linkedProjectId = requiresScopedProject ? requestedProject?.id : undefined;
+
+  useEffect(() => {
+    if (!user?.uid || !linkedProjectId) return;
+    setActiveProjectId(linkedProjectId);
+    storage.setItem(`devmentor_active_project_id:${user.uid}`, linkedProjectId);
+  }, [user?.uid, linkedProjectId]);
 
   useEffect(() => {
     if (!user?.uid || !hasActiveProject) return;
@@ -534,8 +541,8 @@ function AppContent() {
   const isStandaloneScreen = screenRegistry[currentScreen].public;
 
   return (
-    <div className="spatial-app min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {currentScreen !== 'landing' && <SpatialBackground />}
+    <div data-public-page={currentScreen === 'create_project' ? 'intake' : undefined} className="spatial-app min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      {currentScreen !== 'landing' && currentScreen !== 'create_project' && <SpatialBackground />}
       {/* The landing page owns its floating public navigation. Workspace screens keep the existing Header unchanged. */}
       {currentScreen !== 'landing' && (
         <Header key={`header:${user?.uid || 'anonymous'}:${activeProject.id}`}
