@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, Bot, ClipboardList, ExternalLink, X } from 'lucide-react';
+import { ArrowUp, CalendarDays, PanelsTopLeft, ShoppingBag, Sparkles, ClipboardList, ExternalLink, X } from 'lucide-react';
 import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { createProjectWithBlueprint } from '../../firebase/firestoreService';
@@ -362,7 +362,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
 
   return <div className="intake-screen" ref={root}>
     <header className="intake-page-title">
-      <div><p>{savedProject ? savedProject.title : 'New project'}</p><h1>Plan your project</h1></div>
+      <div>{savedProject && <p>{savedProject.title}</p>}<h1>Plan your project</h1></div>
       <div className="intake-title-actions">
         {plan.goal && !savedProject && !created && <button className="intake-paper-button" type="button" disabled={pending} onClick={() => setRestart(true)}>Start over</button>}
         {!created && <button className="intake-paper-button intake-mobile-blueprint" type="button" onClick={openSheet}><ClipboardList size={17} aria-hidden="true" />View my blueprint</button>}
@@ -407,17 +407,32 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </div> : <div className="intake-layout">
       <section className="intake-chat" aria-label="Project conversation" aria-busy={pending}>
-        <header className="intake-panel-heading"><span className="intake-avatar"><Bot size={21} aria-hidden="true" /></span><h2>HeyTavo</h2></header>
+        <header className="intake-panel-heading">
+          <span className="intake-avatar"><Sparkles size={21} aria-hidden="true" /></span>
+          <h2>HeyTavo</h2>
+          <progress aria-label="Project questions answered" value={progress} max={requiredDiscoveryTurns} />
+          <span className="intake-progress-count">{progress}/{requiredDiscoveryTurns}</span>
+        </header>
         <div className="intake-transcript" ref={transcript} role="log" aria-label="Project messages" aria-live="polite">
           {plan.history.map((entry, index) => <div className="intake-exchange" key={index}>
             <p className="intake-message">{entry.question}</p>
             <p className="intake-message intake-answer">{entry.answer}</p>
             {entry.note && <p className="intake-message">{entry.note}</p>}
           </div>)}
-          {showInput && <div className="intake-question"><span className="intake-avatar"><Bot size={18} aria-hidden="true" /></span><div className="intake-question-copy">
+          {showInput && <div className="intake-question">
             {!asked && questionTopic && discoveryTopics[questionTopic] && <p className="intake-progress">Question {Math.min(progress + 1, requiredDiscoveryTurns)} of {requiredDiscoveryTurns} · {discoveryTopics[questionTopic]}</p>}
             <p className="intake-message">{currentQuestion}</p>
-          </div></div>}
+            {!plan.history.length && !asked && !plan.goal && <div className="intake-intro">
+              {[
+                { icon: CalendarDays, label: 'Booking app', idea: 'A booking app where clients can choose a service and reserve a time with ' },
+                { icon: PanelsTopLeft, label: 'Portfolio site', idea: 'A portfolio website to show my work and help potential clients contact me about ' },
+                { icon: ShoppingBag, label: 'Online store', idea: 'An online store where customers can browse, compare and order ' },
+              ].map(({icon: Icon, label, idea}) => <button type="button" key={label} disabled={pending || !!input.trim()} onClick={() => {
+                setInput(idea);
+                composer.current?.focus();
+              }}><Icon size={17} aria-hidden="true" />{label}</button>)}
+            </div>}
+          </div>}
           {!showInput && !created && <p className="intake-message">Your blueprint is ready to review. You can refine any item before saving the project.</p>}
           {created && <div className="intake-message">Your project is saved. <div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
             <a className="intake-text-button" href={projectLink(created, 'prompt_generator')}>Open build prompt</a>

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Copy } from "lucide-react";
 import type { GuidePrompt } from "../../project/implementationGuide";
 import { copyTextSafely } from "../../utils/copyText";
 export function GuidePromptCard({ prompt }: { prompt: GuidePrompt }) {
@@ -22,7 +23,7 @@ export function GuidePromptCard({ prompt }: { prompt: GuidePrompt }) {
           )
         }
       >
-        Copy AI prompt
+        <Copy size={16} aria-hidden="true" /> Copy AI prompt
       </button>
       <span role="status">{status}</span>
       <pre className="product-code" tabIndex={0}>

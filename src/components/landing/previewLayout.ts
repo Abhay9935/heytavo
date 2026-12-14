@@ -1,10 +1,10 @@
 import { portfolio } from './tourContent';
 
 export const previewColors = {
-  backdrop: '#f4f6fa', sidebar: '#14223b', panel: '#ffffff',
-  line: '#dbe3ee', ink: '#15243c', secondary: '#364962', muted: '#536781',
-  blue: '#1747c7', blueFill: '#eaf0ff', green: '#0b6349',
-  navInk: '#f2f6ff', navMuted: '#b6c7e3', navActive: '#25395d', navLine: '#344b70',
+  backdrop: '#0d0d17', sidebar: '#10101a', panel: '#1a1929',
+  line: '#313049', ink: '#f9f9ff', secondary: '#d9d8f3', muted: '#bfbccc',
+  blue: '#c3b3ff', blueFill: '#312950', green: '#7dd5c6',
+  navInk: '#f2f6ff', navMuted: '#b6b4cd', navActive: '#392f64', navLine: '#28283d',
 };
 
 type Rect = { kind: 'box'; x: number; y: number; width: number; height: number; fill: string; radius?: number; stroke?: string };

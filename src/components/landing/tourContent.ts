@@ -2,9 +2,6 @@ import type { CanonicalScreenId } from '../../navigation/screenRegistry';
 
 export const portfolio = {
   name: 'Studio North',
-  headline: 'Design for real life.',
-  project: 'Field Notes',
-  description: 'A digital field guide for getting outside.',
   step: 'Define the MVP',
   summary: 'Publish a portfolio with selected work, case studies, and a direct way to get in touch.',
   tasks: ['Design the portfolio home', 'Build the case study route', 'Verify the contact form'],

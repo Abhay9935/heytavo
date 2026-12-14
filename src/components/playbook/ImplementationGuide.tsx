@@ -1,4 +1,10 @@
 import React, { useId, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight, Boxes, CircleHelp, ClipboardList, FileCode2, FlaskConical,
+  Layers, LayoutDashboard, ListChecks, Network, PanelsTopLeft, Sparkles,
+  SquareTerminal, Wrench,
+} from "lucide-react";
+import { GuideHeading } from "./GuideHeading";
 import type { Project, ScreenId } from "../../types/blueprint";
 import type { ToolCategory } from "../../types/projectRequirements";
 import { applyProductPlan, getProductPlan } from "../../project/productPlan";
@@ -27,6 +33,17 @@ const tabs = [
   "Troubleshooting",
 ] as const;
 type Tab = (typeof tabs)[number] | "Workspace";
+const tabIcons = {
+  Overview: LayoutDashboard,
+  "Build Steps": ListChecks,
+  Tools: Wrench,
+  Architecture: Network,
+  Files: FileCode2,
+  "AI Prompt": SquareTerminal,
+  Testing: FlaskConical,
+  Troubleshooting: CircleHelp,
+  Workspace: PanelsTopLeft,
+};
 const workspaceLabels: Record<ImplementationArea, string> = {
   uiux: "Design library & visual workspace",
   frontend: "Component & route explorer",
@@ -148,59 +165,68 @@ export function ImplementationGuide({
     }
     onNavigate(areaInfo[target].screen);
   }
-  const HeaderTag = embedded ? "h3" : "h1";
+  const helper = guide.facts.find(([key]) => key === "AI helper")?.[1];
+  const finished = guide.tasks.length > 0 && guide.tasks.length === completed;
   const allTabs: Tab[] = children ? [...tabs, "Workspace"] : [...tabs];
+  function showView(view: Tab) {
+    setTab(view);
+    const button = document.getElementById(`${id}-tab-${allTabs.indexOf(view)}`);
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "nearest" });
+  }
   return (
     <section
       className={`product-workspace implementation-guide${embedded ? " implementation-embedded" : ""}`}
       data-implementation-area={area}
       aria-label={`${guide.title} implementation guide`}
     >
-      <header className="product-header">
-        <span className="product-kicker">
-          PROJECT IMPLEMENTATION GUIDE · {plan.requirements.userSkillLevel}
-        </span>
-        <HeaderTag>{guide.title} implementation guide</HeaderTag>
-        <p>
-          {project.title} · {guide.what}
-        </p>
-        <dl className="implementation-quick">
-          <div>
-            <dt>Selected approach</dt>
-            <dd>{guide.selected}</dd>
-          </div>
-          <div>
-            <dt>Recommended AI helper</dt>
-            <dd>{guide.facts.find(([k]) => k === "AI helper")?.[1]}</dd>
-          </div>
-        </dl>
-        <p className="product-note">
-          {guide.inScope
-            ? "Proposed build guidance from your approved requirements. Progress records what you mark complete; it is not automatic verification."
-            : "Outside the approved first-version scope. Keep this simple unless the requirements change."}
-        </p>
-        <div className="implementation-next">
-          <div>
-            <span className="product-kicker">WHAT SHOULD I DO NOW?</span>
+      <GuideHeading
+        area={area}
+        embedded={embedded}
+        title={`${guide.title} implementation guide`}
+        label={`${project.title} · ${plan.requirements.userSkillLevel}`}
+        aside={
+          <div className="implementation-next">
+            <span className="product-kicker">
+              {finished ? "Ready for review" : activeTask ? "Next task" : "Next step"}
+            </span>
             <strong>
-              {activeTask
-                ? activeTask.title
-                : guide.inScope
-                  ? "Review the approved contract before implementing."
-                  : "Continue building the primary user journey."}
+              {activeTask?.title ?? (guide.inScope
+                ? "Review the approved contract before implementing."
+                : "Continue building the primary user journey.")}
             </strong>
             {activeTask && (
-              <p>
-                {completed}/{guide.tasks.length} section tasks marked complete ·{" "}
-                {percent}%
-              </p>
+              <>
+                <div className="product-progress" aria-hidden="true">
+                  <span style={{ width: `${percent}%` }} />
+                </div>
+                <p>{completed}/{guide.tasks.length} section tasks marked complete · {percent}%</p>
+              </>
             )}
+            <button type="button" className="product-primary" onClick={startTask}>
+              {finished ? "Review in Guided Build" : activeTask ? "Start task in Guided Build" : "Open Guided Build"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
-          <button type="button" className="product-primary" onClick={startTask}>
-            {activeTask ? "Start task in Guided Build" : "Open Guided Build"}
-          </button>
-        </div>
-      </header>
+        }
+      >
+        <p>{guide.what}</p>
+        <dl className="implementation-quick">
+          <div>
+            <dt><Layers size={15} aria-hidden="true" />Stack</dt>
+            <dd>{guide.selected}</dd>
+          </div>
+          {helper && (
+            <div>
+              <dt><Sparkles size={15} aria-hidden="true" />AI helper</dt>
+              <dd>{helper}</dd>
+            </div>
+          )}
+        </dl>
+        {!guide.inScope && (
+          <p className="product-note">Outside the approved first version. Revisit this if the requirements change.</p>
+        )}
+      </GuideHeading>
       {error && (
         <div className="product-error" role="alert">
           {error}
@@ -212,39 +238,44 @@ export function ImplementationGuide({
         </p>
       )}
       <div
-        className="implementation-tabs"
+        className="implementation-tabs guide-tabs"
         role="tablist"
         aria-label={`${guide.title} guide views`}
       >
-        {allTabs.map((label, index) => (
-          <button
-            key={label}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${index}`}
-            aria-selected={tab === label}
-            aria-controls={`${id}-panel`}
-            tabIndex={tab === label ? 0 : -1}
-            onClick={() => setTab(label)}
-            onKeyDown={(e) => {
-              let next = index;
-              if (e.key === "ArrowRight") next = (index + 1) % allTabs.length;
-              else if (e.key === "ArrowLeft")
-                next = (index - 1 + allTabs.length) % allTabs.length;
-              else if (e.key === "Home") next = 0;
-              else if (e.key === "End") next = allTabs.length - 1;
-              else return;
-              e.preventDefault();
-              setTab(allTabs[next]);
-              document.getElementById(`${id}-tab-${next}`)?.focus();
-            }}
-          >
-            {label === "Workspace" ? workspaceLabels[area] : label}
-          </button>
-        ))}
+        {allTabs.map((label, index) => {
+          const Icon = tabIcons[label];
+          return (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${index}`}
+              aria-selected={tab === label}
+              aria-controls={`${id}-panel`}
+              tabIndex={tab === label ? 0 : -1}
+              onClick={() => setTab(label)}
+              onKeyDown={(e) => {
+                let next = index;
+                if (e.key === "ArrowRight") next = (index + 1) % allTabs.length;
+                else if (e.key === "ArrowLeft")
+                  next = (index - 1 + allTabs.length) % allTabs.length;
+                else if (e.key === "Home") next = 0;
+                else if (e.key === "End") next = allTabs.length - 1;
+                else return;
+                e.preventDefault();
+                setTab(allTabs[next]);
+                document.getElementById(`${id}-tab-${next}`)?.focus();
+              }}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {label === "Workspace" ? workspaceLabels[area] : label}
+            </button>
+          );
+        })}
       </div>
       <div
         className="implementation-panel"
+        data-guide-view={tab}
         id={`${id}-panel`}
         role="tabpanel"
         aria-labelledby={`${id}-tab-${allTabs.indexOf(tab)}`}
@@ -254,17 +285,22 @@ export function ImplementationGuide({
           <>
             <div className="implementation-grid">
               <article className="product-card">
-                <h2>Understand this part</h2>
-                <p>{guide.what}</p>
-                <h3>Why this project needs it</h3>
+                <h2><Boxes size={20} aria-hidden="true" />Why this matters</h2>
                 <p>{guide.why}</p>
+                {children && (
+                  <button className="guide-open" type="button" onClick={() => showView("Workspace")}>
+                    <PanelsTopLeft size={16} aria-hidden="true" />
+                    {workspaceLabels[area]}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                )}
                 <details>
                   <summary>Why this approach?</summary>
                   <p>{guide.rationale}</p>
                 </details>
               </article>
               <article className="product-card">
-                <h2>Quick overview</h2>
+                <h2><ClipboardList size={20} aria-hidden="true" />Project details</h2>
                 <dl className="implementation-facts">
                   {guide.facts
                     .filter(
@@ -309,17 +345,12 @@ export function ImplementationGuide({
                 )}
               </ol>
               <div className="product-actions">
-                <button type="button" onClick={() => setTab("Build Steps")}>
+                <button type="button" onClick={() => showView("Build Steps")}>
                   Explore build steps
                 </button>
-                <button type="button" onClick={() => setTab("AI Prompt")}>
+                <button type="button" onClick={() => showView("AI Prompt")}>
                   Get a project prompt
                 </button>
-                {children && (
-                  <button type="button" onClick={() => setTab("Workspace")}>
-                    {workspaceLabels[area]}
-                  </button>
-                )}
               </div>
             </article>
             <details>
@@ -554,7 +585,7 @@ export function ImplementationGuide({
             <h3>Definition of done</h3>
             <List items={guide.done} />
             {children && (
-              <button type="button" onClick={() => setTab("Workspace")}>
+              <button type="button" onClick={() => showView("Workspace")}>
                 {workspaceLabels[area]}
               </button>
             )}
@@ -588,8 +619,7 @@ export function ImplementationGuide({
       </div>
       <footer className="implementation-footer">
         <p>
-          Next section: {areaInfo[guide.nextArea].title}. Keep its contracts
-          consistent with the current stack.
+          Continue to {areaInfo[guide.nextArea].title} to review how it fits your stack.
         </p>
         <button type="button" onClick={() => openArea(guide.nextArea)}>
           Open {areaInfo[guide.nextArea].title} →

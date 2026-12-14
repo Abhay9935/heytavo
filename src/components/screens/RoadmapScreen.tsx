@@ -121,9 +121,9 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
             <MapPin className="w-4 h-4" />
             <span>Screen 11 of 14</span>
           </div>
-          <h1 className="text-xl font-bold text-ui-ink tracking-tight mt-1">
+          <h2 className="text-xl font-bold text-ui-ink tracking-tight mt-1">
             Development Milestone Roadmap
-          </h1>
+          </h2>
           <p className="text-xs text-ui-muted">
             Step-by-step phased engineering tasks with deliverables, time estimates, and beginner pitfall traps.
           </p>

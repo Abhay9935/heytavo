@@ -351,11 +351,11 @@ export async function runLandingChecks(page: Page, base: string) {
     assert.equal(layout.ctasOverlap, false, `CTA overlap at ${width}`);
     assert.equal(layout.ctasFit, true, `Opening CTAs visible at ${width}`);
     assert.ok(layout.nextTop >= height - 1, `Opening shot fits ${width}×${height}`);
-    assert.equal(await page.locator(".engineer-canvas canvas").count(), 0, "Reduced motion uses the poster");
+    assert.equal(await page.locator("#top canvas, #top video").count(), 0, "The opening uses static artwork");
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.keyboard.press("Tab");
-  assert.equal(await page.locator(":focus").innerText(), "Skip animation");
+  assert.equal(await page.locator(":focus").innerText(), "Skip to product tour");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => location.hash === "#workflow" && window.scrollY > 0);
   assert.equal(await page.locator("#workflow").evaluate((node) => node === document.activeElement), true);

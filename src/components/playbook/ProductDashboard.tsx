@@ -18,7 +18,7 @@ export function ProductDashboard({
     <div className="product-workspace" data-dashboard-layout={c.layout}>
       <header className="product-header">
         <span className="product-kicker">{r.domain} · PROJECT WORKSPACE</span>
-        <h1>{project.title}</h1>
+        <h2>{project.title}</h2>
         <p>{c.primaryGoal}</p>
         <div className="product-actions">
           <button

@@ -118,7 +118,7 @@ const LegacyBuildGuide: React.FC<Props> = ({ project, onNavigate }) => {
         <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-end">
           <div className="min-w-0">
             <div className="text-[10px] uppercase tracking-[.24em] text-ui-accent-secondary">BUILD WITH HeyTavo · PROJECT EXECUTION SYSTEM</div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-ui-ink mt-2 break-words">From blueprint to a working {project.title}.</h1>
+            <h2 className="text-3xl sm:text-4xl font-bold text-ui-ink mt-2 break-words">From blueprint to a working {project.title}.</h2>
             <p className="text-xs sm:text-sm text-ui-muted mt-3 leading-6 max-w-3xl">Every step tells you what to build, why it matters, where to work, how to do it, which AI/tool helps, what prompt to use, what result to expect, how to verify it, and what to do when it fails.</p>
           </div>
           <div className="grid grid-cols-3 gap-2 min-w-0 lg:min-w-[330px]">

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BookOpen, CheckCircle2, Circle, LayoutDashboard, ListChecks } from "lucide-react";
+import { GuideHeading } from "./GuideHeading";
 import type { Project, ScreenId } from "../../types/blueprint";
 import type {
   ProductPlan,
@@ -185,7 +187,9 @@ function GuidedBuild({
               className={t.completed ? "product-task-complete" : ""}
               onClick={() => select(t.id)}
             >
-              {t.completed ? "✓ " : ""}
+              {t.completed
+                ? <CheckCircle2 size={16} aria-label="Completed" />
+                : <Circle size={16} aria-hidden="true" />}
               {t.title}
             </button>
           ))}
@@ -666,37 +670,42 @@ export function ProjectPlaybook({
   }
   return (
     <div className="product-workspace">
-      <header className="product-header">
-        <span className="product-kicker">
-          FROM REQUIREMENTS TO VERIFIED SOFTWARE
-        </span>
-        <h1>Project Build Playbook</h1>
-        <p>
-          {project.title} · {r.primaryGoal}
-        </p>
+      <GuideHeading
+        area="playbook"
+        label={project.title}
+        title="Project Build Playbook"
+        aside={
+          <dl className="playbook-metrics">
+            <div><dt>Sections</dt><dd>{sections.length}</dd></div>
+            <div><dt>Build tasks</dt><dd>{plan.tasks.length}</dd></div>
+            <div><dt>Tools</dt><dd>{plan.decisions.length}</dd></div>
+          </dl>
+        }
+      >
+        <p>{r.primaryGoal}</p>
         <p className="product-note">
           {plan.generatedFrom === "saved-blueprint"
-            ? "Derived from your saved blueprint. Existing project data stays unchanged until you explicitly save a tool or progress update."
-            : "Your approved discovery drives this plan, the workspace contracts and every coding prompt."}
+            ? "Based on your saved blueprint. Changes apply when you update tools or progress."
+            : "Your approved requirements shape the plan and coding prompts."}
         </p>
-      </header>
+      </GuideHeading>
       <div className="product-mode-tabs">
         <button
           type="button"
           aria-pressed={mode === "playbook"}
           onClick={() => setMode("playbook")}
         >
-          Explore the playbook
+          <BookOpen size={16} aria-hidden="true" /> Explore the playbook
         </button>
         <button
           type="button"
           aria-pressed={mode === "guided"}
           onClick={() => setMode("guided")}
         >
-          Guided Build Mode
+          <ListChecks size={16} aria-hidden="true" /> Guided Build Mode
         </button>
         <button type="button" onClick={() => onNavigate("dashboard")}>
-          Project dashboard
+          <LayoutDashboard size={16} aria-hidden="true" /> Project dashboard
         </button>
       </div>
       {error && (
@@ -729,7 +738,7 @@ export function ProjectPlaybook({
           </nav>
           <section className="product-card" aria-label={active}>
             <span className="product-kicker">
-              {String(sections.indexOf(active) + 1).padStart(2, "0")} / 18
+              Section {String(sections.indexOf(active) + 1).padStart(2, "0")} / {sections.length}
             </span>
             <h2>{active}</h2>
             {content}

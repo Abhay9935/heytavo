@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Rocket, Settings, X } from 'lucide-react';
+import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Pin, PinOff, Rocket, Settings, WandSparkles, X } from 'lucide-react';
+import { storage } from '../utils/browserStorage';
+import { useAuth } from '../firebase/authContext';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { screenLabels, type CanonicalScreenId } from '../navigation/screenRegistry';
 import { workspaceModules } from '../navigation/workspaceNavigation';
@@ -23,6 +25,19 @@ const moduleIcons = {
 };
 
 export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile }: SidebarProps) {
+  const { user } = useAuth();
+  const pinKey = `heytavo_pins:${user?.uid ?? 'guest'}`;
+  const [pins, setPins] = useState<CanonicalScreenId[]>(() => {
+    const saved = storage.getItem(pinKey);
+    if (saved === null) return ['prompt_generator', 'feature_builder', 'testing'];
+    return saved.split(',').filter((id): id is CanonicalScreenId => Object.hasOwn(screenLabels, id));
+  });
+  const pinned = pins.includes(currentScreen);
+  const togglePin = () => {
+    const next = pinned ? pins.filter(id => id !== currentScreen) : [...pins, currentScreen];
+    setPins(next);
+    storage.setItem(pinKey, next.join(','));
+  };
   const asideRef = useRef<HTMLElement>(null);
   const closeRef = useRef(onCloseMobile);
   closeRef.current = onCloseMobile;
@@ -72,6 +87,7 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
           </button>
         </div>
         <nav aria-label="Workspace sections">
+          <div className="rail-caption">Workspace</div>
           {workspaceModules.map(({ id, screens }) => {
             const Icon = moduleIcons[id];
             const hasChildren = screens.length > 0;
@@ -110,6 +126,18 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
             );
           })}
           <div className="rail-divider">
+            <div className="rail-caption">Pinned
+              <button onClick={togglePin} className="rail-pin" aria-label={`${pinned ? 'Unpin' : 'Pin'} ${screenLabels[currentScreen]}`} title={`${pinned ? 'Unpin' : 'Pin'} ${screenLabels[currentScreen]}`}>
+                {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                {pinned ? 'Unpin page' : 'Pin page'}
+              </button>
+            </div>
+            {pins.map(id => <button key={id} className="rail-link pin-link" onClick={() => navigate(id)} aria-current={currentScreen === id ? 'page' : undefined} aria-label={`Shortcut to ${screenLabels[id]}`}>
+              <span aria-hidden="true" />{screenLabels[id]}
+            </button>)}
+            {!pins.length && <p className="px-3 text-xs text-ui-muted">Pin a page to keep it here.</p>}
+          </div>
+          <div className="rail-divider">
             <div className="rail-row" data-current={currentScreen === 'settings'}>
               <button data-screen-link="settings" onClick={() => navigate('settings')} aria-current={currentScreen === 'settings' ? 'page' : undefined} className="rail-link">
                 <Settings className="size-[18px]" aria-hidden="true" /> Settings
@@ -117,6 +145,9 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
             </div>
           </div>
         </nav>
+        <button className="rail-release" onClick={() => navigate('whats_new')}>
+          <WandSparkles size={16} /> What’s new <ChevronRight size={14} />
+        </button>
       </aside>
     </>
   );

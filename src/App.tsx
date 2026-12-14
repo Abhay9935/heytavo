@@ -155,12 +155,14 @@ function AppContent() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const theme = storage.getItem('devmentor_theme') || 'light';
+    const theme = storage.getItem('devmentor_theme') || 'dark';
     const resolvedTheme = theme === 'system'
       ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : theme;
     root.dataset.devmentorTheme = resolvedTheme;
-    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'cyan';
+    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'violet';
+    root.dataset.devmentorCompactNav = storage.getItem('devmentor_compact_navigation') || 'off';
+    root.dataset.devmentorDensity = storage.getItem('devmentor_density') || 'comfortable';
     root.classList.toggle('manual-reduced-motion', storage.getItem('devmentor_spatial_motion') === 'off');
     const fontScale = storage.getItem('devmentor_font_scale') || 'medium';
     root.style.fontSize = fontScale === 'small' ? '14px' : fontScale === 'large' ? '18px' : '16px';
@@ -171,6 +173,7 @@ function AppContent() {
   const [activeProjectId, setActiveProjectId] = useState<string>('');
   const [projectsLoadedForUser, setProjectsLoadedForUser] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(() => storage.getItem('heytavo_sidebar') === 'hidden');
   const [isSidebarMobileOpen, setIsSidebarMobileOpen] = useState(false);
   const [redirectNotice, setRedirectNotice] = useState<string | undefined>(undefined);
   const [projectsOwner, setProjectsOwner] = useState<string | null>(null);
@@ -552,6 +555,11 @@ function AppContent() {
           allProjects={userProjects}
           onSelectProject={handleSelectProject}
           onOpenExport={() => setIsExportOpen(true)}
+          sidebarHidden={sidebarHidden}
+          onToggleDesktop={() => {
+            storage.setItem('heytavo_sidebar', sidebarHidden ? 'shown' : 'hidden');
+            setSidebarHidden(!sidebarHidden);
+          }}
           isSidebarOpen={isSidebarMobileOpen}
           onToggleSidebarMobile={() => setIsSidebarMobileOpen((prev) => !prev)}
         />
@@ -575,9 +583,9 @@ function AppContent() {
           </WorkspaceErrorBoundary>
         </main>
       ) : (
-        <div className="app-shell">
+        <div className="app-shell" data-focus={sidebarHidden}>
           {/* Dashboard Sidebar */}
-          <Sidebar
+          <Sidebar key={user?.uid}
             currentScreen={currentScreen}
             onNavigate={navigateTo}
             isOpenMobile={isSidebarMobileOpen}

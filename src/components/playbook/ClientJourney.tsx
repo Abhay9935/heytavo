@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, FileStack, Flag,
+  Layers, LayoutDashboard, Link2, Map as RoadmapIcon, MessageCircle, Pencil, Sparkles, Terminal, Users,
+} from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 import { getProductPlan } from '../../project/productPlan';
 import {
@@ -21,10 +25,10 @@ interface Props {
 }
 
 const links = [
-  ['overview', 'project_overview', 'Overview'],
-  ['blueprint', 'architecture_spec', 'Blueprint'],
-  ['prompt', 'prompt_generator', 'Build prompt'],
-  ['roadmap', 'roadmap', 'Roadmap'],
+  ['overview', 'project_overview', 'Overview', LayoutDashboard],
+  ['blueprint', 'architecture_spec', 'Blueprint', Layers],
+  ['prompt', 'prompt_generator', 'Build prompt', Terminal],
+  ['roadmap', 'roadmap', 'Roadmap', RoadmapIcon],
 ] as const;
 
 export function ClientJourney({ page, project, onSave, children }: Props) {
@@ -90,11 +94,19 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
     return !!saved && saved.source !== promptFor(project, milestone).source;
   };
   const staleMilestones = milestones.filter(stale);
+  const completed = milestones.filter((item) => ['verified', 'previously completed'].includes(milestoneStatus(state, item))).length;
+  const progress = milestones.length ? Math.round(completed * 100 / milestones.length) : 0;
+  const milestoneProgress = <div className="journey-progress">
+    <div><Flag size={16} aria-hidden="true" /> Milestones <strong>{progress}%</strong></div>
+    <div className="journey-track" aria-hidden="true"><div style={{ width: `${progress}%` }}/></div>
+    <span>{milestones.length ? `${completed} of ${milestones.length} completed` : 'No milestones yet'}</span>
+  </div>;
+
   return <section className="client-journey">
     <nav aria-label="Project navigation" className="journey-nav">
-      {links.map(([id, screen, label]) => <a key={id} aria-current={page === id ? 'page' : undefined} href={projectLink(project, screen)}>{label}</a>)}
-      <a href={projectLink(project, 'create_project')}>Project chat</a>
-      <button type="button" onClick={() => void share()}>Copy project link</button>
+      {links.map(([id, screen, label, Icon]) => <a key={id} aria-current={page === id ? 'page' : undefined} href={projectLink(project, screen)}><Icon size={16} aria-hidden="true" />{label}</a>)}
+      <a href={projectLink(project, 'create_project')}><MessageCircle size={16} aria-hidden="true" />Project chat</a>
+      <button type="button" onClick={() => void share()}><Link2 size={16} aria-hidden="true" />Copy project link</button>
     </nav>
     {notice && <p role="status" className="journey-status">{notice}</p>}
     {error && <p role="alert" className="journey-error">{error}</p>}
@@ -104,27 +116,66 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         {staleMilestones.map((item) => <li key={item.id}><a href={projectLink(project, 'roadmap', item.id)}>{item.title} prompt</a></li>)}
       </ul>
     </section>}
-    {page === 'overview' && <header className="journey-card">
-      <h1>{project.title}</h1><p>{primaryGoal || project.appIdea}</p>
-      {current && <><h2>Current milestone</h2><p>{current.title}</p></>}
-      {state.checkpoint?.issue && <p className="journey-error">Last issue: {state.checkpoint.issue}</p>}
-      <div className="journey-actions">
-        {current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
-          : <a href={projectLink(project, 'roadmap')}>Review milestones</a>}
-        {open[0] && <a href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>}
+    {page === 'overview' && <>
+      <header className="journey-card journey-hero">
+        <div className="journey-heading">
+          <div>
+            <span className="journey-kicker"><LayoutDashboard size={16} aria-hidden="true" /> Project overview</span>
+            <h1>{project.title}</h1><p>{primaryGoal || project.appIdea}</p>
+          </div>
+          {milestoneProgress}
+        </div>
+        <div className="journey-next">
+          <div>
+            <h2>{current ? 'Current milestone' : 'Project roadmap'}</h2>
+            <p>{current?.title || (milestones.length ? 'All milestones completed' : 'Plan your first release')}</p>
+          </div>
+          <div className="journey-actions">
+            {current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building <ArrowRight size={16} aria-hidden="true" /></a>
+              : <a href={projectLink(project, 'roadmap')}>Review milestones</a>}
+            {open[0] && <a href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>}
+          </div>
+        </div>
+        {state.checkpoint?.issue && <p className="journey-error">Last issue: {state.checkpoint.issue}</p>}
+      </header>
+      <div className="journey-shortcuts">
+        <a className="journey-card" href={projectLink(project, 'architecture_spec')}>
+          <Layers size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
+          <h2>First release</h2>
+          <p>{mustHaveFeatures.length} {mustHaveFeatures.length === 1 ? 'feature' : 'features'} · {open.length} open {open.length === 1 ? 'decision' : 'decisions'}</p>
+        </a>
+        <a className="journey-card" href={projectLink(project, 'prompt_generator')}>
+          <Terminal size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
+          <h2>Project prompt</h2>
+          <p>{state.buildTool ? `Build with ${state.buildTool.name}` : 'Choose your AI tool'}</p>
+        </a>
+        <a className="journey-card" href={projectLink(project, 'ai_copilot')}>
+          <Sparkles size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
+          <h2>Ask HeyTavo</h2>
+          <p>Get help with this project</p>
+        </a>
       </div>
-    </header>}
+    </>}
     {page === 'blueprint' && <>
-      <header className="journey-card">
-        <h1>Blueprint</h1><p>{primaryGoal || project.appIdea}</p>
-        {targetUsers.length > 0 && <p><strong>Intended users</strong> {targetUsers.join(', ')}</p>}
-        <div className="journey-actions">{capacity ? <button type="button" className="journey-primary" onClick={() => review(capacity.id, capacity.text)}>Answer the booking question</button>
-          : <button type="button" className="journey-primary" onClick={() => setPrompt({})}>Generate full project prompt</button>}</div>
+      <header className="journey-card journey-hero">
+        <div className="journey-heading">
+          <div>
+            <span className="journey-kicker"><Layers size={16} aria-hidden="true" /> {project.title}</span>
+            <h1>Blueprint</h1><p>{primaryGoal || project.appIdea}</p>
+          </div>
+          {targetUsers.length > 0 && <div className="journey-audience">
+            <strong><Users size={16} aria-hidden="true" /> Intended users</strong><p>{targetUsers.join(', ')}</p>
+          </div>}
+        </div>
+        <div className="journey-actions">
+          {capacity ? <button type="button" className="journey-primary" onClick={() => review(capacity.id, capacity.text)}>Answer the booking question</button>
+            : <button type="button" className="journey-primary" onClick={() => setPrompt({})}><Sparkles size={16} aria-hidden="true" />Generate full project prompt</button>}
+          <a href={projectLink(project, 'prompt_generator')}>Open your build prompt and tool settings <ArrowUpRight size={15} aria-hidden="true" /></a>
+        </div>
         {prompt && !prompt.milestone && <PromptEditor project={project} busy={waiting} save={persist} close={() => setPrompt(null)} />}
-        <p><a href={projectLink(project, 'prompt_generator')}>Open your build prompt and tool settings</a></p>
       </header>
       {open.length > 0 && <section className="journey-card">
-        <h2>Open questions and pending decisions</h2>
+        <h2><CircleHelp size={18} aria-hidden="true" /> Open questions and pending decisions</h2>
         <ul className="journey-list">{open.map((item) => <li id={item.id} key={item.id}>
           <p>{item.text}</p><div className="journey-actions">
             <span>{item.suggested ? 'Proposed change' : 'Open decision'}</span>
@@ -133,15 +184,15 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         </li>)}</ul>
       </section>}
       <section className="journey-card">
-        <h2>First release</h2>
+        <h2><FileStack size={19} aria-hidden="true" /> First release</h2>
         {!mustHaveFeatures.length && <p>Confirm a feature before implementation.</p>}
         <ul className="journey-list">{mustHaveFeatures.map((feature) => {
           const related = milestones.filter((milestone) => milestone.featureId === feature.id);
           return <li id={feature.id} key={feature.id}>
-            <h3>{feature.name}</h3><p>{feature.outcome !== feature.name && feature.outcome}</p>
+            <h3>{feature.name}</h3>{feature.outcome !== feature.name && <p>{feature.outcome}</p>}
             <div className="journey-actions"><span>{feature.origin === 'imported' ? 'From saved blueprint' : 'Confirmed requirement'}</span>
               {related.length ? related.map((milestone) => <a key={milestone.id} href={projectLink(project, 'roadmap', milestone.id)}>{milestone.title === feature.name ? 'View milestone' : milestone.title}</a>) : <span>Not scheduled yet</span>}
-              <button type="button" onClick={() => review(feature.id, feature.name)}>Request a change</button>
+              <button type="button" onClick={() => review(feature.id, feature.name)}><Pencil size={14} aria-hidden="true" />Request a change</button>
             </div>
           </li>;
         })}</ul>
@@ -153,10 +204,15 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         }}
         accept={async (item) => { if (await persist(approveDecision(project, item), 'Confirmed requirement updated.')) closeReview(); }} />}
     </>}
-    {page === 'prompt' && <section className="journey-card">
-      <h1>Master build prompt</h1>
-      {state.buildTool && <p>Build tool: <strong>{state.buildTool.name}</strong></p>}
-      {!choosingTool && <div className="journey-actions"><button type="button" onClick={() => setChoosingTool(true)}>{state.buildTool ? 'Change AI tool' : 'Choose an AI tool'}</button></div>}
+    {page === 'prompt' && <section className="journey-card journey-hero">
+      <div className="journey-heading">
+        <div>
+          <span className="journey-kicker"><Terminal size={16} aria-hidden="true" /> {project.title}</span>
+          <h1>Master build prompt</h1>
+          <p>{state.buildTool ? <>Build tool: <strong>{state.buildTool.name}</strong></> : 'Choose a tool to turn your blueprint into project instructions.'}</p>
+        </div>
+        {!choosingTool && <div className="journey-actions"><button type="button" className="journey-primary" onClick={() => setChoosingTool(true)}>{state.buildTool ? 'Change AI tool' : 'Choose an AI tool'} <ChevronRight size={15} aria-hidden="true" /></button></div>}
+      </div>
       {choosingTool && <BuildToolPicker goal={primaryGoal || project.appIdea} initialName={state.buildTool?.name}
         experience={plan.requirements.userSkillLevel} context={state.buildTool?.context || 'unknown'} busy={waiting}
         onCancel={() => setChoosingTool(false)}
@@ -164,12 +220,19 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
       {(state.buildTool || state.prompts.project) && <PromptEditor project={project} busy={waiting} save={persist} />}
     </section>}
     {page === 'roadmap' && <>
-      <header className="journey-card"><h1>Roadmap</h1><p>{primaryGoal || project.appIdea}</p>
-        {current && <p><strong>Current milestone</strong> {current.title}</p>}
+      <header className="journey-card journey-hero">
+        <div className="journey-heading">
+          <div>
+            <span className="journey-kicker"><RoadmapIcon size={16} aria-hidden="true" /> {project.title}</span>
+            <h1>Roadmap</h1><p>{primaryGoal || project.appIdea}</p>
+          </div>
+          {milestoneProgress}
+        </div>
+        {current && <p className="journey-current"><strong>Current milestone</strong> {current.title}</p>}
         {state.checkpoint?.lastCompleted && <p>Last verified: {state.checkpoint.lastCompleted}</p>}
       </header>
       {open.length > 0 && <section className="journey-card"><a href={projectLink(project, 'architecture_spec', open[0].id)}>Review open decisions</a></section>}
-      {milestones.map((milestone) => {
+      {milestones.map((milestone, index) => {
         const status = milestoneStatus(state, milestone);
         const dependency = milestones.find((item) => item.id === milestone.dependsOn);
         const waitingOn = dependency && !['verified', 'previously completed'].includes(milestoneStatus(state, dependency));
@@ -182,9 +245,11 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
           else delete next[recommendation.id];
           void persist(withJourney(project, { ...state, recommendations: next }), status ? 'Recommendation choice saved.' : 'Recommendation reopened.');
         };
-        return <section className="journey-card journey-milestone" id={milestone.id} key={milestone.id}>
+        return <section className="journey-card journey-milestone" data-complete={['verified', 'previously completed'].includes(status)} data-current={milestone.id === current?.id} id={milestone.id} key={milestone.id}>
           <button type="button" className="journey-summary" aria-expanded={active === milestone.id} onClick={() => setActive(active === milestone.id ? '' : milestone.id)}>
-            <span>{milestone.title}</span><span>{milestone.id === current?.id ? 'Current · ' : ''}{status}</span>
+            <span aria-hidden="true" className="journey-number">{['verified', 'previously completed'].includes(status) ? <Check size={17} /> : String(index + 1).padStart(2, '0')}</span>
+            <span>{milestone.title}</span><span className="journey-badge">{milestone.id === current?.id ? 'Current · ' : ''}{status}</span>
+            <ChevronDown size={17} aria-hidden="true" />
           </button>
           {active === milestone.id && <>
             <p>{milestone.result}</p><p><strong>Next step owner</strong> You or your developer</p>
@@ -192,11 +257,11 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
             <div className="journey-actions"><a href={projectLink(project, 'architecture_spec', milestone.featureId)}>Blueprint feature</a>
               {capacity?.id === `capacity-${milestone.featureId}`
                 ? <a href={projectLink(project, 'architecture_spec', capacity.id)}>Answer the booking question</a>
-                : <button type="button" onClick={() => setPrompt({ milestone })}>Generate build prompt</button>}
+                : <button type="button" className="journey-primary" onClick={() => setPrompt({ milestone })}><Sparkles size={15} aria-hidden="true" />Generate build prompt</button>}
               <a href={projectLink(project, 'ai_copilot', milestone.id)}>Open HeyTavo chat</a>
             </div>
             {recommendation && <aside className="journey-tip">
-              <h3>Tavo recommends</h3>
+              <h3><Sparkles size={16} aria-hidden="true" /> Tavo recommends</h3>
               {choice === 'dismissed' ? <p>Dismissed</p> : <>
                 <p>{recommendation.note}</p><p><strong>From your brief</strong> {recommendation.evidence}</p>
                 {choice === 'accepted' && <p>Accepted as a verification activity.</p>}
@@ -290,14 +355,14 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
   return <div className="journey-prompt">
     <h3>{milestone ? `Milestone prompt for ${state.buildTool?.name || 'Codex'}` : `Your build prompt for ${state.buildTool?.name || 'Codex'}`}</h3>
     {stale && <p className="journey-error">Out of date. The blueprint or build tool has changed.</p>}
-    <label>Prompt text<textarea aria-label="Prompt text" rows={10} value={text} readOnly={!editing} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
+    <label><span className="journey-text-label">Prompt text<span>{text.length.toLocaleString()} characters</span></span><textarea aria-label="Prompt text" rows={10} value={text} readOnly={!editing} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
     {current.previousEdits && <details><summary>Previous edited version</summary>
       <label>Previous prompt<textarea rows={6} value={current.previousEdits} readOnly /></label>
     </details>}
     <div className="journey-actions">
-      <button type="button" disabled={busy || !text.trim()} onClick={() => void copy()}>Copy {milestone ? 'build prompt' : 'prompt'}</button>
+      <button type="button" disabled={busy || !text.trim()} className="journey-primary" onClick={() => void copy()}><Copy size={15} aria-hidden="true" />Copy {milestone ? 'build prompt' : 'prompt'}</button>
       {editing ? <button type="button" disabled={busy || !text.trim()} onClick={() => { void persist(current).then((saved) => { if (saved) setEditing(false); }); }}>Save edited prompt</button>
-        : <button type="button" disabled={busy} onClick={() => setEditing(true)}>Edit prompt</button>}
+        : <button type="button" disabled={busy} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" />Edit prompt</button>}
       {stale && <button type="button" disabled={busy} onClick={() => void refresh()}>Refresh from blueprint</button>}
       {close && <button type="button" onClick={close}>Close</button>}
     </div>

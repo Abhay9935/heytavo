@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { CalendarDays, Check, ChevronRight, Clipboard, FileText, ListChecks, MessageCircle, Pencil, Plus, X } from 'lucide-react';
+import { CalendarDays, Download, Check, ChevronRight, Clipboard, FileText, ListChecks, MessageCircle, Pencil, Plus, X } from 'lucide-react';
 import { discoveryTopics } from './intakeQuestions';
-import { briefSections, sections, visibleIntakeFacts, type IntakePlan, type PlanItem, type PlanSection } from './projectIntake';
+import { downloadMarkdown } from '../../utils/projectHandoff';
+import { briefText, briefSections, sections, visibleIntakeFacts, type IntakePlan, type PlanItem, type PlanSection } from './projectIntake';
 
 const goalItem = (goal: string): PlanItem => ({ id: 'goal', text: goal, section: 'first', approved: true });
 
@@ -30,7 +31,11 @@ export function IntakeBlueprint({ plan, changedId, disabled, onEdit, onAsk, onAp
       {onClose && <button type="button" className="intake-close" aria-label="Back to chat" onClick={onClose}><X size={22} aria-hidden="true" /></button>}
     </header>
     <div className="intake-plan-scroll">
-      {!plan.goal && !plan.history.length ? <p className="intake-plan-empty">Your project plan will appear here as you answer.</p> : <>
+      {!plan.goal && !plan.history.length ? <div className="intake-plan-empty">
+        <img src="/engineer/stack.svg" alt="" />
+        <h3>Your blueprint starts here</h3>
+        <p>Describe your idea to HeyTavo. Your goals, features, and open questions will appear here as you answer.</p>
+      </div> : <>
         <section className="intake-goal" data-highlight={changedId === 'goal'}>
           <h3>Project goal</h3>
           <p>{plan.goal || 'Still to decide'}</p>
@@ -102,6 +107,7 @@ export function IntakeBrief({ plan, copy, copied }: { plan: IntakePlan; copy: ()
     <header>
       <span className="intake-panel-icon"><FileText size={20} aria-hidden="true" /></span>
       <h2>Review your Project Blueprint</h2>
+      <button type="button" className="intake-paper-button" onClick={() => downloadMarkdown(briefText(plan), 'project-brief.md')}><Download size={16} />Download brief</button>
       <button type="button" className="intake-paper-button" onClick={copy}><Clipboard size={16} aria-hidden="true" />Copy brief</button>
     </header>
     <p role="status" className="intake-copy-status">{copied}</p>

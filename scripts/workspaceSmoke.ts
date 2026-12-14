@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { addExperimentTask, cleanExperiments, experimentMessage, newExperiment } from '../src/utils/aiExperiments';
 import { clearDeletedProjectCache, deletedProjectIds } from '../src/utils/projectCache';
+import { projectHandoff } from '../src/utils/projectHandoff';
 import { generateCustomBlueprint } from '../src/utils/blueprintGenerator';
 import { storage, session } from '../src/utils/browserStorage';
 import { userFacingError } from '../src/utils/userFacingError';
@@ -35,6 +36,18 @@ storage.setItem('devmentor_deleted_projects:user-a', '{}');
 assert.deepEqual(deletedProjectIds('user-a'), []);
 
 const project = { ...generateCustomBlueprint('Lab project', 'Track project experiments', 'junior_coder', 'web_app', 'react_vite_tailwind'), id: 'lab-project' };
+const handoff = projectHandoff({ ...project, ownerId: 'private-owner' }, {
+  source: 'Error Center', title: 'Check the recorded error', why: 'private error message',
+  screen: 'error_center', where: 'Error Center', difficulty: 'Easy', effort: '10 min',
+  prerequisites: [], definitionOfDone: 'No error on reload', verify: 'Reload the page',
+});
+assert.ok(handoff.includes(project.appIdea));
+assert.ok(handoff.includes('Check the recorded error') && handoff.includes('Reload the page'));
+assert.doesNotMatch(handoff, /private-owner|private error message/);
+for (const task of project.blueprint.roadmap.flatMap(phase => phase.tasks)) {
+  assert.ok(handoff.includes(`- [${task.completed ? 'x' : ' '}] ${task.title}`));
+}
+
 const experiment = { ...newExperiment(project.id), name: 'Ownership test', goal: 'Validate owner checks', prompt: 'Review rules', promptB: 'Review access', expectedOutput: 'Owner-isolated data', scoresA: { Correctness: 5, Safety: 8, Invented: 3 } };
 const rows = cleanExperiments([null, {}, { ...experiment, projectId: 'another-project' }, experiment, experiment], project.id);
 assert.equal(rows.length, 1);

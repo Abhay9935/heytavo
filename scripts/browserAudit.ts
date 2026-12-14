@@ -458,19 +458,21 @@ try {
     const layout = await page.locator('main[data-screen="login"]').evaluate((main) => {
       const nav = main.querySelector('[aria-label="Page navigation"]')!.getBoundingClientRect();
       const header = document.querySelector('.spatial-header')!.getBoundingClientRect();
-      const [identity, google] = Array.from(main.querySelectorAll('section'), (card) => card.getBoundingClientRect());
-      const firstCard = Math.min(identity.top, google.top);
+      const card = main.querySelector('.sign-in-grid')!.getBoundingClientRect();
+      const artwork = main.querySelector('.sign-in-landscape')!.getBoundingClientRect();
+      const form = main.querySelector('.sign-in-form')!.getBoundingClientRect();
       return {
-        gap: firstCard - nav.bottom,
+        gap: card.top - nav.bottom,
         headerClearance: nav.top - header.bottom,
-        aligned: identity.top === google.top && identity.height === google.height,
-        stackGap: identity.top - google.bottom,
+        aligned: artwork.top === form.top && artwork.height === form.height && artwork.right === form.left,
+        stacked: artwork.bottom === form.top && artwork.width === form.width && artwork.left === form.left,
+        fits: artwork.height > 0 && form.width > 0 && card.left >= 0 && card.right <= innerWidth,
       };
     });
     assert.equal(layout.gap, 24);
     assert.ok(layout.headerClearance >= 0);
-    if (width >= 768) assert.equal(layout.aligned, true);
-    else assert.equal(layout.stackGap, 20);
+    assert.ok(layout.fits);
+    assert.ok(width >= 768 ? layout.aligned : layout.stacked);
   }
   await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'architecture_spec');
   assert.equal(new URL(page.url()).searchParams.get('project'), 'audit-beta');

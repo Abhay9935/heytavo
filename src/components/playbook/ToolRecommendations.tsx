@@ -29,10 +29,7 @@ export function ToolRecommendations({
   return (
     <div className="product-tools">
       <p className="product-note">
-        Recommendations for your requirements, skill and budget. Cost labels
-        describe the pricing model; check current pricing, regions and limits
-        before committing. Compare an alternative or change the selection to
-        update the whole plan.
+        Suggestions reflect your requirements, experience and budget. Check current prices, limits and supported regions before you commit.
       </p>
       {visibleDecisions.map((decision) => (
         <article className="product-tool" key={decision.category}>

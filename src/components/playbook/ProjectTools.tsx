@@ -1,4 +1,7 @@
 import React, { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { GuideHeading } from "./GuideHeading";
+import { categoryLabels } from "../../project/toolCatalog";
 import type { Project } from "../../types/blueprint";
 import type { ToolCategory } from "../../types/projectRequirements";
 import { applyProductPlan, getProductPlan } from "../../project/productPlan";
@@ -15,6 +18,11 @@ export function ProjectTools({
   const plan = useMemo(() => getProductPlan(project), [project]),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLowerCase();
+  const decisions = plan.decisions.filter(({ category, selected }) =>
+    [categoryLabels[category], selected.name].some((value) => value.toLowerCase().includes(query)),
+  );
   async function change(category: ToolCategory, id: string) {
     if (!onUpdateProject || pending) return;
     setPending(true);
@@ -38,31 +46,48 @@ export function ProjectTools({
     }
   }
   return (
-    <section className="product-workspace">
-      <header className="product-header">
-        <span className="product-kicker">
-          REQUIREMENT-BASED · VENDOR-NEUTRAL
-        </span>
-        <h1>Tools for {project.title}</h1>
-        <p>
-          Each selection has a specific job in your project. Changing it saves
-          an updated architecture, data/auth guidance, roadmap, prompts and
-          deployment plan.
-        </p>
-      </header>
+    <section className="product-workspace tool-library">
+      <GuideHeading
+        area="tools"
+        title={`Tools for ${project.title}`}
+        label="Project tools"
+        aside={
+          <label className="tool-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Filter tools by name or category"
+              placeholder="Find a tool or category"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </label>
+        }
+      >
+        <p>Compare your options. Changing a tool updates your architecture, data and access rules, roadmap, prompts and deployment plan.</p>
+      </GuideHeading>
       {error && (
         <div className="product-error" role="alert">
           {error}
         </div>
       )}
       {pending && <p role="status">Saving the updated plan…</p>}
-      <h2 className="text-xl text-ui-ink mb-4">Your build stack</h2>
-      <ToolRecommendations
-        requirements={plan.requirements}
-        decisions={plan.decisions}
-        disabled={pending}
-        onChange={onUpdateProject ? (c, id) => void change(c, id) : undefined}
-      />
+      <h2 className="stack-title">
+        Your build stack <span aria-live="polite">{decisions.length} {decisions.length === 1 ? "category" : "categories"}</span>
+      </h2>
+      {!decisions.length ? (
+        <div className="product-empty">
+          <p role="status">No tools match this search.</p>
+          <button type="button" onClick={() => setFilter("")}>Show all tools</button>
+        </div>
+      ) : (
+        <ToolRecommendations
+          requirements={plan.requirements}
+          decisions={decisions}
+          disabled={pending}
+          onChange={onUpdateProject ? (c, id) => void change(c, id) : undefined}
+        />
+      )}
     </section>
   );
 }

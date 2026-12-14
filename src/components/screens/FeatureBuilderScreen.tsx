@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useId } from "react";
+import { Check, Save, ScanText } from "lucide-react";
+import { GuideHeading } from "../playbook/GuideHeading";
 import type { Project, ScreenId } from "../../types/blueprint";
 import type {
   FeatureDraft,
@@ -37,6 +39,13 @@ import {
 } from "../features/FeaturePlanViews";
 import "../../styles/implementation-guide.css";
 import "../../styles/feature-workspace.css";
+
+const featureStages = [
+  ["input", "Request"],
+  ["discover", "Details"],
+  ["summary", "Review"],
+  ["plan", "Plan"],
+] as const;
 
 export const FeatureBuilderScreen: React.FC<{
   project: Project;
@@ -348,21 +357,24 @@ export const FeatureBuilderScreen: React.FC<{
       className="product-workspace implementation-guide feature-workspace"
       aria-label="Feature implementation workspace"
     >
-      <header className="product-header">
-        <span className="product-kicker">
-          UNDERSTAND → PLAN → CHOOSE TOOLS → BUILD → TEST → COMPLETE
-        </span>
-        <h1>Feature Implementation Workspace</h1>
-        <p>
-          {project.title} · Turn one feature into a scoped, reviewable build
-          plan.
-        </p>
-        <p className="product-note">
-          Project-aware planning runs locally from your saved requirements. Live
-          HeyTavo is available through “I’m stuck”; planning does not need a
-          model response.
-        </p>
-      </header>
+      <GuideHeading
+        area="feature"
+        title="Feature Implementation Workspace"
+        label={project.title}
+      >
+        <p>Describe one feature to plan its screens, data, build steps and tests using your saved requirements.</p>
+        <ol className="feature-stages" aria-label="Feature planning progress">
+          {featureStages.map(([id, label], index) => {
+            const passed = index < featureStages.findIndex(([key]) => key === stage);
+            return (
+              <li key={id} aria-current={stage === id ? "step" : undefined} data-passed={passed}>
+                <span>{passed ? <Check size={15} aria-label="Completed" /> : index + 1}</span>
+                {label}
+              </li>
+            );
+          })}
+        </ol>
+      </GuideHeading>
       {error && (
         <div className="product-error" role="alert">
           {error}
@@ -410,15 +422,19 @@ export const FeatureBuilderScreen: React.FC<{
           ))}
       </details>
       {stage === "input" && (
-        <article className="product-card">
-          <label htmlFor={`${uid}-request`}>Feature request</label>
+        <article className="product-card feature-composer">
+          <div>
+            <label htmlFor={`${uid}-request`}>Feature request</label>
+            <span>{draft.request.length} / 6000</span>
+          </div>
           <textarea
             id={`${uid}-request`}
             aria-label="Feature request"
             value={draft.request}
             maxLength={6000}
             onChange={(e) => setDraft({ ...draft, request: e.target.value })}
-            placeholder="Describe a feature naturally — for example, users upload a resume and get AI feedback."
+            placeholder="I want users to upload a résumé and receive feedback on their skills…"
+            aria-describedby={`${uid}-hint`}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -433,7 +449,7 @@ export const FeatureBuilderScreen: React.FC<{
               className="product-primary"
               onClick={analyze}
             >
-              Analyze Feature
+              <ScanText size={17} aria-hidden="true" /> Analyze Feature
             </button>
             <button
               type="button"
@@ -451,9 +467,10 @@ export const FeatureBuilderScreen: React.FC<{
                 )
               }
             >
-              Save draft
+              <Save size={16} aria-hidden="true" /> Save draft
             </button>
           </div>
+          <p className="product-note" id={`${uid}-hint`}>Press Enter to analyze locally. Use Shift + Enter for a new line.</p>
           <details>
             <summary>Examples or an existing project feature</summary>
             {[
