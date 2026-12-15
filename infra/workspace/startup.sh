@@ -11,6 +11,7 @@ if ! test -f /opt/heytavo/.installed; then
   mkdir -p /opt/heytavo
   cd /opt/heytavo
   meta heytavo-bundle | base64 -d | tar xzf -
+  chmod 0644 workspace.mjs package.json package-lock.json
   curl -fsSL https://gvisor.dev/archive.key | gpg --batch --yes --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
   echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main' > /etc/apt/sources.list.d/gvisor.list
   apt-get update -qq

@@ -1,0 +1,8 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev --no-fund --no-audit --ignore-scripts
+COPY --chown=node:node workspace.mjs ./
+USER node
+ENV NODE_ENV=production WORKSPACE_MENTOR_ONLY=true BIND_HOST=0.0.0.0 PORT=8080
+CMD ["node", "workspace.mjs"]

@@ -10,6 +10,7 @@ if (!process.env.FIREBASE_PROJECT_ID || Buffer.from(process.env.WORKSPACE_MODEL_
   throw Error('Check the workspace project, origins and encryption secret before serving traffic.');
 }
 
+const mentorOnly = process.env.WORKSPACE_MENTOR_ONLY === 'true';
 let active = 0;
 let builds = 0;
 createServer({ maxHeaderSize: 16384, requestTimeout: 30_000, headersTimeout: 15_000 }, async (req, res) => {
@@ -28,6 +29,9 @@ createServer({ maxHeaderSize: 16384, requestTimeout: 30_000, headersTimeout: 15_
   if (build) builds++;
   try {
     if (path === '/health' && req.method === 'GET') return reply(200, { service: 'HeyTavo workspace' });
+    if (mentorOnly && path !== '/api/workspace/mentor' && !/^\/api\/workspace\/models(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(path)) {
+      return reply(404, { error: 'Only linked models and project Mentor are enabled.' });
+    }
     if (path === '/api/integrations/github/callback') return await handlePracticeIntegration(req, res);
     if (path.startsWith('/api/workspace/')) return await handleWorkspaceRequest(req, res);
     return reply(404, { error: 'Unknown route.' });
@@ -38,5 +42,6 @@ createServer({ maxHeaderSize: 16384, requestTimeout: 30_000, headersTimeout: 15_
     if (build) builds--;
   }
 }).listen(Number(process.env.PORT || 3001), process.env.BIND_HOST || '127.0.0.1', async () => {
+  if (mentorOnly) return;
   console.log(await workspaceRunnerBlocker() || 'Isolated workspace runner ready.');
 });

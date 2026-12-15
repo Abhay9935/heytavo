@@ -4,7 +4,23 @@ This optional server powers linked AI accounts and automated repository checks. 
 
 The site is [Tavoworkbench](https://tavoworkbench.web.app/?screen=landing). Its [Firebase project](https://console.firebase.google.com/project/devblueprint-ai-abk-1022/overview) retains the ID `devblueprint-ai-abk-1022`. The setup targets that project only. It leaves Hosting, Firebase rules, existing accounts and saved projects intact.
 
-## Before starting
+## Cloud Mentor only
+
+For cloud answers using a user's own linked OpenAI or Anthropic account, open [Google Cloud Shell](https://console.cloud.google.com/cloudshell/editor?project=devblueprint-ai-abk-1022) with an account authorized for this project. Upload the latest `HeyTavo-Cloud-Setup.zip` and run the following commands.
+
+```bash
+unzip HeyTavo-Cloud-Setup.zip -d tavoworkbench-mentor
+cd tavoworkbench-mentor
+bash deploy-mentor.sh --deploy
+```
+
+This option deploys only the model connection and project Mentor routes. It has no GitHub OAuth or VM dependency. The Cloud Run service in us-central1 scales to zero when idle. Cloud Build, Artifact Registry, Secret Manager, Firestore, networking, requests and model usage can incur charges. Review [billing](https://console.cloud.google.com/billing/linkedaccount?project=devblueprint-ai-abk-1022) and regional requirements before deployment. Run `bash deploy-mentor.sh` without flags for a local check that makes no cloud changes.
+
+An administrator needs permission to enable APIs and create dedicated build and runtime service accounts. The build identity receives Cloud Run Builder. The runtime receives Firestore read/write, Firebase Auth viewer and access to a single model encryption secret. It retains the existing encryption key if present. The endpoint accepts public HTTPS traffic, verifies Firebase identity before any model access and denies build and repository routes. Keep secrets out of chat. The script checks the live service using requests without login credentials or billable prompts. It stops if the service already exists.
+
+After the checks pass, provide the printed HTTPS origin to the deployment operator. Follow steps 4 and 5 below for Hosting and model setup. Automated repository checks require the full service. To disable the Mentor service, clear the Hosting variable, rerun Hosting, and retire the dedicated Cloud Run service and unused build artifacts. Preserve the encryption secret.
+
+## Full workspace with automated builds
 
 Use a project administrator with access to enable APIs, attach or use billing, create service accounts, assign scoped roles, and provision Compute Engine, Cloud Run and Secret Manager. Keep secrets out of chat, Git and the Firebase frontend. Set a [budget alert](https://console.cloud.google.com/billing/budgets?project=devblueprint-ai-abk-1022) before provisioning. Alerts do not cap spending.
 
