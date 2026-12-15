@@ -1,8 +1,15 @@
 const configuredOrigin = import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim();
 
-export function workspaceApiFetch(path: string, init?: RequestInit): Promise<Response> {
+export class WorkspaceApiRouteError extends Error {
+  constructor() {
+    super('This site needs a workspace server connection for automated builds and linked models.');
+    this.name = 'WorkspaceApiRouteError';
+  }
+}
+
+export async function workspaceApiFetch(path: string, init?: RequestInit): Promise<Response> {
   if (!path.startsWith('/api/workspace/')) {
-    return Promise.reject(new Error('Invalid workspace API path.'));
+    throw new Error('Invalid workspace API path.');
   }
 
   let endpoint = path;
@@ -17,9 +24,15 @@ export function workspaceApiFetch(path: string, init?: RequestInit): Promise<Res
       }
       endpoint = resolved.href;
     } catch {
-      return Promise.reject(new Error('The workspace API origin is misconfigured.'));
+      throw new WorkspaceApiRouteError();
     }
   }
 
-  return fetch(endpoint, { ...init, credentials: 'omit', redirect: 'error' });
+  const response = await fetch(endpoint, { ...init, credentials: 'omit', redirect: 'error' });
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    if (response.ok || response.status === 404) throw new WorkspaceApiRouteError();
+    throw new Error('The workspace server is temporarily unavailable. Try again shortly.');
+  }
+  return response;
 }

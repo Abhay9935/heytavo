@@ -9,7 +9,6 @@ async function mentorRequest<T>(user: User | null, path: string, payload: object
     headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The workspace service is unavailable.');
   const data = await response.json();
   if (!response.ok) throw Object.assign(new Error(data.error || 'The workspace action failed.'), { code: data.code });
   return data;

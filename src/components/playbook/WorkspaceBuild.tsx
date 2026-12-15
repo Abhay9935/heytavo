@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { auth } from '../../firebase/config';
 import type { BuildTask } from '../../types/projectRequirements';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
-import { workspaceApiFetch } from '../../services/workspaceTransport';
+import { WorkspaceApiRouteError, workspaceApiFetch } from '../../services/workspaceTransport';
 import { workspaceRunRequest, type RunConfiguration, type WorkspaceRun } from '../../services/workspaceRuns';
 import { WorkspaceModelPicker } from '../screens/ModelsWorkspace';
 import { MentorPanel } from './WorkspaceMentor';
+import { copyTextSafely } from '../../utils/copyText';
 import '../../styles/workspace-build.css';
 
 const blank: RunConfiguration = { repository: '', branch: 'main', paths: [], checkCommand: 'npm test' };
@@ -23,6 +24,10 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [copyStatus, setCopyStatus] = useState('');
   const query = '?projectId=' + encodeURIComponent(projectId) + '&taskId=' + encodeURIComponent(task.id);
   function fail(cause: unknown) {
     setError(cause instanceof Error ? cause.message : 'The build workspace is unavailable.');
@@ -38,14 +43,29 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
     }).catch(fail);
   }
   useEffect(() => {
-    void refresh();
-    workspaceRunRequest<{ configuration: RunConfiguration | null }>('/configuration' + query).then(({ configuration }) => {
-      setConfig(configuration);
-      setDraft(configuration || blank);
-      setPaths((configuration?.paths || []).join('\n'));
-      setEditing(!configuration);
-    }).catch(fail);
-  }, [query]);
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    async function loadBuild() {
+      try {
+        const { configuration } = await workspaceRunRequest<{ configuration: RunConfiguration | null }>('/configuration' + query);
+        if (!active) return;
+        const { run: currentRun } = await workspaceRunRequest<{ run: WorkspaceRun | null }>(query);
+        if (!active) return;
+        setConfig(configuration);
+        setDraft(configuration || blank);
+        setPaths((configuration?.paths || []).join('\n'));
+        setEditing(!configuration);
+        setRun(currentRun);
+      } catch (cause) {
+        if (active) setLoadError(cause instanceof Error ? cause : new Error('The build workspace is unavailable.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void loadBuild();
+    return () => { active = false; };
+  }, [query, loadAttempt]);
   const pending = run?.status === 'running' || run?.status === 'applying';
   useEffect(() => {
     if (!pending) return;
@@ -107,15 +127,33 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
     });
   }
   const activeModel = selection || run?.selection || null;
+  const ready = !loading && !loadError;
 
   return (
     <section className="workspace-build product-card" aria-label="Verified build">
       <div className="workspace-build-heading">
         <div><h2>Verified build</h2><p>{run?.task.title || task.title}</p></div>
-        <button type="button" className="product-secondary" onClick={() => void action(connectGitHub)} disabled={busy}>Connect or reconnect GitHub</button>
+        {ready && <button type="button" className="product-secondary" onClick={() => void action(connectGitHub)} disabled={busy}>Connect or reconnect GitHub</button>}
       </div>
+      {loading && <p role="status">Loading the build workspace…</p>}
+      {loadError && <div role="status" className="space-y-2">
+        <p>{loadError.message}</p>
+        <p>Continue with this task in your editor using the build prompt and acceptance criteria.</p>
+        <button type="button" className="product-secondary" onClick={async () => {
+          const copied = await copyTextSafely(task.prompt);
+          setCopyStatus(copied ? 'Build prompt copied.' : 'Open “Build prompt” to copy the text.');
+        }}>Copy build prompt</button>
+        {copyStatus && <p>{copyStatus}</p>}
+        <details>
+          <summary>Build prompt</summary>
+          <pre className="workspace-build-evidence">{task.prompt}</pre>
+        </details>
+        {!(loadError instanceof WorkspaceApiRouteError) && (
+          <button type="button" className="product-secondary" onClick={() => setLoadAttempt(count => count + 1)}>Retry loading the build workspace</button>
+        )}
+      </div>}
       {error && <p role="alert">{error}</p>}
-      {editing && !run && (
+      {ready && editing && !run && (
         <form onSubmit={event => { event.preventDefault(); save(); }} className="workspace-build-form">
           <label>GitHub repository<input value={draft.repository} placeholder="owner/repository" required onChange={event => setDraft({ ...draft, repository: event.target.value })} /></label>
           <label>Working branch<input value={draft.branch} required onChange={event => setDraft({ ...draft, branch: event.target.value })} /></label>
@@ -124,14 +162,14 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
           <button className="product-secondary" disabled={busy}>Save repository</button>
         </form>
       )}
-      {!run && config && !editing && <p>{config.repository} · {config.branch} <button type="button" className="product-secondary" onClick={() => setEditing(true)}>Edit repository</button></p>}
+      {ready && !run && config && !editing && <p>{config.repository} · {config.branch} <button type="button" className="product-secondary" onClick={() => setEditing(true)}>Edit repository</button></p>}
       <details open>
         <summary>Acceptance criteria</summary>
         <ul>{(run?.task.acceptanceCriteria || [...new Set([...task.definitionOfDone, ...task.tests, ...task.expectedResult])]).map((item, i) => <li key={i}>{item}</li>)}</ul>
       </details>
-      {(!run || run.status === 'blocked') && <WorkspaceModelPicker value={activeModel} onChange={setSelection} />}
-      {!run && <button type="button" className="product-primary" disabled={busy || !config || !selection || editing} onClick={start}>Run next task</button>}
-      {run && (
+      {ready && (!run || run.status === 'blocked') && <WorkspaceModelPicker value={activeModel} onChange={setSelection} />}
+      {ready && !run && <button type="button" className="product-primary" disabled={busy || !config || !selection || editing} onClick={start}>Run next task</button>}
+      {ready && run && (
         <>
           <p role="status">{pending ? run.status === 'running' ? 'Running checks and generating evidence…' : 'Applying to the working branch…'
             : run.status === 'review' ? 'Ready for review' : run.status === 'applied' ? 'Applied to the working branch' : 'Task blocked'}</p>

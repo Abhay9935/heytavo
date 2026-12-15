@@ -234,5 +234,22 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   const downloadRequested = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download', exact: true }).click();
   assert.match((await downloadRequested).suggestedFilename(), /studio[-_]north-blueprint\.md/i);
-  console.log('Studio North browser fixtures passed: sign-in, two connections, failure, refresh, model switch, support preview, approved apply, and prompt save and export.');
+
+  let workspaceRequests = 0;
+  await page.route('**/api/workspace/**', route => {
+    workspaceRequests++;
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Firebase Hosting shell</title>' });
+  });
+  await page.goto(`${base}/?screen=build_guide&project=${projectId}&build=run`);
+  const build = main.getByRole('region', { name: 'Verified build' });
+  await build.getByText('This site needs a workspace server connection for automated builds and linked models.').waitFor();
+  assert.equal(workspaceRequests, 1, 'The build panel should stop loading after detecting the Hosting fallback');
+  assert.equal(await build.getByRole('combobox', { name: 'Model and API connection' }).count(), 0);
+  assert.equal(await build.getByRole('button', { name: 'Run next task' }).count(), 0);
+  await build.getByText('Build prompt', { exact: true }).click();
+  await build.locator('pre').filter({ hasText: title }).waitFor();
+  await page.goto(`${base}/?screen=models`);
+  await page.getByText('This site needs a workspace server connection for automated builds and linked models.').waitFor();
+  assert.equal(await page.getByLabel('Provider API key').count(), 0);
+  console.log('Studio North browser fixtures passed: complete build flow, saved prompts, exports, and the manual build path on Firebase Hosting without an API.');
 }

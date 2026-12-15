@@ -44,7 +44,7 @@ export async function workspaceRunRequest<T>(suffix: string, body?: unknown): Pr
     cache: 'no-store',
   });
   const result = await response.json().catch(() => null);
-  if (!result) throw new Error('The workspace API did not respond. Check the workspace server connection and try again.');
+  if (!result) throw new Error('The workspace server returned invalid data. Try again shortly.');
   if (!response.ok) throw new Error(result.error || 'The build workspace could not complete this request.');
   return result as T;
 }

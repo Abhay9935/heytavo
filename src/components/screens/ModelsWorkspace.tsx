@@ -11,6 +11,7 @@ import {
   type WorkspaceProvider,
 } from '../../services/workspaceModels';
 import { workspaceProviderLabels } from '../../types/workspaceModels';
+import { WorkspaceApiRouteError } from '../../services/workspaceTransport';
 
 const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-lg border border-ui-line bg-ui-panel px-3 py-2 text-sm font-medium text-ui-ink hover:bg-ui-hover disabled:opacity-60';
 const inputClass = 'w-full rounded-lg border border-ui-line bg-ui-panel px-3 py-2 text-sm text-ui-ink';
@@ -22,21 +23,25 @@ function useConnections() {
   const { user } = useAuth();
   const uid = user?.uid;
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<{ uid?: string; connections: WorkspaceModelConnection[]; error: string; pending: boolean }>({
-    connections: [], error: '', pending: true,
+  const [state, setState] = useState<{ uid?: string; connections: WorkspaceModelConnection[]; error: Error | null; pending: boolean }>({
+    connections: [], error: null, pending: true,
   });
   useEffect(() => {
     let active = true;
     if (!uid) return;
-    setState(previous => ({ uid, connections: previous.uid === uid ? previous.connections : [], error: '', pending: true }));
+    setState(previous => ({ uid, connections: previous.uid === uid ? previous.connections : [], error: null, pending: true }));
     void listWorkspaceConnections().then(
-      connections => { if (active) setState({ uid, connections, error: '', pending: false }); },
-      error => { if (active) setState({ uid, connections: [], error: error.message, pending: false }); },
+      connections => { if (active) setState({ uid, connections, error: null, pending: false }); },
+      cause => {
+        if (!active) return;
+        const error = cause instanceof Error ? cause : new Error('Could not load model connections.');
+        setState({ uid, connections: [], error, pending: false });
+      },
     );
     return () => { active = false; };
   }, [uid, revision]);
   return {
-    ...(state.uid === uid ? state : { connections: [], error: '', pending: Boolean(uid) }),
+    ...(state.uid === uid ? state : { connections: [], error: null, pending: Boolean(uid) }),
     reload: () => setRevision(value => value + 1),
   };
 }
@@ -51,6 +56,9 @@ export function WorkspaceModelPicker({ value, onChange, disabled = false }: {
   const usable = connections.filter(connection => connection.status === 'connected' && connection.models.length);
   const selected = usable.find(connection => connection.id === value?.connectionId && connection.models.some(model => model.id === value.modelId));
   const chosen = selected && value ? `${selected.id}/${value.modelId}` : '';
+  if (error instanceof WorkspaceApiRouteError) {
+    return <p role="status" className="text-sm text-ui-muted">{error.message}</p>;
+  }
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-ui-ink">Model and API connection</label>
@@ -80,7 +88,7 @@ export function WorkspaceModelPicker({ value, onChange, disabled = false }: {
         <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2">Manage connections</a>
         {error && <button type="button" onClick={reload} className="text-ui-accent underline">Retry loading</button>}
       </div>
-      {error && <span role="alert" className="text-xs text-ui-danger">{error}</span>}
+      {error && <span role="alert" className="text-xs text-ui-danger">{error.message}</span>}
       {!pending && value && !selected && !error && (
         <span role="status" className="text-xs text-ui-muted">Reconnect this API account or choose another model.</span>
       )}
@@ -123,7 +131,7 @@ function ModelConnections() {
   const connect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const keyField = secretInput.current;
-    if (!keyField || busy) return;
+    if (!keyField || busy || pending || error) return;
     const apiKey = keyField.value;
     keyField.value = '';
     const label = String(new FormData(event.currentTarget).get('label') ?? '');
@@ -141,8 +149,8 @@ function ModelConnections() {
           Connect the API accounts you want to use for build tasks and Mentor. Provider usage is billed to the API account you select.
         </p>
       </header>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <form onSubmit={connect} className="grid gap-4 rounded-2xl border border-ui-line bg-ui-panel p-5">
+      <div className={pending || error ? 'grid gap-5' : 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'}>
+        {!pending && !error && <form onSubmit={connect} className="grid gap-4 rounded-2xl border border-ui-line bg-ui-panel p-5">
           <h2 className="flex items-center gap-2 font-semibold text-ui-ink">
             <KeyRound size={17} aria-hidden="true" />
             {changing ? `Reconnect ${connectionName(changing)}` : 'Connect an API account'}
@@ -183,14 +191,21 @@ function ModelConnections() {
           </div>
           {failure && <p role="alert" className="text-sm text-ui-danger">{failure}</p>}
           {notice && <p role="status" className="text-sm text-ui-muted">{notice}</p>}
-        </form>
+        </form>}
         <section className="overflow-hidden rounded-2xl border border-ui-line bg-ui-panel">
           <div className="border-b border-ui-line p-5">
             <h2 className="font-semibold text-ui-ink">Your connections</h2>
             <p className="mt-1 text-xs text-ui-muted">A successful model response verifies inference access.</p>
           </div>
           {pending && <p role="status" className="p-5 text-sm text-ui-muted">Loading connections…</p>}
-          {error && <div className="grid justify-items-start gap-2 p-5"><p role="alert" className="text-sm text-ui-danger">{error}</p><button type="button" className={buttonClass} onClick={reload}>Try again</button></div>}
+          {error instanceof WorkspaceApiRouteError ? (
+            <p role="status" className="p-5 text-sm text-ui-muted">{error.message}</p>
+          ) : error && (
+            <div className="grid justify-items-start gap-2 p-5">
+              <p role="alert" className="text-sm text-ui-danger">{error.message}</p>
+              <button type="button" className={buttonClass} onClick={reload}>Try again</button>
+            </div>
+          )}
           {!pending && !error && !connections.length && <p className="p-5 text-sm text-ui-muted">Connect OpenAI or Anthropic to choose a model for your next task.</p>}
           {connections.map(connection => (
             <div key={connection.id} className="space-y-3 border-b border-ui-line p-5 last:border-b-0">
