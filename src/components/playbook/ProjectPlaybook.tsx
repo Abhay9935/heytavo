@@ -16,6 +16,7 @@ import { storage } from "../../utils/browserStorage";
 import { userFacingError } from "../../utils/userFacingError";
 import { ToolRecommendations } from "./ToolRecommendations";
 import { ImplementationGuide } from "./ImplementationGuide";
+import { WorkspaceBuild } from "./WorkspaceBuild";
 import type { ImplementationArea } from "../../project/implementationGuide";
 import "../../styles/playbook.css";
 export type UpdateProject = (project: Project) => void | Promise<void>;
@@ -108,7 +109,8 @@ function GuidedBuild({
     [showExplain, setShowExplain] = useState(
       plan.requirements.userSkillLevel === "beginner",
     ),
-    [example, setExample] = useState(false);
+    [example, setExample] = useState(false),
+    [buildOpen, setBuildOpen] = useState(false);
   const index = Math.max(
       0,
       plan.tasks.findIndex((t) => t.id === taskId),
@@ -123,6 +125,7 @@ function GuidedBuild({
     storage.setItem(key, id);
     setError("");
     setExample(false);
+    setBuildOpen(false);
   };
   async function complete() {
     if (!onUpdateProject || pending) return;
@@ -177,6 +180,16 @@ function GuidedBuild({
       >
         <span style={{ width: `${(done / plan.tasks.length) * 100}%` }} />
       </div>
+      {project.ownerId && !buildOpen && (
+        <button type="button" className="product-primary" onClick={() => setBuildOpen(true)}>Run next task</button>
+      )}
+      {project.ownerId && buildOpen && (
+        <WorkspaceBuild key={task.id} projectId={project.id} task={task}
+          onComplete={onUpdateProject ? async () => {
+            await onUpdateProject(completeBuildTask(project, task.id, true));
+          } : undefined}
+        />
+      )}
       <div className="product-task-layout">
         <nav className="product-task-list" aria-label="Build tasks">
           {plan.tasks.map((t) => (

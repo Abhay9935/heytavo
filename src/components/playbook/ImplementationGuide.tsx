@@ -7,7 +7,7 @@ import {
 import { GuideHeading } from "./GuideHeading";
 import type { Project, ScreenId } from "../../types/blueprint";
 import type { ToolCategory } from "../../types/projectRequirements";
-import { applyProductPlan, getProductPlan } from "../../project/productPlan";
+import { applyProductPlan, completeBuildTask, getProductPlan } from "../../project/productPlan";
 import {
   areaInfo,
   implementationGuide,
@@ -20,6 +20,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import type { UpdateProject } from "./ProjectPlaybook";
 import { ToolRecommendations } from "./ToolRecommendations";
 import { DesignDirection } from "./DesignDirection";
+import { WorkspaceBuild } from "./WorkspaceBuild";
 import "../../styles/implementation-guide.css";
 
 const tabs = [
@@ -104,6 +105,7 @@ export function ImplementationGuide({
     }),
     [saving, setSaving] = useState(false),
     [error, setError] = useState("");
+  const [buildOpen, setBuildOpen] = useState(false);
   const saveLock = useRef(false),
     id = useId();
   const activeTask = guide.tasks.find((t) => !t.completed) || guide.tasks[0];
@@ -203,7 +205,13 @@ export function ImplementationGuide({
                 <p>{completed}/{guide.tasks.length} section tasks marked complete · {percent}%</p>
               </>
             )}
-            <button type="button" className="product-primary" onClick={startTask}>
+            {project.ownerId && activeTask && !buildOpen && (
+              <button type="button" className="product-primary" onClick={() => setBuildOpen(true)}>
+                Run next task
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="product-secondary" onClick={startTask}>
               {finished ? "Review in Guided Build" : activeTask ? "Start task in Guided Build" : "Open Guided Build"}
               <ArrowRight size={16} aria-hidden="true" />
             </button>
@@ -227,6 +235,16 @@ export function ImplementationGuide({
           <p className="product-note">Outside the approved first version. Revisit this if the requirements change.</p>
         )}
       </GuideHeading>
+      {buildOpen && activeTask && project.ownerId && (
+        <WorkspaceBuild
+          key={activeTask.id}
+          projectId={project.id}
+          task={activeTask}
+          onComplete={onUpdateProject ? async () => {
+            await onUpdateProject(completeBuildTask(project, activeTask.id, true));
+          } : undefined}
+        />
+      )}
       {error && (
         <div className="product-error" role="alert">
           {error}

@@ -199,6 +199,49 @@ export function createGitHubIntegration(
     return data.sha as string;
   }
   return {
+    async workspaceApi(uid: string, repository: string, path: string, method = "GET", body?: unknown) {
+      return api(uid, `/repos/${repository}${path}`, method, body);
+    },
+    async workspaceRepository(uid: string, repository: string) {
+      await checkRepo(uid, repository);
+    },
+    async workspaceArchive(uid: string, repository: string, sha: string): Promise<Buffer> {
+      prune();
+      const session = sessions.get(uid);
+      if (!session) throw new IntegrationFault("Reconnect GitHub to run checks.", 401);
+      const signal = AbortSignal.timeout(20000);
+      const redirect = await fetcher(`https://api.github.com/repos/${repository}/tarball/${sha}`, {
+        headers: { Authorization: `Bearer ${session.token}`, "User-Agent": "HeyTavo" },
+        redirect: "manual",
+        signal,
+      });
+      if (redirect.status === 401) {
+        sessions.delete(uid);
+        throw new IntegrationFault("GitHub authorization expired. Reconnect GitHub.", 401);
+      }
+      const location = redirect.headers.get("location");
+      if (redirect.status !== 302 || !location) throw new IntegrationFault("Could not load the pinned repository snapshot.", 502);
+      const url = new URL(location);
+      if (url.origin !== "https://codeload.github.com" || url.username || url.password)
+        throw new IntegrationFault("GitHub returned an unexpected archive destination.", 502);
+      const archive = await fetcher(url, { redirect: "error", signal });
+      if (!archive.ok || !archive.body) throw new IntegrationFault("Could not download the repository archive.", 502);
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      const reader = archive.body.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          bytes += value.byteLength;
+          if (bytes > 15_000_000) throw new IntegrationFault("The repository archive exceeds the build workspace limit.");
+          chunks.push(Buffer.from(value));
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+      return Buffer.concat(chunks);
+    },
     status(uid: string) {
       prune();
       return {

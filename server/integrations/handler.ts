@@ -2,8 +2,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { enforceRateLimit, verifyFirebaseRequest } from "../security";
 import { createGitHubIntegration, IntegrationFault } from "./github";
 import { createCodeforcesIntegration } from "./codeforces";
-const github = createGitHubIntegration(),
-  codeforces = createCodeforcesIntegration();
+export const github = createGitHubIntegration();
+const codeforces = createCodeforcesIntegration();
 const windows = new Map<string, { until: number; count: number }>();
 export async function handlePracticeIntegration(
   req: IncomingMessage,
