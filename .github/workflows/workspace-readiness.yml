@@ -1,0 +1,39 @@
+name: Check HeyTavo workspace deployment prerequisites
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/mentor-guide]
+    paths: [.github/workflows/workspace-readiness.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: devblueprint-ai-abk-1022
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEVBLUEPRINT_AI_ABK_1022 }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Check deployment permissions and cloud services without changing resources
+        env:
+          PROJECT: devblueprint-ai-abk-1022
+          OAUTH_CONFIGURED: ${{ secrets.GITHUB_OAUTH_CLIENT_ID != '' && secrets.GITHUB_OAUTH_CLIENT_SECRET != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GitHub OAuth pair configured in Actions: $OAUTH_CONFIGURED"
+          gcloud billing projects describe "$PROJECT" --format='value(billingEnabled)' || echo "Cannot read billing status."
+          gcloud services list --enabled --project="$PROJECT" --format='value(config.name)' | grep -E '^(compute|run|secretmanager|firestore|artifactregistry|cloudbuild|iam)\.' || echo "Cannot confirm required APIs."
+          gcloud run services list --project="$PROJECT" --format='value(metadata.name,status.url)' --filter='metadata.name~(heytavo|workspace|devmentor)' || echo "Cannot confirm deployed services."
+          gcloud secrets list --project="$PROJECT" --filter='name~(WORKSPACE_MODEL_ENCRYPTION_KEY|GITHUB_OAUTH_CLIENT_ID|GITHUB_OAUTH_CLIENT_SECRET)' --format='value(name)' || echo "Cannot confirm Secret Manager setup."
+          gcloud projects test-iam-permissions "$PROJECT" \
+            --permissions=compute.instances.create,compute.instances.get,run.services.create,run.services.update,secretmanager.secrets.create,iam.serviceAccounts.actAs,serviceusage.services.enable,storage.buckets.create,artifactregistry.repositories.create \
+            --format='value(permissions)' || echo "Cannot confirm deployment permissions."
