@@ -342,7 +342,7 @@ try {
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
       assert.deepEqual((await primaryNav.locator('.rail-row [data-screen-link]').allTextContents()).map(label => label.trim()),
-        ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy', 'Settings']);
+        ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy', 'Models', 'Settings']);
       const links = await page.locator('.rail-row [data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
