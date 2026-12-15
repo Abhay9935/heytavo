@@ -19,12 +19,25 @@ export async function saveRepositoryScan(userId:string,projectId:string,reposito
 }
 
 export async function hydrateRepositoryScan(userId:string,projectId:string):Promise<RepositoryScanState>{
+  const projectUrlKey = repositoryUrlKey(userId, projectId);
+  const projectReportKey = repositoryReportKey(userId, projectId);
+  const latestUrlKey = repositoryUrlKey(userId);
+  const latestReportKey = repositoryReportKey(userId);
+  const previousProjectUrl = storage.getItem(projectUrlKey);
+  const previousProjectReport = storage.getItem(projectReportKey);
+  const previousLatestUrl = storage.getItem(latestUrlKey);
+  const previousLatestReport = storage.getItem(latestReportKey);
   const state=await getRepositoryScan(userId,projectId);
-  try{
-    storage.setItem(repositoryUrlKey(userId,projectId),state.repositoryUrl);
-    storage.setItem(repositoryReportKey(userId,projectId),JSON.stringify(state.report));
-    if(state.report){storage.setItem(repositoryUrlKey(userId),state.repositoryUrl);storage.setItem(repositoryReportKey(userId),JSON.stringify(state.report));}
-    window.dispatchEvent(new CustomEvent('devmentor-repository-scan-changed',{detail:{projectId}}));
-  }catch{}
+  if (!state.report || storage.getItem(projectUrlKey) !== previousProjectUrl || storage.getItem(projectReportKey) !== previousProjectReport)
+    return state;
+  const serialized = JSON.stringify(state.report);
+  storage.setItem(projectUrlKey, state.repositoryUrl);
+  storage.setItem(projectReportKey, serialized);
+  if (storage.getItem(latestUrlKey) === previousLatestUrl && storage.getItem(latestReportKey) === previousLatestReport) {
+    storage.setItem(latestUrlKey, state.repositoryUrl);
+    storage.setItem(latestReportKey, serialized);
+  }
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent('devmentor-repository-scan-changed', { detail: { projectId } }));
   return state;
 }

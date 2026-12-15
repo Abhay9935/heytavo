@@ -1,6 +1,6 @@
 import {
   collection, deleteDoc, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp,
-  startAfter, updateDoc, where, writeBatch, type DocumentData, type QueryDocumentSnapshot,
+  startAfter, updateDoc, where, writeBatch, type DocumentData, type Firestore, type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import type { AppNotification, ProductUpdate } from '../types/notifications';
@@ -38,10 +38,18 @@ export async function markNotificationRead(userId:string,notificationId:string) 
   await updateDoc(doc(db,'notifications',notificationId),{read:true,readAt:serverTimestamp()});
 }
 
-export async function markNotificationsRead(userId:string,ids:string[]) {
-  if(!isFirebaseConfigured||!db||!ids.length)return;
+export async function markNotificationsRead(userId: string, ids: string[], firestore: Firestore | null = db) {
+  if (!firestore || !ids.length) return;
   void userId;
-  const batch=writeBatch(db); ids.slice(0,100).forEach((id)=>batch.update(doc(db!,'notifications',id),{read:true,readAt:serverTimestamp()})); await batch.commit();
+  const uniqueIds = [...new Set(ids)];
+  const batchSize = 100;
+  for (let start = 0; start < uniqueIds.length; start += batchSize) {
+    const batch = writeBatch(firestore);
+    for (const id of uniqueIds.slice(start, start + batchSize)) {
+      batch.update(doc(firestore, 'notifications', id), { read: true, readAt: serverTimestamp() });
+    }
+    await batch.commit();
+  }
 }
 
 export async function deleteReadNotification(userId:string,notificationId:string) {

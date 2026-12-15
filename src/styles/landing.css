@@ -424,6 +424,9 @@
   padding: clamp(62px, 6vw, 115px) 20px clamp(110px, 14vw, 240px);
   background: #06060f url('/engineer/horizon.webp') center 65% / cover;
 }
+@media (max-aspect-ratio: 4/5) {
+  .engineer-final { background-image: url('/engineer/horizon-portrait.webp'); }
+}
 .engineer-final h2 { margin-bottom: 30px; }
 .engineer-footer {
   display: flex;

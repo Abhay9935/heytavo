@@ -33,6 +33,24 @@ export interface VerifiedRequestUser {
   email?: string;
 }
 
+const rejectedSessionCodes = new Set([
+  "auth/argument-error",
+  "auth/invalid-id-token",
+  "auth/id-token-expired",
+  "auth/id-token-revoked",
+  "auth/user-disabled",
+  "auth/user-not-found",
+  "auth/tenant-id-mismatch",
+]);
+
+function isRejectedSession(cause: unknown): boolean {
+  if (!cause || typeof cause !== "object" || !("code" in cause) ||
+      typeof cause.code !== "string" || !rejectedSessionCodes.has(cause.code)) return false;
+  // The Admin SDK wraps Google certificate fetch failures as auth/argument-error.
+  return !(cause.code === "auth/argument-error" && cause instanceof Error &&
+    cause.message.trimStart().startsWith("Error fetching public keys"));
+}
+
 export async function verifyFirebaseRequest(
   req: IncomingMessage,
 ): Promise<VerifiedRequestUser | null> {
@@ -59,12 +77,17 @@ export async function verifyFirebaseRequest(
     const decoded = await getAuth().verifyIdToken(match[1], isProduction);
     return { uid: decoded.uid, email: decoded.email };
   } catch (cause) {
-    console.error("[Firebase Auth] ID token verification failed:", cause);
-    const error = new Error(
-      "Invalid or expired authentication token. Please sign in again.",
+    if (isRejectedSession(cause)) {
+      throw Object.assign(
+        new Error("Invalid or expired authentication token. Please sign in again."),
+        { statusCode: 401 },
+      );
+    }
+    console.error("[Firebase Auth] Token verification is temporarily unavailable.");
+    throw Object.assign(
+      new Error("Authentication service unavailable. Please try again."),
+      { statusCode: 503 },
     );
-    (error as any).statusCode = 401;
-    throw error;
   }
 }
 

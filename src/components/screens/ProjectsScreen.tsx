@@ -14,7 +14,7 @@ interface ProjectsScreenProps {
   onSelectProject: (project: Project) => void;
   onUpdateProject: (project: Project) => void | Promise<void>;
   onDeleteProject: (project: Project) => void | Promise<void>;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, projectId?: string) => void;
 }
 
 type View = 'all' | 'active' | 'completed' | 'archived';
@@ -50,13 +50,13 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
 
   const openProject = (project: Project) => {
     onSelectProject(project);
-    onNavigate('project_overview');
+    onNavigate('project_overview', project.id);
   };
 
   const askAboutProject = (project: Project) => {
     onSelectProject(project);
     storage.setItem(`devmentor_copilot_prefill:${project.ownerId || 'anonymous'}:${project.id}`, `Help me continue building ${project.title}. First understand the saved project and ask what I want to work on.`);
-    onNavigate('ai_copilot');
+    onNavigate('ai_copilot', project.id);
   };
 
   const startEdit = (project: Project) => { setEditing(project); setDraftTitle(project.title); setDraftIdea(project.appIdea); setNotice(''); };

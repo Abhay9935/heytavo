@@ -1,0 +1,82 @@
+{
+  "command": "npm audit --omit=dev --json",
+  "before": {
+    "info": 0,
+    "low": 0,
+    "moderate": 5,
+    "high": 1,
+    "critical": 2,
+    "total": 8
+  },
+  "after": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "affectedPackages": {
+    "cross-spawn": {
+      "severity": "critical",
+      "references": [
+        "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+        "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+        "https://github.com/advisories/GHSA-w3gc-668g-rf8f"
+      ]
+    },
+    "fast-xml-parser": {
+      "severity": "moderate",
+      "references": [
+        "https://github.com/advisories/GHSA-474x-hrwr-fgx4",
+        "https://github.com/advisories/GHSA-7cfw-w2rf-f3jc"
+      ]
+    },
+    "glob": {
+      "severity": "moderate",
+      "references": [
+        "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+        "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+        "minimatch"
+      ]
+    },
+    "google-gax": {
+      "severity": "moderate",
+      "references": [
+        "rimraf"
+      ]
+    },
+    "minimatch": {
+      "severity": "moderate",
+      "references": [
+        "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+        "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+      ]
+    },
+    "rimraf": {
+      "severity": "moderate",
+      "references": [
+        "glob"
+      ]
+    },
+    "websocket-driver": {
+      "severity": "critical",
+      "references": [
+        "https://github.com/advisories/GHSA-c4gv-fww2-jp3r",
+        "https://github.com/advisories/GHSA-v36f-rjg3-3v46",
+        "https://github.com/advisories/GHSA-9g4r-f5gq-qjrr",
+        "https://github.com/advisories/GHSA-7487-9gcw-9w8w",
+        "https://github.com/advisories/GHSA-v674-7268-hvqh",
+        "https://github.com/advisories/GHSA-j7r2-xppq-m353",
+        "https://github.com/advisories/GHSA-mxfr-rg9v-vp3c",
+        "https://github.com/advisories/GHSA-pgmr-8h6h-x8vv"
+      ]
+    },
+    "ws": {
+      "severity": "high",
+      "references": [
+        "https://github.com/advisories/GHSA-37g9-w4hg-h9qr"
+      ]
+    }
+  }
+}

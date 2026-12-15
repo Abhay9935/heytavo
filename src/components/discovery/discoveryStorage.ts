@@ -121,7 +121,8 @@ export function parseDiscovery(raw: string | null): DiscoveryDraft | null {
   }
 }
 export function loadDiscovery(uid?: string, projectId?: string): DiscoveryDraft {
-  if (uid && !projectId && session.getItem(handoffKey) === "1") {
+  const handoff = session.getItem(handoffKey);
+  if (uid && !projectId && (handoff === "1" || handoff === uid)) {
     const guest = parseDiscovery(session.getItem(guestDraftKey));
     if (guest) return guest;
   }

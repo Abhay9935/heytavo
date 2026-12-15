@@ -121,6 +121,8 @@ export const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+        if (dialog && dialog !== panel.current) return;
         event.preventDefault();
         setIsCommandOpen((value) => !value);
       }

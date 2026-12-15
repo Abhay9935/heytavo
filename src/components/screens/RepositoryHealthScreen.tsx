@@ -1,6 +1,6 @@
 import '../../styles/workspace-tools.css';
 import { userFacingError } from '../../utils/userFacingError';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,7 +19,7 @@ import { readRepositoryReport, readRepositoryUrl, saveRepositoryState } from '..
 import { getRepositoryScan, saveRepositoryScan } from '../../firebase/repositoryScanService';
 import { recordActivity, recordErrorActivity } from '../../utils/activityStore';
 import { storage } from '../../utils/browserStorage';
-import { scanPublicGitHubRepository } from '../../services/repositoryAuditClient';
+import { RepositoryScanError, scanPublicGitHubRepository } from '../../services/repositoryAuditClient';
 
 import { isRepositoryReport, type Report, type Severity } from '../../utils/repositoryStorage';
 type View = 'overview' | 'findings' | 'files' | 'dependencies';
@@ -36,30 +36,45 @@ export const RepositoryHealthScreen: React.FC<{
   const [error, setError] = useState('');
   const [view, setView] = useState<View>('overview');
   const [severity, setSeverity] = useState<Severity | 'All'>('All');
+  const editRevision = useRef(0);
+  const activeScan = useRef<AbortController | null>(null);
   useEffect(() => {
     let active = true;
+    const initialRevision = editRevision.current;
     const cachedUrl = readRepositoryUrl(user?.uid, project.id);
     const cachedReport = readRepositoryReport(user?.uid, project.id);
     setRepositoryUrl(cachedUrl);
     setReport(cachedReport);
+    setLoading(false);
+    setError('');
     if (user?.uid)
       getRepositoryScan(user.uid, project.id)
         .then((cloud) => {
-          if (!active) return;
+          if (!active || editRevision.current !== initialRevision || !isRepositoryReport(cloud.report)) return;
           setRepositoryUrl(cloud.repositoryUrl);
-          setReport(cloud.report as Report | null);
-          saveRepositoryState(user.uid, cloud.repositoryUrl, cloud.report, project.id);
+          setReport(cloud.report);
         })
-        .catch((e) => setError(userFacingError(e, 'Could not load saved repository evidence.')));
+        .catch((error) => {
+          if (active && editRevision.current === initialRevision && !cachedReport)
+            setError(userFacingError(error, 'Could not load saved repository evidence.'));
+        });
     return () => {
       active = false;
+      activeScan.current?.abort();
+      activeScan.current = null;
     };
   }, [user?.uid, project.id]);
   const runAudit = async () => {
+    if (activeScan.current) return;
+    editRevision.current++;
+    const controller = new AbortController();
+    activeScan.current = controller;
+    const scannedUrl = repositoryUrl.trim();
     setLoading(true);
     setError('');
     try {
-      const nextReport = await scanPublicGitHubRepository(repositoryUrl);
+      const nextReport = await scanPublicGitHubRepository(scannedUrl, controller.signal);
+      if (controller.signal.aborted) return;
       if (!isRepositoryReport(nextReport))
         throw new Error('The repository scanner returned an incomplete report. Retry the scan.');
       setView('overview');
@@ -67,8 +82,14 @@ export const RepositoryHealthScreen: React.FC<{
       setQuery('');
       setReport(nextReport);
       if (user?.uid) {
-        await saveRepositoryScan(user.uid, project.id, repositoryUrl, nextReport);
-        saveRepositoryState(user.uid, repositoryUrl, nextReport, project.id);
+        saveRepositoryState(user.uid, scannedUrl, nextReport, project.id);
+        try {
+          await saveRepositoryScan(user.uid, project.id, scannedUrl, nextReport);
+        } catch {
+          if (!controller.signal.aborted) setError('The scan is saved in this browser. Cloud sync failed.');
+          return;
+        }
+        if (controller.signal.aborted) return;
         recordActivity(user.uid, {
           type: 'repository',
           title: 'Repository scan completed',
@@ -79,15 +100,19 @@ export const RepositoryHealthScreen: React.FC<{
             nextReport.severityCounts.Critical || nextReport.severityCounts.High ? 'warning' : 'success',
         });
       }
-    } catch (e: any) {
-      const message = e instanceof Error ? e.message : String(e);
-      setError(
-        userFacingError(e, 'Repository analysis could not finish. Check the repository URL and retry.'),
-      );
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      const message = cause instanceof RepositoryScanError
+        ? cause.message
+        : userFacingError(cause, 'Repository analysis could not finish. Check the repository URL and retry.');
+      setError(message);
       if (user?.uid)
         recordErrorActivity(user.uid, `Repository Scanner: ${message}`, 'repository_health', project.id);
     } finally {
-      setLoading(false);
+      if (activeScan.current === controller) {
+        activeScan.current = null;
+        setLoading(false);
+      }
     }
   };
   const findings = useMemo(
@@ -98,7 +123,7 @@ export const RepositoryHealthScreen: React.FC<{
     const key = target === 'ai_copilot' ? 'devmentor_copilot_prefill' : 'devmentor_feature_prefill';
     const detail = [
       `Repository finding for ${project.title}`,
-      `Repository: ${repositoryUrl || report?.repository.url || 'not specified'}`,
+      `Repository: ${report?.repository.url || 'not specified'}`,
       `Severity: ${finding.severity}`,
       `Category: ${finding.category}`,
       `Finding: ${finding.title}`,
@@ -163,7 +188,10 @@ export const RepositoryHealthScreen: React.FC<{
           <input
             id="repo-url"
             value={repositoryUrl}
-            onChange={(e) => setRepositoryUrl(e.target.value)}
+            onChange={(event) => {
+              editRevision.current++;
+              setRepositoryUrl(event.target.value);
+            }}
             placeholder="https://github.com/owner/repository"
             className="tool-field min-w-0"
             disabled={loading}

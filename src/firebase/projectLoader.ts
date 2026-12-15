@@ -50,15 +50,21 @@ export async function loadOwnedProjects(
     const data = snapshot.data();
     const savedBlueprint = byDocumentId.get(`bp_${snapshot.id}`) || byProjectId.get(snapshot.id);
     const blueprint = savedBlueprint || createEmptyBlueprint(typeof data.idea === 'string' ? data.idea : '');
-    const progress = savedBlueprint ? await loadProgress(userId, snapshot.id) : {};
     const rawRoadmap: unknown = blueprint.roadmap;
-    const roadmap = Array.isArray(rawRoadmap) ? rawRoadmap.filter((phase) => phase && typeof phase === 'object').map((value) => {
+    const phases = Array.isArray(rawRoadmap) ? rawRoadmap.filter((phase) => phase && typeof phase === 'object').map((value) => {
       const phase = record(value);
-      return { ...phase, tasks: Array.isArray(phase.tasks) ? phase.tasks.filter((task) => task && typeof task === 'object').map((value) => {
-        const task = record(value);
-        return { ...task, completed: typeof task.completed === 'boolean' ? task.completed : Boolean(progress[String(task.id)]) };
-      }) : [] };
+      const tasks = Array.isArray(phase.tasks) ? phase.tasks.filter((task) => task && typeof task === 'object').map(record) : [];
+      return { ...phase, tasks };
     }) : [];
+    const hasLegacyProgress = savedBlueprint && phases.some(phase => phase.tasks.some(task => typeof task.completed !== 'boolean'));
+    const progress = hasLegacyProgress ? await loadProgress(userId, snapshot.id) : {};
+    const roadmap = phases.map(phase => ({
+      ...phase,
+      tasks: phase.tasks.map(task => ({
+        ...task,
+        completed: typeof task.completed === 'boolean' ? task.completed : Boolean(progress[String(task.id)]),
+      })),
+    }));
     const project = normalizeProject({
       ...data,
       id: snapshot.id,

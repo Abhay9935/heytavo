@@ -1,7 +1,8 @@
 import { copyTextSafely } from '../utils/copyText';
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X, Copy, Check, FileText, Code2, Download } from 'lucide-react';
 import { Project } from '../types/blueprint';
+import { useModalFocus } from '../hooks/useModalFocus';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -13,6 +14,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
   const [format, setFormat] = useState<'markdown' | 'json'>('markdown');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const titleId = useId();
+  useModalFocus(dialog, isOpen, React.useCallback(() => close.current(), []));
 
   if (!isOpen) return null;
 
@@ -135,16 +141,18 @@ ${bp.security
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-3xl bg-ui-panel border border-ui-line rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="w-full max-w-3xl bg-ui-panel border border-ui-line rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-ui-line bg-ui-panel">
           <div>
-            <h2 className="text-sm font-semibold text-ui-ink">Export Development Blueprint</h2>
+            <h2 id={titleId} className="text-sm font-semibold text-ui-ink">Export Development Blueprint</h2>
             <p className="text-xs text-ui-muted mt-0.5">
               Copy or download your blueprint for HeyTavo, Google AI Studio, or Antigravity IDE
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Close blueprint export"
             onClick={onClose}
             className="p-1.5 text-ui-muted hover:text-ui-ink rounded-md hover:bg-ui-hover transition-colors"
           >
@@ -156,6 +164,7 @@ ${bp.security
         <div className="flex flex-wrap gap-3 items-center justify-between px-4 sm:px-6 py-3 border-b border-ui-line bg-ui-panel">
           <div className="flex items-center gap-1 p-1 bg-ui-panel rounded-lg border border-ui-line text-xs">
             <button
+              aria-pressed={format === 'markdown'}
               onClick={() => setFormat('markdown')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
                 format === 'markdown'
@@ -167,6 +176,7 @@ ${bp.security
               Markdown (.md)
             </button>
             <button
+              aria-pressed={format === 'json'}
               onClick={() => setFormat('json')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded font-medium transition-colors ${
                 format === 'json'

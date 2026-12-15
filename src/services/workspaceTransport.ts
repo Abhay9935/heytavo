@@ -1,4 +1,5 @@
 const configuredOrigin = import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim();
+const READ_TIMEOUT_MS = 15_000;
 
 export class WorkspaceApiRouteError extends Error {
   constructor() {
@@ -28,7 +29,17 @@ export async function workspaceApiFetch(path: string, init?: RequestInit): Promi
     }
   }
 
-  const response = await fetch(endpoint, { ...init, credentials: 'omit', redirect: 'error' });
+  const deadline = (init?.method ?? 'GET').toUpperCase() === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined;
+  const signal = deadline && init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline ?? init?.signal;
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { ...init, signal, credentials: 'omit', redirect: 'error' });
+  } catch (error) {
+    if (deadline?.aborted && !init?.signal?.aborted) {
+      throw new Error('The workspace server took too long to respond. Try again shortly.');
+    }
+    throw error;
+  }
   const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
   if (contentType !== 'application/json') {
     if (response.ok || response.status === 404) throw new WorkspaceApiRouteError();

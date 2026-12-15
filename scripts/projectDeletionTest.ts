@@ -42,12 +42,25 @@ try {
     for (const name of related) assert.equal((await getDocs(query(collection(a, name), where('ownerId', '==', 'user-a'), where('projectId', '==', id)))).size, 0);
     await deleteOwnedProject(a as unknown as Firestore, 'user-a', id); // idempotent retry
   }
+  const stale = writeBatch(a);
+  stale.update(doc(a, 'projects', 'full'), { title: 'Stale edit' });
+  stale.set(doc(a, 'blueprints', 'bp_full'), { ownerId: 'user-a', projectId: 'full' }, { merge: true });
+  await assertFails(stale.commit());
+  assert.equal((await getDoc(doc(a, 'projects', 'full'))).exists(), false);
   // A fresh authenticated SDK session represents another device/sign-in.
   const fresh = env.authenticatedContext('user-a', { session: 'fresh' }).firestore();
   assert.deepEqual((await loadOwnedProjects(fresh as unknown as Firestore, 'user-a')).map((project) => project.id), ['keep-a']);
   await assert.rejects(deleteOwnedProject(a as unknown as Firestore, 'user-a', 'private-b'));
   await assert.rejects(deleteOwnedProject(anon as unknown as Firestore, 'user-a', 'keep-a'));
   assert.ok((await getDoc(doc(b, 'projects', 'private-b'))).exists());
+
+  for (const name of ['workspaceModelConnections', 'workspaceRuns', 'workspaceRunConfigurations']) {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), name, 'server-record'), { ownerId: 'user-a', projectId: 'keep-a' });
+    });
+    await assertFails(getDoc(doc(a, name, 'server-record')));
+    await assertFails(updateDoc(doc(a, name, 'server-record'), { marker: 'client' }));
+  }
 
   // All project state enforces both document ownership and real project ownership.
   for (const name of related) {

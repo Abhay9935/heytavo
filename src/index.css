@@ -27,7 +27,7 @@
 html { background: var(--ui-canvas); }
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: min(320px, 100%);
   background: var(--ui-canvas);
   color: var(--ui-ink);
   overflow-x: hidden;

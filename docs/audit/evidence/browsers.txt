@@ -1,0 +1,24 @@
+chromium 320 320 320
+chromium 375 375 375
+chromium 390 390 390
+chromium 768 768 768
+webkit 320 314 314
+chromium 1024 1024 1024
+chromium 1440 1440 1440
+webkit 375 369 369
+chromium 1920 1920 1920
+webkit 390 384 384
+webkit 768 762 762
+firefox 320 320 320
+chromium 156.0.8078.79 PASS: 7 viewport checks, keyboard menu, build demo, create-project and login route mounts, zero page errors or local HTTP failures
+webkit 1024 1018 1018
+firefox 375 375 375
+firefox 390 390 390
+firefox 768 768 768
+firefox 1024 1024 1024
+webkit 1440 1434 1434
+firefox 1440 1440 1440
+webkit 1920 1914 1914
+firefox 1920 1920 1920
+firefox 157.0 PASS: 7 viewport checks, keyboard menu, build demo, create-project and login route mounts, zero page errors or local HTTP failures
+webkit 27.2 PASS: 7 viewport checks, keyboard menu, build demo, create-project and login route mounts, zero page errors or local HTTP failures

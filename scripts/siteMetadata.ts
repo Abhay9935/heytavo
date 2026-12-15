@@ -25,7 +25,7 @@ export function siteMetadata(): Plugin {
       ];
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: site ? `User-agent: *\nAllow: /\nSitemap: ${absolute('sitemap.xml')}\n` : 'User-agent: *\nDisallow: /\n' });
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: site ? `User-agent: *\nAllow: /\nSitemap: ${absolute('sitemap.xml')}\n` : 'User-agent: *\nAllow: /\n' });
       if (site) this.emitFile({
         type: 'asset', fileName: 'sitemap.xml',
         source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site.href.replace(/&/g, '&amp;')}</loc></url></urlset>\n`,

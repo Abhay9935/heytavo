@@ -95,16 +95,9 @@ app.get('*', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
-const isManagedRuntime = Boolean(
-  process.env.K_SERVICE ||
-  process.env.FUNCTION_TARGET ||
-  process.env.FIREBASE_CONFIG ||
-  process.env.GAE_SERVICE
-);
-
-// Local/standalone Node runs need an HTTP listener. Firebase Functions/Cloud Run
-// provide the listener themselves, so calling app.listen() there would break deploys.
-if (process.env.NODE_ENV !== 'test' && !isManagedRuntime) {
+// The Functions Framework owns its listener. Standalone services, including
+// Cloud Run containers started through npm start, bind the configured PORT.
+if (process.env.NODE_ENV !== 'test' && !process.env.FUNCTION_TARGET) {
   app.listen(PORT, () => {
     console.log(`[HeyTavo Backend] Secure HeyTavo server listening on port ${PORT}`);
   });

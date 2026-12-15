@@ -43,6 +43,25 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
     watch(page);
     await landing(page);
+    const workspaceModules = await page.evaluate(() => performance.getEntriesByType('resource')
+      .map(resource => new URL(resource.name).pathname)
+      .filter(path => /\/assets\/(?:App|config|authContext|productPlan)-.*\.js$/.test(path)));
+    assert.deepEqual(workspaceModules, [], 'Public landing should defer account and project modules');
+    if (width === 1440) {
+      const gradient = page.locator('#landing-hero-title .rb-gradient-text');
+      const sample = () => gradient.evaluate((element: HTMLElement) => element.style.getPropertyValue('--gt-gradient'));
+      const settle = () => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await settle();
+      const staticGradient = await sample();
+      await gradient.hover({ position: { x: 12, y: 12 } });
+      await settle();
+      assert.equal(await sample(), staticGradient, 'Reduced motion stops the headline animation and pointer effect');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.waitForFunction((previous) =>
+        document.querySelector<HTMLElement>('#landing-hero-title .rb-gradient-text')?.style.getPropertyValue('--gt-gradient') !== previous,
+      staticGradient);
+    }
     const artwork = await page.locator('.engineer-poster img').evaluate((img) => (img as HTMLImageElement).currentSrc);
     assert.ok(artwork.endsWith(mobile ? '/horizon-portrait.webp' : '/horizon.webp'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -121,6 +140,26 @@ try {
   await landing(page, '#mentor-demo');
   assert.equal(await page.locator('[data-tour-feature="ai_copilot"]').getAttribute('aria-pressed'), 'true');
   await page.close();
+
+  // Use a separate page for the deliberate bundle failure. The public tour
+  // must stay reachable even when React cached a rejected workspace import.
+  const recovery = await browser.newPage();
+  let interrupted = 0;
+  await recovery.route('**/assets/App-*.js', route => {
+    interrupted++;
+    return route.abort();
+  });
+  await landing(recovery);
+  await recovery.locator('#top').getByRole('button', { name: 'Plan my project', exact: true }).click();
+  await recovery.getByRole('button', { name: 'Reload Screen' }).waitFor();
+  assert.ok(interrupted > 0);
+  await recovery.getByRole('button', { name: 'Home', exact: true }).click();
+  await recovery.locator('#landing-hero-title').waitFor();
+  assert.equal(new URL(recovery.url()).searchParams.get('screen'), 'landing');
+  await recovery.unroute('**/assets/App-*.js');
+  await recovery.locator('#top').getByRole('button', { name: 'Plan my project', exact: true }).click();
+  await recovery.locator('main[data-screen="create_project"]').waitFor();
+  await recovery.close();
 
   assert.deepEqual(animationRequests, [], 'The landing page never fetches the 3D scene or its timeline');
   assert.deepEqual(errors, []);

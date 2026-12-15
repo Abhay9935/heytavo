@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ScreenId } from '../types/blueprint';
-import { resolveScreenId, type CanonicalScreenId } from './screenRegistry';
+import { resolveScreenId, screenRegistry, type CanonicalScreenId } from './screenRegistry';
 import { storage } from '../utils/browserStorage';
 
 const depth = () => Number.isSafeInteger(history.state?.devmentorDepth) ? Math.max(0, history.state.devmentorDepth) : 0;
@@ -33,13 +33,22 @@ export function useScreenNavigation() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const setCurrentScreen = useCallback((screen: ScreenId, replace = false) => {
+  const setCurrentScreen = useCallback((screen: ScreenId, replace = false, projectId?: string) => {
     const target = resolveScreenId(screen);
     if (!target) return;
     const url = new URL(location.href);
-    if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
-    if (target !== 'login' && !(replace && (target === 'create_project' || target === 'build_guide')) && !(target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot')) {
+    if (!replace && resolveScreenId(url.searchParams.get('screen')) === target &&
+        (!projectId || url.searchParams.get('project') === projectId)) return;
+    const restoringProjectLink = replace && url.searchParams.get('screen') === 'login' && screenRegistry[target].requiresProject;
+    const keepsProject = target === 'login' || restoringProjectLink ||
+      (replace && (target === 'create_project' || target === 'build_guide')) ||
+      target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot';
+    if (!keepsProject) {
       url.searchParams.delete('project');
+      url.searchParams.delete('item');
+    }
+    if (projectId && screenRegistry[target].requiresProject) {
+      url.searchParams.set('project', projectId);
       url.searchParams.delete('item');
     }
     updateScreenUrl(url, target);

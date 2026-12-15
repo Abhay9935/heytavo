@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 
 export interface DeveloperProfileData {
@@ -192,6 +192,19 @@ export async function saveDeveloperProfile(userId: string, profile: DeveloperPro
     },
     profileUpdatedAt: serverTimestamp(),
   }, { merge: true });
+}
+
+export function watchActivityPreference(userId: string, onChange: (enabled: boolean) => void) {
+  if (!isFirebaseConfigured || !db) {
+    onChange(false);
+    return () => {};
+  }
+  return onSnapshot(doc(db, 'users', userId), { includeMetadataChanges: true }, snapshot => {
+    const saved = snapshot.data()?.preferences?.allowActivityAnalytics;
+    // Never re-enable from an unconfirmed cache entry or a pending local edit.
+    onChange(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites &&
+      (saved === true || (saved === undefined && defaultDeveloperPreferences.allowActivityAnalytics)));
+  }, () => onChange(false));
 }
 
 export async function getDeveloperPreferences(userId: string): Promise<DeveloperPreferences> {

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, getFirestore, type DocumentData, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { brandedEmail, emailDeliveryEnabled, sendEmail } from './emailService.ts';
 import { requireAdminFirestore } from './firebaseAdminRuntime.ts';
 
@@ -21,32 +21,64 @@ export function resolveNotificationPolicy(category:NotificationCategory,priority
   const prefs={...defaultNotificationPreferences,...rawPrefs};const inAppVisible=categoryInApp(category,prefs,priority);const wantsEmail=emailPolicy==='never'?false:categoryEmail(category,prefs,priority);const digestEligible=wantsEmail&&prefs.emailDigest!=='never'&&['product_update','learning','practice','achievement'].includes(category);return {inAppVisible,wantsEmail,digestEligible,prefs};
 }
 
+export async function createDedupedNotification(
+  ref: { create(data: DocumentData): Promise<unknown> },
+  data: DocumentData,
+): Promise<boolean> {
+  try {
+    await ref.create(data);
+    return true;
+  } catch (error) {
+    const code = (error as { code?: number | string } | null)?.code;
+    if (code === 6 || code === 'already-exists') return false;
+    throw error;
+  }
+}
+
 export async function createNotification(input:Input){
   requireAdminFirestore('Notification persistence');
   const db=getFirestore(); const userSnap=await db.doc(`users/${input.userId}`).get(); const policy=resolveNotificationPolicy(input.category,input.priority,userSnap.data()?.preferences||{},input.emailPolicy||'auto');const {inAppVisible,wantsEmail,digestEligible}=policy;
-  if(!inAppVisible&&!wantsEmail)return {created:false,emailStatus:'not_required' as EmailStatus};
+  if(!inAppVisible&&!wantsEmail)return {created:false as const,emailStatus:'not_required' as EmailStatus};
   const emailStatus:EmailStatus=wantsEmail?'pending':'not_required';
   const id=input.dedupeKey?notificationIdForDedupe(input.userId,input.dedupeKey):`n_${randomUUID()}`;
-  const ref=db.doc(`notifications/${id}`); if(input.dedupeKey&&(await ref.get()).exists)return {created:false,id,deduped:true};
+  const ref=db.doc(`notifications/${id}`);
   const actionScreen=input.actionScreen&&validScreens.has(input.actionScreen)?input.actionScreen:undefined; const actionUrl=input.actionUrl&&/^https:\/\//.test(input.actionUrl)?input.actionUrl:undefined;
   const retentionDays = input.priority==='high'||input.priority==='critical'||['important','security','account'].includes(input.category) ? 0 : input.category==='achievement' ? 365 : ['project','repository','system'].includes(input.category) ? 180 : 120;
   const expiresAt=input.expiresAt?Timestamp.fromDate(input.expiresAt):retentionDays?Timestamp.fromDate(new Date(Date.now()+retentionDays*86400000)):null;
-  await ref.set({userId:input.userId,title:clean(input.title,140),message:clean(input.message,700),category:input.category,priority:input.priority,channel:wantsEmail?(inAppVisible?'both':'email'):'in_app',inAppVisible,read:false,actionLabel:input.actionLabel?clean(input.actionLabel,60):null,actionScreen:actionScreen||null,actionUrl:actionUrl||null,sourceId:input.sourceId?clean(input.sourceId,180):null,dedupeKey:input.dedupeKey?clean(input.dedupeKey,240):null,emailSent:false,emailStatus,emailAttempts:0,digestEligible,createdAt:FieldValue.serverTimestamp(),readAt:null,expiresAt});
-  if(!wantsEmail||digestEligible)return {created:true,id,emailStatus};
-  if(!emailDeliveryEnabled()){await ref.update({emailStatus:'failed',emailAttempts:0,lastEmailAttemptAt:FieldValue.serverTimestamp()});return {created:true,id,emailStatus:'failed' as EmailStatus,emailUnavailable:true};}
+  const document = {userId:input.userId,title:clean(input.title,140),message:clean(input.message,700),category:input.category,priority:input.priority,channel:wantsEmail?(inAppVisible?'both':'email'):'in_app',inAppVisible,read:false,actionLabel:input.actionLabel?clean(input.actionLabel,60):null,actionScreen:actionScreen||null,actionUrl:actionUrl||null,sourceId:input.sourceId?clean(input.sourceId,180):null,dedupeKey:input.dedupeKey?clean(input.dedupeKey,240):null,emailSent:false,emailStatus,emailAttempts:0,digestEligible,createdAt:FieldValue.serverTimestamp(),readAt:null,expiresAt};
+  if (input.dedupeKey) {
+    if (!(await createDedupedNotification(ref, document))) return { created: false as const, id, deduped: true };
+  } else {
+    await ref.set(document);
+  }
+  const created = { created: true as const, id, inAppVisible };
+  if(!wantsEmail||digestEligible)return {...created,emailStatus};
+  if(!emailDeliveryEnabled()){await ref.update({emailStatus:'failed',emailAttempts:0,lastEmailAttemptAt:FieldValue.serverTimestamp()});return {...created,emailStatus:'failed' as EmailStatus,emailUnavailable:true};}
   let recipient='';try{const account=await getAuth().getUser(input.userId);if(account.email&&account.emailVerified)recipient=account.email;}catch(error){console.warn('[Notifications] Could not resolve verified email:',error);}
-  if(!recipient){await ref.update({emailStatus:'failed',lastEmailAttemptAt:FieldValue.serverTimestamp()});return {created:true,id,emailStatus:'failed' as EmailStatus};}
+  if(!recipient){await ref.update({emailStatus:'failed',lastEmailAttemptAt:FieldValue.serverTimestamp()});return {...created,emailStatus:'failed' as EmailStatus};}
   const href=actionHref(actionScreen,actionUrl);const template=brandedEmail({heading:clean(input.title,140),intro:clean(input.message,700),details:input.sourceId?[['Reference',clean(input.sourceId,160)]]:undefined,actionLabel:input.actionLabel,actionUrl:href,optionalMarketing:input.category==='product_update'});
   const result=await sendEmail({to:recipient,subject:`HeyTavo — ${clean(input.title,120)}`,text:template.text,html:template.html});
   await ref.update({emailSent:result.sent,emailStatus:result.sent?'sent':'failed',emailAttempts:result.attempts,lastEmailAttemptAt:FieldValue.serverTimestamp()});
   if(!result.sent)console.warn('[Notifications] Optional email delivery failed:',result.error);
-  return {created:true,id,emailStatus:result.sent?'sent':'failed'};
+  return {...created,emailStatus:result.sent?'sent':'failed'};
 }
 
 export async function broadcastNotification(input:Omit<Input,'userId'>){
   requireAdminFirestore('Notification broadcast');
-  const db=getFirestore(); let last:any; let delivered=0;
-  do{let q=db.collection('users').orderBy('__name__').limit(200);if(last)q=q.startAfter(last);const snap=await q.get();if(snap.empty)break;for(const userDoc of snap.docs){await createNotification({...input,userId:userDoc.id}).catch(error=>console.warn('[Notifications] Broadcast item failed:',error));delivered++;}last=snap.docs.at(-1);if(snap.size<200)break;}while(last);
+  const db = getFirestore();
+  let last: QueryDocumentSnapshot | undefined;
+  let delivered = 0;
+  do {
+    let query = db.collection('users').orderBy('__name__').limit(200);
+    if (last) query = query.startAfter(last);
+    const page = await query.get();
+    for (const userDoc of page.docs) {
+      const result = await createNotification({ ...input, userId: userDoc.id })
+        .catch(error => { console.warn('[Notifications] Broadcast item failed:', error); });
+      if (result?.created && (result.inAppVisible || result.emailStatus === 'sent')) delivered++;
+    }
+    last = page.size === 200 ? page.docs.at(-1) : undefined;
+  } while (last);
   return delivered;
 }
 

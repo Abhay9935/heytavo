@@ -13,7 +13,7 @@ import { requirementsFromDiscovery } from '../../project/requirements';
 import { milestoneList, projectLink, readJourney, withJourney } from '../../project/projectJourney';
 import { copyTextSafely } from '../../utils/copyText';
 import { userFacingError } from '../../utils/userFacingError';
-import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
+import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, parseDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
 import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
 import { discoveryRequest, projectFromDiscovery, validGeneratedBlueprint } from '../discovery/discoveryProject';
 import { discoveryTopics, requiredDiscoveryTurns, type IntakeTopic } from '../discovery/intakeQuestions';
@@ -55,8 +55,14 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const progress = discoveryCount(plan);
   const readyToReview = canReview(plan, Boolean(savedProject));
   const pastAnswers = plan.history.map((entry) => entry.answer).join(' ');
-  const replyStorage = owner ? storage : session;
-  const replyKey = `${draftKey(owner, savedId)}:reply`;
+  const [keepHandoffSeparate, setKeepHandoffSeparate] = useState(() => {
+    const handoff = session.getItem(handoffKey);
+    return Boolean(owner && !savedId && (handoff === '1' || handoff === owner) &&
+      parseDiscovery(session.getItem(guestDraftKey)) && parseDiscovery(storage.getItem(draftKey(owner))));
+  });
+  const draftOwner = keepHandoffSeparate ? undefined : owner;
+  const replyStorage = draftOwner ? storage : session;
+  const replyKey = `${draftKey(draftOwner, savedId)}:reply`;
   const [input, setInput] = useState(() => {
     const key = owner && session.getItem(handoffKey) === '1' ? `${guestDraftKey}:reply` : replyKey;
     return (key === replyKey ? replyStorage.getItem(key) || session.getItem(key) : session.getItem(key)) || '';
@@ -88,14 +94,16 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
 
   useEffect(() => {
     if (created) return;
-    saveDiscovery(draft, owner, savedId);
+    saveDiscovery(draft, draftOwner, savedId);
     replyStorage.setItem(replyKey, input);
-    if (owner && session.getItem(handoffKey) === '1') {
+    if (owner && keepHandoffSeparate) {
+      session.setItem(handoffKey, owner);
+    } else if (owner && !savedId && session.getItem(handoffKey) === '1') {
       session.removeItem(handoffKey);
       session.removeItem(guestDraftKey);
       session.removeItem(`${guestDraftKey}:reply`);
     }
-  }, [draft, owner, replyKey, input, created, savedId, replyStorage]);
+  }, [draft, owner, draftOwner, keepHandoffSeparate, replyKey, input, created, savedId, replyStorage]);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -298,7 +306,10 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       if (new TextEncoder().encode(JSON.stringify(project.blueprint)).byteLength > 900_000) throw new Error('This blueprint is too large to save. Shorten the longest items and try again.');
       if (savedProject) await onUpdateProject(project);
       else { await createProjectWithBlueprint(owner, project); onProjectCreated(project); }
-      clearDiscovery(owner, savedId);
+      clearDiscovery(draftOwner, savedId);
+      if (keepHandoffSeparate) {
+        session.removeItem(handoffKey);
+      }
       replyStorage.removeItem(replyKey);
       session.removeItem(replyKey);
       setCreated(project);
@@ -309,6 +320,18 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       setPending(false);
       setStatus('');
     }
+  }
+
+  function continuePlanning() {
+    // The signed-in draft may have been parked during a guest handoff.
+    // Read it again here so edits in another tab also survive.
+    const key = draftKey(owner);
+    setDraft(loadDiscovery(owner));
+    setInput(storage.getItem(`${key}:reply`) || '');
+    setReference(undefined);
+    setKeepHandoffSeparate(false);
+    setCreated(null);
+    prepared.current = null;
   }
 
   async function readReference(file?: File) {
@@ -382,7 +405,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           <label>Preferred stack<select value={draft.details.techStack} onChange={(event) => changeDetail('techStack', event.target.value as TechStackPreference)}>
             <option value="">Use the recommendation</option><option value="react_vite_tailwind">React and Firebase</option><option value="nextjs_supabase">Next.js and Supabase</option><option value="mern_stack">React, Express and MongoDB</option><option value="python_fastapi_react">Python, FastAPI and React</option>
           </select></label>
-          {!savedProject && <label>Design reference image<input type="file" key={reference?.name || 'empty'} accept="image/png,image/jpeg,image/webp" onChange={(event) => void readReference(event.target.files?.[0])} /></label>}
+          {!savedProject && (owner ? <label>Design reference image<input type="file" key={reference?.name || 'empty'} accept="image/png,image/jpeg,image/webp" onChange={(event) => void readReference(event.target.files?.[0])} /></label>
+            : <p>Add a design reference image after signing in.</p>)}
           {reference && <div><span>{reference.name}</span> <button type="button" className="intake-paper-button" onClick={() => setReference(undefined)}>Remove image</button></div>}
         </div>
       </details>
@@ -437,7 +461,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           {created && <div className="intake-message">Your project is saved. <div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
             <a className="intake-text-button" href={projectLink(created, 'prompt_generator')}>Open build prompt</a>
             <a className="intake-text-button" href={projectLink(created, 'roadmap')}>View roadmap</a></div>
-            {!savedProject && <button type="button" className="intake-text-button" onClick={() => { setDraft(newDiscovery()); setCreated(null); }}>Plan another project</button>}
+            {!savedProject && <button type="button" className="intake-text-button" onClick={continuePlanning}>{keepHandoffSeparate ? 'Resume saved draft' : 'Plan another project'}</button>}
           </div>}
         </div>
         {showInput && <form className="intake-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>

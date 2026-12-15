@@ -72,14 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const res = await signInWithPopup(auth, googleProvider);
-      setUser(res.user);
-      void syncUserToFirestore({
-        uid: res.user.uid,
-        email: res.user.email,
-        displayName: res.user.displayName,
-        photoURL: res.user.photoURL,
-      }).catch((error) => console.warn('Profile sync is temporarily unavailable:', error));
+      await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
       console.error('Google Sign-In Error:', err);
       // Friendly message translation

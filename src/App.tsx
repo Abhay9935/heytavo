@@ -21,7 +21,8 @@ import { hydrateProjectWorkspaceState } from './firebase/projectWorkspaceStateSe
 import { hydrateRepositoryScan } from './firebase/repositoryScanService';
 
 import { screenRegistry, screenLabels, resolveScreenId } from './navigation/screenRegistry';
-import { useScreenNavigation } from './navigation/useScreenNavigation';
+import type { useScreenNavigation } from './navigation/useScreenNavigation';
+import { ScreenLoader, WorkspaceErrorBoundary } from './components/navigation/ScreenBoundary';
 import { storage, session } from './utils/browserStorage';
 import { normalizeProjects } from './utils/normalizeProject';
 import { clearDeletedProjectCache, deletedProjectIds } from './utils/projectCache';
@@ -61,64 +62,6 @@ const VibeWorkspaceScreen = screenRegistry.vibe_workspace.component;
 const NotificationsScreen = screenRegistry.notifications.component;
 const WhatsNewScreen = screenRegistry.whats_new.component;
 
-function ScreenLoader() {
-  return (
-    <div className="min-h-[240px] flex flex-col items-center justify-center gap-3 text-ui-muted" role="status" aria-live="polite">
-      <DevMentorLogo variant="icon" size="md" animated className="dm-logo-loading" decorative />
-      <span className="text-sm">Loading your HeyTavo workspace…</span>
-    </div>
-  );
-}
-
-class WorkspaceErrorBoundary extends React.Component<
-  { children: React.ReactNode; onNavigate: (screen: ScreenId) => void; screen: ScreenId; userId?: string; projectId?: string },
-  { hasError: boolean; errorMessage: string }
-> {
-  state = { hasError: false, errorMessage: '' };
-
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, errorMessage: error?.message || 'Unknown workspace error' };
-  }
-
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('HeyTavo workspace screen crashed:', error, info);
-    try {
-      storage.setItem('devmentor_last_screen_error', JSON.stringify({
-        message: error.message,
-        screen: this.props.screen, userId: this.props.userId, projectId: this.props.projectId,
-        stack: error.stack || '',
-        componentStack: info.componentStack || '',
-        capturedAt: new Date().toISOString(),
-      }));
-    } catch {
-      // Debug persistence must never interfere with the recovery boundary.
-    }
-  }
-
-  render() {
-    if (!this.state.hasError) return this.props.children;
-    const section = screenLabels[this.props.screen];
-    const isModuleLoadFailure = /dynamically imported module|module script|failed to fetch/i.test(this.state.errorMessage);
-    return (
-      <div className="max-w-2xl mx-auto my-10 p-6 rounded-xl border border-ui-danger/25 bg-ui-danger-tint text-center space-y-4">
-        <div className="text-sm font-semibold text-ui-danger">
-          {isModuleLoadFailure ? `${section} could not finish loading.` : `${section} hit an unexpected error.`}
-        </div>
-        <p className="text-xs text-ui-body">
-          {isModuleLoadFailure
-            ? 'HeyTavo will keep your project intact. Reload this section after the network or development server reconnects.'
-            : 'Your project is still available. Return to Dashboard and open another section while HeyTavo keeps the rest of the app running.'}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <button onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-ui-solid hover:bg-ui-solid-hover text-xs font-semibold text-ui-on-solid">Reload Screen</button>
-          <button onClick={() => this.props.onNavigate('dashboard')} className="px-4 py-2 rounded-md bg-ui-solid hover:bg-ui-solid-hover text-xs font-semibold text-ui-on-solid">Dashboard</button>
-          <button onClick={() => this.props.onNavigate('landing')} className="px-4 py-2 rounded-md border border-ui-line bg-ui-panel text-xs font-semibold text-ui-body">Home</button>
-        </div>
-      </div>
-    );
-  }
-}
-
 const ProjectRequiredState: React.FC<{ screen: ScreenId; onNavigate: (screen: ScreenId) => void }> = ({ screen, onNavigate }) => (
   <section className="max-w-3xl mx-auto rounded-[30px] border border-ui-accent/25 bg-violet-500/[.035] p-8 text-center">
     <div className="text-[10px] uppercase tracking-[.24em] text-ui-accent">{screenLabels[screen]}</div>
@@ -151,25 +94,12 @@ function saveLocalProjects(userId: string, projects: Project[]) {
   }
 }
 
-function AppContent() {
-  const { user, loading: authLoading, signOut } = useAuth();
+type AppProps = { navigation: ReturnType<typeof useScreenNavigation> };
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const theme = storage.getItem('devmentor_theme') || 'dark';
-    const resolvedTheme = theme === 'system'
-      ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-      : theme;
-    root.dataset.devmentorTheme = resolvedTheme;
-    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'violet';
-    root.dataset.devmentorCompactNav = storage.getItem('devmentor_compact_navigation') || 'off';
-    root.dataset.devmentorDensity = storage.getItem('devmentor_density') || 'comfortable';
-    root.classList.toggle('manual-reduced-motion', storage.getItem('devmentor_spatial_motion') === 'off');
-    const fontScale = storage.getItem('devmentor_font_scale') || 'medium';
-    root.style.fontSize = fontScale === 'small' ? '14px' : fontScale === 'large' ? '18px' : '16px';
-  }, []);
+function AppContent({ navigation }: AppProps) {
+  const { user, loading: authLoading, signOut, authError, clearError } = useAuth();
 
-  const { currentScreen, setCurrentScreen, canGoBack, goBack: navigateBack } = useScreenNavigation();
+  const { currentScreen, setCurrentScreen, canGoBack, goBack: navigateBack } = navigation;
   const [allProjects, setAllProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string>('');
   const [projectsLoadedForUser, setProjectsLoadedForUser] = useState(false);
@@ -393,7 +323,7 @@ function AppContent() {
     recordActivity(user.uid, { type:'project', title:'Project deleted', detail:`Deleted ${project.title}.`, screen:'projects', severity:'info' });
   };
 
-  const navigateTo = (screen: ScreenId) => {
+  const navigateTo = (screen: ScreenId, projectId?: string) => {
     const target = resolveScreenId(screen);
     if (!target) return;
     if (!user && target === 'login' && currentScreen === 'create_project') {
@@ -410,7 +340,7 @@ function AppContent() {
     }
     setRedirectNotice(undefined);
     setIsSidebarMobileOpen(false);
-    setCurrentScreen(target);
+    setCurrentScreen(target, false, projectId);
   };
 
   const goBack = () => navigateBack('landing');
@@ -551,6 +481,12 @@ function AppContent() {
     <div data-public-page={currentScreen === 'create_project' ? 'intake' : currentScreen === 'login' ? 'sign-in' : undefined} className="spatial-app flex flex-col font-sans">
       {/* The landing page owns its floating public navigation. */}
       {currentScreen !== 'landing' && (
+        <a href="#main-content" onClick={event => {
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[110] focus:rounded-lg focus:bg-ui-solid focus:px-4 focus:py-2 focus:text-ui-on-solid">Skip to main content</a>
+      )}
+      {currentScreen !== 'landing' && (
         <Header key={`header:${user?.uid || 'anonymous'}:${activeProject.id}`}
           currentScreen={currentScreen}
           onNavigate={navigateTo}
@@ -571,6 +507,8 @@ function AppContent() {
       {/* Main Workspace */}
       {isStandaloneScreen ? (
         <main
+          id="main-content"
+          tabIndex={-1}
           data-screen={currentScreen}
           className={`flex-1 w-full ${currentScreen === 'login' ? 'mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6 lg:px-10' : ''}`}
         >
@@ -596,7 +534,10 @@ function AppContent() {
           />
 
           {/* Sub-planner Viewport */}
-          <main data-screen={currentScreen} className="app-content">
+          <main id="main-content" tabIndex={-1} data-screen={currentScreen} className="app-content">
+            {authError && <div role="alert" className="mb-4 rounded-xl border border-ui-warning/25 p-3 text-sm text-ui-warning">
+              {authError} <button type="button" onClick={clearError} className="underline">Dismiss</button>
+            </div>}
             {projectLoadError && <div role="alert" className="mb-4 rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">{projectLoadError} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry loading projects</button> <button onClick={()=>void signOut()} className="ml-2 underline">Sign in again</button></div>}
             {hasActiveProject && activeProject.blueprintStatus === 'missing' && (currentScreen === 'dashboard' || screenRegistry[currentScreen].requiresProject) && <div role="alert" className="mb-4 rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">The saved blueprint for {activeProject.title} is unavailable. The project is still listed. Check cloud access or restore its blueprint. <button onClick={() => navigateTo('projects')} className="underline">Choose another project</button></div>}
             {user?.uid && hasActiveProject && <ProjectOnboardingGuide key={`${user.uid}:${activeProject.id}`} userId={user.uid} project={activeProject} currentScreen={currentScreen} onNavigate={navigateTo} />}
@@ -618,10 +559,10 @@ function AppContent() {
   );
 }
 
-export default function App() {
+export default function App({ navigation }: AppProps) {
   return (
     <AuthProvider>
-      <AppContent />
+      <AppContent navigation={navigation} />
     </AuthProvider>
   );
 }

@@ -74,9 +74,10 @@ export function deriveNextAction(params: {
   project: Project;
   userId?: string | null;
   repositoryReport?: any | null;
+  allowActivityAnalytics: boolean;
 }): NextActionRecommendation {
   const { project, userId, repositoryReport } = params;
-  const recordedError = unresolvedRecentError(userId, project.id);
+  const recordedError = params.allowActivityAnalytics ? unresolvedRecentError(userId, project.id) : null;
   const lastError = latestWorkspaceError(userId, project.id);
   if (recordedError || lastError) {
     return {

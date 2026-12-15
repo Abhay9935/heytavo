@@ -41,6 +41,7 @@ const handler = createWorkspaceMentorHandler({
   invoke: async (uid, selected, { prompt }) => {
     invocations.push({ uid, selection: selected, prompt });
     if (selected.connectionId === 'expired') throw Object.assign(new Error('Reconnect this connection.'), { statusCode: 401, code: 'credential_invalid' });
+    if (selected.connectionId === 'blank') return { text: ' \n ', usage };
     return { text: 'The route checks the slug but skips publication status.', usage };
   },
   deliverReport: async (_, report) => { reports.push(report); },
@@ -83,12 +84,21 @@ try {
   assert.equal(invocations.length, 2);
   assert.deepEqual(invocations[1].selection, expired);
 
+  const blank = { ...selection, connectionId: 'blank' };
+  const runWithoutAnswer = await post(`${runPath}/mentor`, { selection: blank });
+  assert.equal(runWithoutAnswer.status, 502);
+  assert.equal(runWithoutAnswer.body.code, 'empty_answer');
+  assert.deepEqual(charged, [usage, usage], 'a blank provider response still records its actual usage');
+  const standaloneWithoutAnswer = await post('/mentor', { selection: blank, prompt: 'Help' });
+  assert.equal(standaloneWithoutAnswer.status, 502);
+  assert.equal(standaloneWithoutAnswer.body.code, 'empty_answer');
+
   assert.equal((await post(`${runPath}/support`, { report: 'A report' })).status, 400);
   assert.equal((await post(`${runPath}/support`, { report: 'A report', approved: true }, 'other-user')).status, 404);
   assert.deepEqual(reports, []);
   assert.equal((await post(`${runPath}/support`, { report: 'Reviewed and redacted', approved: true })).status, 200);
   assert.deepEqual(reports, ['Reviewed and redacted']);
-  assert.equal(invocations.length, 2);
+  assert.equal(invocations.length, 4);
   console.log('Workspace Mentor smoke passed: explicit billing, ownership, evidence, usage, and approved support sharing.');
 } finally {
   server.close();

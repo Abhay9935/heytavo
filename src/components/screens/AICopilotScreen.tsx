@@ -118,12 +118,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     setHistoryError('');
     setConnectionError(false);
     const userMessage: ChatMessage = { role: 'user', text, createdAt: new Date().toISOString() };
-    setMessages((prev) => {
-      const next = [...prev, userMessage];
-      persistMessages(next);
-      return next;
-    });
-    setQuestion('');
+    // Keep the draft and image in memory until the provider accepts the turn.
+    // The pending turn is visible locally, but a retry must not duplicate history.
+    setMessages([...messages, userMessage]);
     try {
       const data = await askProjectMentor(user, {
         selection,
@@ -153,11 +150,14 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         model: data.selection.modelId,
         createdAt: new Date().toISOString(),
       };
-      setMessages((prev) => {
-        const next = [...prev, assistantMessage];
-        persistMessages(next);
-        return next;
-      });
+      const next = [...messages, userMessage, assistantMessage];
+      setMessages(next);
+      persistMessages(next);
+      setQuestion(current => current === message ? '' : current);
+      if (screenshot) {
+        setImageDataUrl(undefined);
+        setImageName('');
+      }
       if (user?.uid)
         recordActivity(user.uid, {
           type: 'ai',
@@ -168,6 +168,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           severity: 'info',
         });
     } catch (error: any) {
+      setMessages(messages);
       const message = userFacingError(error, 'HeyTavo could not answer. Please retry.');
       setHistoryError(message);
       setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
@@ -365,9 +366,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         onSubmit={(e) => {
           e.preventDefault();
           if (loading || historyLoading || !selection) return;
-          sendRequest(question, imageDataUrl);
-          setImageDataUrl(undefined);
-          setImageName('');
+          void sendRequest(question, imageDataUrl);
         }}
       >
         <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading} />
@@ -378,6 +377,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             <button
               type="button"
               aria-label="Remove screenshot"
+              disabled={loading}
               onClick={() => {
                 setImageDataUrl(undefined);
                 setImageName('');
@@ -418,6 +418,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             type="button"
             onClick={() => fileRef.current?.click()}
             aria-label="Attach screenshot"
+            disabled={loading}
           >
             <Paperclip size={16} />
             <span className="hidden sm:inline">Attach screenshot</span>

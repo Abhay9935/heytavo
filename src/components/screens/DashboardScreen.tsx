@@ -7,6 +7,7 @@ import { isRealProject } from '../../data/emptyProject';
 import { useAuth } from '../../firebase/authContext';
 import { resolveScreenId, screenAliases } from '../../navigation/screenRegistry';
 import type { Project, ScreenId } from '../../types/blueprint';
+import { watchActivityPreference } from '../../firebase/developerProfileService';
 import { readActivities } from '../../utils/activityStore';
 import { deriveNextAction } from '../../utils/projectIntelligence';
 import { readRepositoryReport } from '../../utils/repositoryStorage';
@@ -22,7 +23,7 @@ interface DashboardScreenProps {
   projects: Project[];
   activeProject: Project;
   onSelectProject: (project: Project) => void;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, projectId?: string) => void;
 }
 
 function roadmapProgress(project: Project) {
@@ -32,8 +33,17 @@ function roadmapProgress(project: Project) {
 
 export function DashboardScreen({ projects, activeProject, onSelectProject, onNavigate }: DashboardScreenProps) {
   const { user } = useAuth();
+  const [activityOwner, setActivityOwner] = useState<string>();
+  const uid = user?.uid;
+  useEffect(() => {
+    setActivityOwner(undefined);
+    if (!uid) return;
+    return watchActivityPreference(uid, enabled => setActivityOwner(enabled ? uid : undefined));
+  }, [uid]);
+  const showActivity = Boolean(uid && uid === activityOwner);
   const [, setActivityVersion] = useState(0);
   useEffect(() => {
+    if (!showActivity) return;
     const refresh = () => setActivityVersion((version) => version + 1);
     window.addEventListener('devmentor-activity-changed', refresh);
     window.addEventListener('storage', refresh);
@@ -41,9 +51,9 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
       window.removeEventListener('devmentor-activity-changed', refresh);
       window.removeEventListener('storage', refresh);
     };
-  }, []);
+  }, [showActivity]);
 
-  const activities = readActivities(user?.uid).filter((item) => item.type !== 'learning' && item.type !== 'practice');
+  const activities = showActivity ? readActivities(uid).filter((item) => item.type !== 'learning' && item.type !== 'practice') : [];
   const lastActive = new Map<string, number>();
   for (const item of activities) {
     const time = Date.parse(item.createdAt);
@@ -58,12 +68,13 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
   const nextAction = hasProject ? deriveNextAction({
     project: activeProject,
     userId: user?.uid,
+    allowActivityAnalytics: showActivity,
     repositoryReport: readRepositoryReport(user?.uid, activeProject.id),
   }) : null;
 
   const openWorkspace = (project: Project, screen: ScreenId = 'project_overview') => {
     onSelectProject(project);
-    onNavigate(screen);
+    onNavigate(screen, project.id);
   };
 
   return (
@@ -137,7 +148,7 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
           ) : <p className="mt-3 text-sm text-ui-muted">No recent workspaces.</p>}
         </section>
 
-        <section className="dashboard-panel" aria-labelledby="development-activity">
+        {showActivity && <section className="dashboard-panel" aria-labelledby="development-activity">
           <h2 id="development-activity" className="flex items-center gap-2 text-base font-semibold text-ui-ink"><Activity className="size-4 text-ui-accent-secondary" /> Development activity</h2>
           {activities.length > 0 ? (
             <ul className="mt-3 divide-y divide-ui-line">
@@ -155,7 +166,7 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
               })}
             </ul>
           ) : <p className="mt-3 text-sm text-ui-muted">Project updates, roadmap changes, and verification activity will appear here.</p>}
-        </section>
+        </section>}
       </div>
     </div>
   );

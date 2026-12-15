@@ -16,24 +16,36 @@ try {
     const db = context.firestore();
     await setDoc(doc(db, 'projects', 'healthy'), { ownerId: 'user-a', title: 'Healthy project', idea: 'Actual saved idea', createdAt: '2026-01-01T00:00:00Z' });
     await setDoc(doc(db, 'projects', 'missing-blueprint'), { ownerId: 'user-a', title: 'Legacy project', idea: 'Saved project without its blueprint' });
+    await setDoc(doc(db, 'projects', 'modern'), { ownerId: 'user-a', title: 'Modern project' });
     await setDoc(doc(db, 'projects', 'private-b'), { ownerId: 'user-b', title: 'Private B' });
     await setDoc(doc(db, 'blueprints', 'bp_healthy'), {
       ownerId: 'user-a', projectId: 'healthy', overview: { summary: 'Saved blueprint content' },
       roadmap: [{ id: 'phase', tasks: [{ id: 'saved', completed: false }, { id: 'legacy' }] }],
+    });
+    await setDoc(doc(db, 'blueprints', 'bp_modern'), {
+      ownerId: 'user-a', projectId: 'modern',
+      roadmap: [{ id: 'phase', tasks: [{ id: 'finished', completed: true }] }],
     });
     await setDoc(doc(db, 'blueprints', 'bp_private-b'), { ownerId: 'user-b', projectId: 'private-b', overview: { summary: 'Never visible to A' } });
   });
   const a = testEnv.authenticatedContext('user-a').firestore();
   const c = testEnv.authenticatedContext('user-c').firestore();
   const projects = await getDocs(query(collection(a, 'projects'), where('ownerId', '==', 'user-a')));
-  assert.equal(projects.size, 2);
+  assert.equal(projects.size, 3);
   // Reproduce the old loader: its metadata query succeeds, but the direct read
   // of one absent blueprint is denied, aborting the entire list.
   await assertFails(getDoc(doc(a, 'blueprints', 'bp_missing-blueprint')));
   console.log('Reproduced original failure: an absent blueprint get is permission-denied after the project list succeeds.');
 
-  const loaded = await loadOwnedProjects(a as unknown as Firestore, 'user-a', async () => ({ saved: true, legacy: true }));
-  assert.equal(loaded.length, 2);
+  const progressReads: string[] = [];
+  const loaded = await loadOwnedProjects(a as unknown as Firestore, 'user-a', async (ownerId, projectId) => {
+    assert.equal(ownerId, 'user-a');
+    progressReads.push(projectId);
+    return { saved: true, legacy: true };
+  });
+  assert.equal(loaded.length, 3);
+  assert.deepEqual(progressReads, ['healthy'], 'Only a project with legacy task status needs the secondary progress query');
+  assert.equal(loaded.find(project => project.id === 'modern')!.blueprint.roadmap[0].tasks[0].completed, true);
   const healthy = loaded.find((project) => project.id === 'healthy')!;
   assert.equal(healthy.blueprint.overview.summary, 'Saved blueprint content');
   assert.equal(healthy.blueprint.roadmap[0].tasks[0].completed, false, 'Canonical task completion wins over older mirrored progress');

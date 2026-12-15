@@ -11,7 +11,7 @@ import { IntegrationFault } from './integrations/github';
 import { github } from './integrations/handler';
 import { invokeWorkspaceModel, WorkspaceModelError } from './workspaceModels';
 import { applyVerifiedEdits, branchHead, createReviewDiff, parseConfiguration, parseEdits, readSources, redactRunText, type WorkspaceEdit } from './workspaceRepository';
-import { checkWorkspaceChanges } from './workspaceSandbox';
+import { checkWorkspaceChanges, workspaceRunnerBlocker } from './workspaceSandbox';
 import { reserveWorkspaceRun } from './workspaceRunReservation';
 
 const MAX_ATTEMPTS = 3;
@@ -158,9 +158,9 @@ async function executeAttempt(
   let blockerCode: string | null = null;
   let usage: RunUsage | undefined;
   let providerCalled = false;
+  const runnerBlocker = await workspaceRunnerBlocker();
   try {
-    if (!process.env.WORKSPACE_SANDBOX_IMAGE)
-      throw new IntegrationFault('Set up the isolated check runner before sending a paid build request.', 503);
+    if (runnerBlocker) throw new IntegrationFault(runnerBlocker, 503);
     const { configuration: config, baseSha } = run;
     const head = await branchHead(uid, config);
     if (head !== baseSha)
@@ -201,7 +201,8 @@ async function executeAttempt(
       ...(providerCalled
         ? usageFields(current, usage, BUILD_RESERVATION)
         : { usage: { ...current.usage, reserved: current.usage.reserved - BUILD_RESERVATION } }),
-      attempts: [...current.attempts, attempt],
+      // An unavailable runner never started a build. Preserve the retry budget.
+      attempts: runnerBlocker ? current.attempts : [...current.attempts, attempt],
     };
     transaction.set(ref, next);
     return asPublic(next);

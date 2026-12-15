@@ -1,0 +1,85 @@
+## Node and integration suites
+Regression smoke tests passed.
+Notification policy/security smoke tests passed.
+Academy validation passed: 34 courses, 677 lessons, 2382 original practice problems.
+Application regression checks passed: 33 canonical screens, 7 aliases, import targets, corrupt data, ownership, feature plans and Firestore serialization.
+Workspace regression tests passed: scoped cache deletion, tombstones, malformed experiments, evaluation, idempotent roadmap conversion and safe error messages.
+Feature workspace checks passed: 11 kinds, adaptive questions, read-only planning/draft saves, approval idempotency, shared architecture/tasks, current-stack preservation, context-specific tools/prompts/tests, schema/rules, roadmap progress, provider-change propagation, legacy/invalid records, path evidence and document budgets. No production account or database was modified.
+Model connections verified with provider fixtures.
+Workspace run reservation and patch fixtures passed.
+Studio North passed three gVisor checks after its unpublished-project failure was fixed.
+Workspace Mentor smoke passed: explicit billing, ownership, evidence, usage, and approved support sharing.
+Workspace read deadlines and cancellation passed. Mutating requests retain their existing timing.
+Repository scanner detects failed and truncated reads and bounds cancellable GitHub requests.
+Discovery checks passed: five requested project types plus interview, adaptive scope, explicit overrides, skip/edit, corrupt draft recovery, personalized prompts, idempotent IDs and existing project compatibility.
+Review/output checks passed: rich-brief extraction, negative requirements, domain fields, relationship contracts, mutation APIs, tenant isolation, approved AI request and schema-specific prompts.
+Product plan checks passed: seven product profiles, five dashboard structures, role-specific widgets, relevant market tools and alternatives, shared contracts, granular prompts, tool propagation, task persistence, malformed/legacy loading, critical completeness, saved skill and document budgets.
+Implementation guide checks passed: 7 project types × 10 areas, project/page-specific design and prompts, 8 design steps, excluded capabilities, selected-stack files, Firestore/Neon/FastAPI/Framer propagation, progress/roadmap, read-only legacy adaptation and document budgets.
+Project journey smoke passed: approval gating, shared intake and blueprint, dependency and attempts, two prompts, source changes, and validated AI response.
+Learning studio checks passed: 54 complete native lessons, module coverage, 32 honest stdio problems, 520 distinct domain/layout concepts, contextual prompts/search, progress/collections, scoped tutoring policies, and truthful sandbox verdict validation.
+AI recovery checks passed: real SDK error shapes, safe diagnostics, terminal setup/access/quota failures, model fallback, cancellation, retry history and explicit hint/solution intent. No live provider success is implied.
+App verification checks passed: same app, public getToken gate, no dummy-token generation, force refresh, safe acquisition stage/status, cancellation/deadline, and deployment rejection for missing/mismatched Firebase config. Provider responses are controlled fixtures, not live attestation.
+Firebase token verification distinguishes rejected sessions from service failures.
+Native runner checks passed: language preservation, C templates/tokens, URL and request validation, strict Judge0 limits, real status mapping, all 32 reference suites, private hidden results, public runs vs submissions, separate compilers, atomic attempt/solved counts and authenticated API rejection. Provider responses are controlled test doubles.
+Legacy C compatibility checks passed for seven math problems, including DM0001 public+hidden judging and unchanged C++/JS contracts.
+Diagnostics: GCC/G++, javac/Java trace, Python trace, JS stack, real JS/TS compiler syntax, duplicate filtering, absent locations, safe semicolon preview and source bounds passed.
+GitHub controlled provider: server-only OAuth, state replay/redirect checks, UID isolation, writable repositories, branches, exact source, conflict/SHA races, version copy, protected branch PR, partial PR error, disconnect/revoke and path/credential restrictions passed. No real account or repository was modified.
+Codeforces public provider adapter: fixed official origin, rate spacing/cache, profile, verified 4A mapping, real-shaped verdicts, language families, time windows, uncertain matches and unsupported programmatic submission passed.
+Integration HTTP boundary: authentication, methods, payload limits, supported routes, public-only CF contract passed.
+
+## Build artifacts
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 2.29s
+  server.js  557.6kb
+
+## Landing and module recovery
+Landing audit passed: static artwork, direct tour navigation, mobile menu, keyboard skip, two CTAs and 34 feature demos.
+
+## Workspace lifecycle
+Studio North browser fixtures passed: complete build flow, saved prompts, exports, and the manual build path on Firebase Hosting without an API.
+
+## Targeted checks
+History, activity preferences and theme passed
+Mentor passed
+Guest handoff and resume passed
+
+## Keyboard and link captures
+Login skip, scoped project and desktop export checks passed.
+
+## Notification failure behavior
+Notification UI passed: one pending write, controls disabled, partial mutation reconciled, and action error still visible.
+
+## Firestore emulator
+Project loader under real rules: owned projects and orphaned metadata load; other accounts remain inaccessible.
+Permission failures remain explicit; new accounts do not perform unnecessary blueprint reads.
+Optional-state reads pass with older owner-only rules: new projects are empty, saved state is retained, cross-account reads fail, and no-project scope is local.
+Firestore deletion and ownership tests passed: sparse/missing documents, 505 dependents, fresh sessions, atomic creation, all project collections, user/activity/academy isolation.
+Firestore notification ownership/rule tests passed.
+✔  Script exited successfully (code 0)
+
+## Trusted examples
+Compiled and executed 54 trusted authored C/C++ lesson examples; observed output matches the published output.
+
+## Compiler Docker
+Real GCC/G++ Docker checks passed. This verifies trusted test programs under explicit container limits, not a hosted Judge0 deployment or live Firebase-authenticated execution.
+
+## Gateway container, extended startup timeout
+Production gateway image checks passed: nonroot startup without private Firebase credentials, no installed compiler, exact-origin CORS, health, and rejection of missing/invalid Firebase tokens. Live valid-token/provider execution remains unverified.
+
+## Restricted storage
+Restricted storage dashboard passed
+
+## Chromium audit
+Journey passed: short and detailed intake, retry, deferral, resume, separate tool selection, tool switching, prompt refresh with edits, roadmap checks, and project access.
+Playbook browser checks passed: 18 sections, detailed pages, progressive UI/UX disclosure, tool propagation/reload, progress save failure/retry/reload, current-step persistence, complete mentor handoff, honest domain dashboard and responsive comparisons.
+Implementation guide browser checks passed: 9 specialist routes + APIs playbook, all 8 guide views, 9 widths, keyboard tabs, copy prompts, save failure/retry, Firestore propagation/reload, Framer handoff, exact Guided Build task/progress persistence, operational workspaces and 7 project types. Firebase/AI are isolated fixtures.
+Landing checks passed: twelve viewport sizes, poster, keyboard skip, isolated sample action and result.
+Browser audit passed: 33 screens, 3 project-data modes, 8 viewport widths, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.
+
+## Deliberately injected failures
+Project update could not be persisted: Error: Audit: save denied
+[HeyTavo] Action failed: Error: Audit: save denied
+[HeyTavo] Action failed: WorkspaceApiRouteError: This site needs a workspace server connection for automated builds and linked models.
+[HeyTavo] Action failed: Error: Missing or insufficient permissions.
+Failed to load user projects from Firestore: Error: Missing or insufficient permissions.
+HeyTavo localStorage unavailable; changes will only last for this session. SecurityError: Audit: storage blocked

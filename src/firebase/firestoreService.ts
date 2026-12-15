@@ -290,13 +290,13 @@ export async function updateProjectWithBlueprint(userId: string, project: Projec
   if (!existing.exists() || existing.data()?.ownerId !== userId) throw new Error('Project not found or access denied.');
 
   const batch = writeBatch(db);
-  batch.set(projectRef, sanitizeForFirestore({
+  batch.update(projectRef, sanitizeForFirestore({
     id: project.id, ownerId: userId, title: project.title, idea: project.appIdea,
     appType: project.targetPlatform, skillLevel: project.experienceLevel, techStackPreference: project.techStackPreference,
     needsLogin: project.needsLogin ?? true, needsAI: project.needsAI ?? false, needsPayments: project.needsPayments ?? false, needsRealtime: project.needsRealtime ?? false,
     status: project.status || 'active', archived: Boolean(project.archived), archivedAt: project.archived ? (project.archivedAt || serverTimestamp()) : null,
     updatedAt: serverTimestamp(),
-  }), { merge: true });
+  }));
   batch.set(blueprintRef, sanitizeForFirestore({
     projectId: project.id, ownerId: userId,
     overview: project.blueprint.overview, pages: project.blueprint.pages, frontend: project.blueprint.frontend, backend: project.blueprint.backend,

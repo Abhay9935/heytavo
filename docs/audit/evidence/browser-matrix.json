@@ -1,0 +1,1229 @@
+{
+  "testedAt": "2026-12-15T19:46:32.245Z",
+  "screens": 33,
+  "results": [
+    {
+      "mode": "empty",
+      "id": "landing",
+      "heading": [
+        "Build from a blueprint. Verify every step."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "login",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "create_project",
+      "heading": [
+        "Plan your project"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "dashboard",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "project_overview",
+      "heading": [
+        "Select a project for Project Overview."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "architecture_spec",
+      "heading": [
+        "Select a project for Blueprints."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "specification",
+      "heading": [
+        "Select a project for Specification."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "pages_planner",
+      "heading": [
+        "Select a project for Required Pages."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "frontend_planner",
+      "heading": [
+        "Select a project for Frontend."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "backend_planner",
+      "heading": [
+        "Select a project for Backend & APIs."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "database_planner",
+      "heading": [
+        "Select a project for Database."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "auth_planner",
+      "heading": [
+        "Select a project for Authentication."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "uiux_planner",
+      "heading": [
+        "UI/UX Design Library"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "projects",
+      "heading": [
+        "Workspaces"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "profile",
+      "heading": [
+        "Developer profile"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "settings",
+      "heading": [
+        "Settings"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "models",
+      "heading": [
+        "Models"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "ai_tools",
+      "heading": [
+        "Select a project for Project Tools."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "ai_copilot",
+      "heading": [
+        "Select a project for HeyTavo."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "ai_lab",
+      "heading": [
+        "Select a project for AI Experiments."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "prompt_generator",
+      "heading": [
+        "Select a project for Prompt Studio."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "build_guide",
+      "heading": [
+        "Select a project for Implementation Guide."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "roadmap",
+      "heading": [
+        "Select a project for Roadmap."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "security",
+      "heading": [
+        "Select a project for Security."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "testing",
+      "heading": [
+        "Select a project for Testing."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "deployment",
+      "heading": [
+        "Select a project for Deploy."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "repository_health",
+      "heading": [
+        "Select a project for Repository Health."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "project_doctor",
+      "heading": [
+        "Select a project for Project Doctor."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "error_center",
+      "heading": [
+        "Error Center"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "feature_builder",
+      "heading": [
+        "Select a project for Feature Builder."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "vibe_workspace",
+      "heading": [
+        "Select a project for Local Draft Files."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "notifications",
+      "heading": [
+        "Notifications"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "empty",
+      "id": "whats_new",
+      "heading": [
+        "What's New"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "landing",
+      "heading": [
+        "Build from a blueprint. Verify every step."
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "login",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "create_project",
+      "heading": [
+        "Plan your project"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "dashboard",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "project_overview",
+      "heading": [
+        "Legacy project"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "architecture_spec",
+      "heading": [
+        "Blueprint"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "specification",
+      "heading": [
+        "Project Specification"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "pages_planner",
+      "heading": [
+        "Required Pages"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "frontend_planner",
+      "heading": [
+        "Frontend implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "backend_planner",
+      "heading": [
+        "Backend implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "database_planner",
+      "heading": [
+        "Database implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "auth_planner",
+      "heading": [
+        "Authentication implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "uiux_planner",
+      "heading": [
+        "UI / UX implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "projects",
+      "heading": [
+        "Workspaces"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "profile",
+      "heading": [
+        "Developer profile"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "settings",
+      "heading": [
+        "Settings"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "models",
+      "heading": [
+        "Models"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "ai_tools",
+      "heading": [
+        "Tools for Legacy project"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "ai_copilot",
+      "heading": [
+        "HeyTavo"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "ai_lab",
+      "heading": [
+        "AI architecture implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "prompt_generator",
+      "heading": [
+        "Master build prompt"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "build_guide",
+      "heading": [
+        "Project Build Playbook"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "roadmap",
+      "heading": [
+        "Roadmap"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "security",
+      "heading": [
+        "Security implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "testing",
+      "heading": [
+        "Testing implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "deployment",
+      "heading": [
+        "Deployment implementation guide"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "repository_health",
+      "heading": [
+        "Repository Scanner"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "project_doctor",
+      "heading": [
+        "Project Doctor"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "error_center",
+      "heading": [
+        "Error Center"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "feature_builder",
+      "heading": [
+        "Feature Implementation Workspace"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "vibe_workspace",
+      "heading": [
+        "Local Draft Files"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "notifications",
+      "heading": [
+        "Notifications"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "malformed",
+      "id": "whats_new",
+      "heading": [
+        "What's New"
+      ],
+      "widths": [
+        1440
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "landing",
+      "heading": [
+        "Build from a blueprint. Verify every step."
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "login",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "create_project",
+      "heading": [
+        "Plan your project"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "dashboard",
+      "heading": [
+        "Welcome back, Audit"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "project_overview",
+      "heading": [
+        "Audit Alpha"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "architecture_spec",
+      "heading": [
+        "Blueprint"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "specification",
+      "heading": [
+        "Project Specification"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "pages_planner",
+      "heading": [
+        "Required Pages"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "frontend_planner",
+      "heading": [
+        "Frontend implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "backend_planner",
+      "heading": [
+        "Backend implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "database_planner",
+      "heading": [
+        "Database implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "auth_planner",
+      "heading": [
+        "Authentication implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "uiux_planner",
+      "heading": [
+        "UI / UX implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "projects",
+      "heading": [
+        "Workspaces"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "profile",
+      "heading": [
+        "Developer profile"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "settings",
+      "heading": [
+        "Settings"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "models",
+      "heading": [
+        "Models"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "ai_tools",
+      "heading": [
+        "Tools for Audit Alpha"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "ai_copilot",
+      "heading": [
+        "HeyTavo"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "ai_lab",
+      "heading": [
+        "AI architecture implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "prompt_generator",
+      "heading": [
+        "Master build prompt"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "build_guide",
+      "heading": [
+        "Project Build Playbook"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "roadmap",
+      "heading": [
+        "Roadmap"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "security",
+      "heading": [
+        "Security implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "testing",
+      "heading": [
+        "Testing implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "deployment",
+      "heading": [
+        "Deployment implementation guide"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "repository_health",
+      "heading": [
+        "Repository Scanner"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "project_doctor",
+      "heading": [
+        "Project Doctor"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "error_center",
+      "heading": [
+        "Error Center"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "feature_builder",
+      "heading": [
+        "Feature Implementation Workspace"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "vibe_workspace",
+      "heading": [
+        "Local Draft Files"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "notifications",
+      "heading": [
+        "Notifications"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    },
+    {
+      "mode": "populated",
+      "id": "whats_new",
+      "heading": [
+        "What's New"
+      ],
+      "widths": [
+        1920,
+        1440,
+        1280,
+        1024,
+        768,
+        430,
+        390,
+        360
+      ]
+    }
+  ],
+  "errors": [],
+  "note": "Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration."
+}

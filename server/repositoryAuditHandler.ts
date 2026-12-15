@@ -5,6 +5,9 @@ import { createNotification } from './notificationService.ts';
 
 const MAX_BODY_BYTES = 32 * 1024;
 const API_VERSION = '2026-03-10';
+const MAX_TREE_FILES = 5000;
+
+class RepositorySourceReadError extends Error {}
 
 type Severity = 'Critical' | 'High' | 'Medium' | 'Low' | 'Informational';
 type Finding = { id: string; category: string; severity: Severity; title: string; path?: string; line?: number; problem: string; impact: string; recommendation: string; effort: 'Small' | 'Medium' | 'Large' };
@@ -43,7 +46,7 @@ async function ghJson(path: string) {
 async function ghRaw(owner: string, repo: string, filePath: string, ref: string) {
   const h = headers(); h.Accept = 'application/vnd.github.raw+json';
   const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { headers: h, signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) return '';
+  if (!response.ok) throw new RepositorySourceReadError('GitHub could not return all the selected files. Try the scan again.');
   return response.text();
 }
 
@@ -60,7 +63,10 @@ export async function handleRepositoryAuditRequest(req: IncomingMessage, res: Se
     const meta: any = await ghJson(`/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`);
     if (meta.private) { res.statusCode=400; res.end(JSON.stringify({success:false,error:'Private repository OAuth is not connected yet. This scanner currently supports public GitHub repositories.'})); return; }
     const tree: any = await ghJson(`/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}/git/trees/${encodeURIComponent(meta.default_branch)}?recursive=1`);
-    const entries = (tree.tree || []).filter((x:any)=>x.type==='blob').slice(0,5000);
+    if (!Array.isArray(tree.tree)) throw new RepositorySourceReadError('GitHub did not return a readable file list. Try again.');
+    const listedFiles = tree.tree.filter((x:any)=>x.type==='blob');
+    const entries = listedFiles.slice(0,MAX_TREE_FILES);
+    const treeTruncated = Boolean(tree.truncated) || listedFiles.length > MAX_TREE_FILES;
     const paths = entries.map((x:any)=>String(x.path));
     const basenames = new Set(paths.map((p:string)=>p.split('/').pop()?.toLowerCase()));
     const importantNames = new Set(['package.json','firebase.json','firestore.rules','.gitignore','vite.config.ts','vite.config.js','next.config.js','next.config.mjs','tsconfig.json','vercel.json','dockerfile','requirements.txt','pyproject.toml']);
@@ -176,6 +182,13 @@ export async function handleRepositoryAuditRequest(req: IncomingMessage, res: Se
       await createNotification({ userId:verifiedUser.uid, ...notification, actionScreen:'repository_health', sourceId:repoKey, emailPolicy:'auto' }).catch((error)=>console.warn('[RepositoryAudit] Notification delivery failed without affecting scan:',error));
     }
 
-    res.statusCode=200; res.end(JSON.stringify({ success:true, report:{ scannedAt:new Date().toISOString(), repository:{owner:parsed.owner,name:parsed.repo,url:meta.html_url,description:meta.description,defaultBranch:meta.default_branch,language:meta.language,stars:meta.stargazers_count,lastPush:meta.pushed_at,fileCount:paths.length,truncated:Boolean(tree.truncated)}, scores:{overall,...scores}, severityCounts, findings, signals:{testFiles:testFiles.length,workflowCount,dependencyCount,hasGitignore:basenames.has('.gitignore'),hasReadme:basenames.has('readme.md')}, implementationEvidence, limitations:['This is a static repository review, not a penetration test and not proof that an application is secure.','Dependency vulnerability databases, CodeQL, Dependabot, secret-scanning alerts, pull-request checks, runtime performance, browser accessibility, and private repository data are not available unless those integrations are connected.','No detected issue means only that the checks currently available did not detect one.'] }}));
-  } catch (err:any) { console.error('[RepositoryAudit] Error:',err); const status=Number(err?.statusCode)||500; res.statusCode=status; res.end(JSON.stringify({success:false,error:status<500?err.message:'Repository analysis failed.'})); }
+    res.statusCode=200; res.end(JSON.stringify({ success:true, report:{ scannedAt:new Date().toISOString(), repository:{owner:parsed.owner,name:parsed.repo,url:meta.html_url,description:meta.description,defaultBranch:meta.default_branch,language:meta.language,stars:meta.stargazers_count,lastPush:meta.pushed_at,fileCount:paths.length,truncated:treeTruncated}, scores:{overall,...scores}, severityCounts, findings, signals:{testFiles:testFiles.length,workflowCount,dependencyCount,hasGitignore:basenames.has('.gitignore'),hasReadme:basenames.has('readme.md')}, implementationEvidence, limitations:[`The scanner read ${contents.size} selected source and configuration files. Scores reflect static signals from that sample.`,...(treeTruncated?['The file tree was incomplete, so repository-wide counts and file checks may miss entries.']:[]),'The review examines publicly available repository files.','Dependency vulnerability databases, CodeQL, Dependabot, secret-scanning alerts, pull-request checks, runtime performance, and browser accessibility require separate tooling.'] }}));
+  } catch (err:any) {
+    if (err instanceof RepositorySourceReadError) {
+      res.statusCode = 502;
+      res.end(JSON.stringify({ success: false, error: err.message }));
+      return;
+    }
+    console.error('[RepositoryAudit] Error:',err); const status=Number(err?.statusCode)||500; res.statusCode=status; res.end(JSON.stringify({success:false,error:status<500?err.message:'Repository analysis failed.'}));
+  }
 }

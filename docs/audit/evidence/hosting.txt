@@ -1,0 +1,4 @@
+https://tavoworkbench.web.app/?screen=landing 200 text/html; charset=utf-8
+https://tavoworkbench.web.app/api/workspace/models 200 text/html; charset=utf-8
+https://devblueprint-ai-abk-1022.web.app/?screen=landing 200 text/html; charset=utf-8
+https://devblueprint-ai-abk-1022.web.app/api/workspace/models 200 text/html; charset=utf-8

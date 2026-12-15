@@ -137,6 +137,8 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "I’m stuck", exact: true }).click();
   await page.locator('main[data-screen="ai_copilot"]').waitFor();
+  await page.waitForFunction(() =>
+    document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Tell HeyTavo what you are trying to do…"]')?.value.includes('CURRENT TASK'));
   const prompt = await page
     .getByPlaceholder("Tell HeyTavo what you are trying to do…")
     .inputValue();

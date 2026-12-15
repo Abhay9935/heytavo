@@ -30,6 +30,22 @@ const server = await createServer(mergeConfig(config.config, {
   cacheDir: '.debug/vite-browser-audit',
   server: { port, host: '127.0.0.1', strictPort: true, hmr: false },
   plugins: [{ name: 'isolated-audit-services', enforce: 'pre', load(id: string) {
+    if (id === `${root}/src/firebase/aiConversationService.ts`) return `
+      const key=(uid,pid)=>'__audit_chat:'+uid+':'+pid;
+      export async function getAiConversation(uid,pid){return JSON.parse(localStorage.getItem(key(uid,pid))||'[]');}
+      export async function saveAiConversation(uid,pid,rows){localStorage.setItem(key(uid,pid),JSON.stringify(rows));}`;
+    if (id === `${root}/src/firebase/developerProfileService.ts`) return `
+      export * from '/src/firebase/developerProfileService.ts?actual';
+      export function watchActivityPreference(uid, onChange){
+        const update = () => {
+          const value=sessionStorage.getItem('__audit_activity');
+          onChange(value!=='off' && value!=='offline');
+          window.__AUDIT_ACTIVITY_READ__=true;
+        };
+        update();
+        window.addEventListener('audit-change-activity', update);
+        return () => window.removeEventListener('audit-change-activity', update);
+      }`;
     if (id === `${root}/src/firebase/projectWorkspaceStateService.ts`) return `
       const key=(uid,pid)=>'__audit_workspace:'+uid+':'+pid;
       export async function getProjectWorkspaceState(uid,pid){window.dispatchEvent(new CustomEvent('audit-project-state-read',{detail:{projectId:pid}}));return JSON.parse(localStorage.getItem(key(uid,pid))||'null')||{qaStatus:{},deploymentChecks:{},resolvedErrorIds:[]};}
@@ -349,6 +365,52 @@ try {
         await link.click(); await ready(page, id);
         assert.equal(new URL(page.url()).searchParams.get('screen'), id);
       }
+      await page.goto(`${base}/?screen=projects`); await ready(page, 'projects');
+      for (const title of ['Audit Alpha', 'Audit Beta']) {
+        if (title === 'Audit Beta') {
+          await page.locator('[data-screen-link="projects"]').click();
+          await ready(page, 'projects');
+        }
+        const card = page.locator('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+        await card.getByRole('button', { name: 'Open', exact: true }).click();
+        await ready(page, 'project_overview');
+        await page.getByRole('heading', { name: title, exact: true }).first().waitFor();
+      }
+      await page.goBack(); await ready(page, 'projects');
+      await page.goBack(); await ready(page, 'project_overview');
+      await page.getByRole('heading', { name: 'Audit Alpha', exact: true }).first().waitFor();
+      assert.equal(await page.getByLabel('Active project').inputValue(), 'audit-alpha');
+      await page.evaluate(() => localStorage.setItem('devmentor_activity:audit-user', JSON.stringify([{
+        id: 'analytics-test', type: 'error', title: 'Fixture activity', severity: 'critical', createdAt: new Date().toISOString(),
+      }])));
+      for (const preference of ['off', 'offline', 'on']) {
+        await page.evaluate(value => sessionStorage.setItem('__audit_activity', value), preference);
+        await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
+        await page.waitForFunction(() => Reflect.get(window, '__AUDIT_ACTIVITY_READ__'));
+        const activity = page.getByRole('heading', { name: 'Development activity' });
+        if (preference === 'on') await activity.waitFor();
+        else assert.equal(await activity.count(), 0);
+        assert.equal(await page.getByText(/Next · Resolve the latest application error/).count(), Number(preference === 'on'));
+      }
+      await page.evaluate(() => {
+        sessionStorage.setItem('__audit_activity', 'off');
+        window.dispatchEvent(new Event('audit-change-activity'));
+      });
+      await page.getByRole('heading', { name: 'Development activity' }).waitFor({ state: 'hidden' });
+      assert.equal(await page.getByText(/Next · Resolve the latest application error/).count(), 0);
+      await page.evaluate(() => {
+        sessionStorage.removeItem('__audit_activity');
+        localStorage.removeItem('devmentor_activity:audit-user');
+        localStorage.setItem('devmentor_theme', 'system');
+      });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.reload();
+      await ready(page, 'dashboard');
+      await page.waitForFunction(() => document.documentElement.dataset.devmentorTheme === 'dark');
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForFunction(theme => document.documentElement.dataset.devmentorTheme === theme, colorScheme);
+      }
       const blueprintToggle = primaryNav.getByRole('button', { name: 'Blueprints pages' });
       await blueprintToggle.click();
       await primaryNav.getByRole('button', { name: 'Authentication', exact: true }).click();
@@ -426,9 +488,46 @@ try {
       await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
       await page.reload(); await ready(page, 'project_overview');
       await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
+      const modelPath = '**/api/workspace/models';
+      const mentorPath = '**/api/workspace/mentor';
+      let submitted = 0;
+      await page.route(modelPath, route => route.fulfill({ json: { connections: [{
+        id: 'demo', provider: 'openai', label: 'Demo', status: 'connected',
+        models: [{ id: 'fixture', name: 'Fixture', verified: true }],
+      }] } }));
+      await page.route(mentorPath, route => {
+        submitted++;
+        if (submitted === 1) return route.fulfill({ contentType: 'text/html', body: '<p>Hosting fallback</p>' });
+        return route.fulfill({ json: { answer: 'Review completed', selection: { modelId: 'fixture' } } });
+      });
       await page.goto(`${base}/?screen=ai_copilot`); await ready(page, 'ai_copilot');
       await page.getByText(/Hi, I’m HeyTavo/).waitFor();
       assert.match(await page.title(), /^HeyTavo/);
+      await page.getByLabel('Model and API connection').selectOption('demo/fixture');
+      const composer = page.getByLabel('Message HeyTavo');
+      const send = page.getByRole('button', { name: 'Send message' });
+      await composer.fill('Review this image');
+      await page.locator('.tool-chat-compose input[type=file]').setInputFiles({
+        name: 'demo.png', mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64'),
+      });
+      const screenshot = page.getByAltText('Attached screenshot');
+      await screenshot.waitFor();
+      await send.click();
+      await page.locator('.tool-chat [role=alert]').waitFor();
+      assert.equal(await composer.inputValue(), 'Review this image');
+      assert.ok(await screenshot.isVisible());
+      assert.equal(submitted, 1);
+      await send.click();
+      await page.getByText('Review completed', { exact: false }).waitFor();
+      assert.equal(await composer.inputValue(), '');
+      assert.equal(await screenshot.count(), 0);
+      assert.equal(submitted, 2);
+      await page.reload(); await ready(page, 'ai_copilot');
+      await page.getByRole('log', { name: 'Conversation' }).waitFor();
+      assert.equal(await page.getByText('Review this image', { exact: true }).count(), 1);
+      await page.unroute(modelPath);
+      await page.unroute(mentorPath);
       // Phone drawer, notification popover and export controls remain reachable.
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       await page.setViewportSize({ width: 360, height: 640 });
@@ -444,8 +543,14 @@ try {
       await page.goto(`${base}/?screen=projects`); await ready(page, 'projects');
       await page.getByRole('button', { name: 'Notifications', exact: true }).click();
       await page.getByRole('dialog', { name: 'Notifications' }).waitFor();
-      await page.getByRole('button', { name: 'Close notifications' }).click();
+      await page.keyboard.press('Control+k');
+      assert.equal(await page.getByRole('dialog', { name: 'Search HeyTavo' }).count(), 0);
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Notifications' }).waitFor({ state: 'hidden' });
       await page.getByTitle('Export Blueprint').click();
+      const exportDialog = page.getByRole('dialog', { name: 'Export Development Blueprint' });
+      await exportDialog.waitFor();
+      assert.ok(await exportDialog.evaluate(node => node.contains(document.activeElement)));
       const [blueprintDownload] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('button', { name: 'Download', exact: true }).click(),
@@ -453,6 +558,10 @@ try {
       assert.match(blueprintDownload.suggestedFilename(), /-blueprint\.md$/);
       await page.getByText(/Prepared in HeyTavo/).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (process.env.AUDIT_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.AUDIT_EVIDENCE_DIR}/export-keyboard-after.png` });
+      await page.keyboard.press('Escape');
+      await exportDialog.waitFor({ state: 'hidden' });
+      assert.ok(await page.getByTitle('Export Blueprint').evaluate(node => node === document.activeElement));
       await qualityFlows(page);
       const journeyContext = await browser.newContext();
       await journeyContext.addInitScript((projects) => {
@@ -481,7 +590,11 @@ try {
   await context.route('**/api/**', (route) => route.fulfill({ json: { success: true } }));
   await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
   const page = await context.newPage(); watch(page);
-  await page.goto(`${base}/?screen=architecture_spec&project=audit-beta&item=legacy-feature`); await ready(page, 'login');
+  await page.goto(`${base}/?screen=prompt_generator&project=audit-beta&item=legacy-feature`); await ready(page, 'login');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').textContent(), 'Skip to main content');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'main-content');
   for (const [width, height] of [[1366, 768], [820, 1180], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const layout = await page.locator('main[data-screen="login"]').evaluate((main) => {
@@ -503,10 +616,10 @@ try {
     assert.ok(layout.fits);
     assert.ok(width >= 768 ? layout.aligned : layout.stacked);
   }
-  await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'architecture_spec');
+  await page.getByRole('button', { name: /Google/ }).click(); await ready(page, 'prompt_generator');
   assert.equal(new URL(page.url()).searchParams.get('project'), 'audit-beta');
   assert.equal(new URL(page.url()).searchParams.get('item'), 'legacy-feature');
-  await page.getByRole('heading', { name: 'Blueprint', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Prompt Studio', exact: true }).waitFor();
   await context.close();
   // The public CTA starts discovery immediately. Sign-in is deferred until save,
   // and this tab's guest answers must survive the authentication handoff.
@@ -532,6 +645,13 @@ try {
   await ready(guestPage, 'create_project');
   await completeDiscovery(guestPage, 'Personal developer portfolio', undefined, { features: 'Public work, biography, contact links' });
   assert.equal(await guestPage.evaluate(() => localStorage.getItem('__audit_cloud_projects')), null, 'Discovery does not write projects');
+  const earlierDraft = await guestPage.evaluate(() => {
+    const draft = JSON.parse(sessionStorage.getItem('devmentor_discovery:guest:v1') || '{}');
+    const previous = JSON.stringify({ ...draft, id: `proj_${crypto.randomUUID()}`, answers: { ...draft.answers, idea: 'Earlier account draft' } });
+    localStorage.setItem('devmentor_discovery:audit-user:v1', previous);
+    localStorage.setItem('devmentor_discovery:audit-user:v1:reply', 'Earlier unsent reply');
+    return previous;
+  });
   await guestPage.getByRole('button', { name: 'Sign in to save project', exact: true }).click();
   await ready(guestPage, 'login');
   await guestPage.getByRole('button', { name: /Google/ }).click();
@@ -540,7 +660,19 @@ try {
   await guestPage.getByRole('listitem').filter({ hasText: 'contact links' }).waitFor();
   await guestPage.getByRole('button', { name: 'Save project and blueprint', exact: true }).click();
   await guestPage.getByRole('button',{name:'View blueprint',exact:true}).waitFor();
+  assert.equal(await guestPage.evaluate(() => localStorage.getItem('devmentor_discovery:audit-user:v1')), earlierDraft, 'Guest save must preserve the prior account draft');
   assert.equal(await guestPage.evaluate(() => JSON.parse(localStorage.getItem('__audit_cloud_projects') || '[]').length), 1);
+  await guestPage.getByRole('button', { name: 'Resume saved draft' }).click();
+  await guestPage.getByRole('button', { name: 'View blueprint', exact: true }).waitFor({ state: 'hidden' });
+  const resumed = await guestPage.evaluate(() => ({
+    draft: JSON.parse(localStorage.getItem('devmentor_discovery:audit-user:v1') || '{}'),
+    reply: localStorage.getItem('devmentor_discovery:audit-user:v1:reply'),
+    handoff: sessionStorage.getItem('devmentor_discovery:sign-in-handoff'),
+  }));
+  assert.equal(resumed.draft.id, JSON.parse(earlierDraft).id);
+  assert.equal(resumed.draft.answers.idea, 'Earlier account draft');
+  assert.equal(resumed.reply, 'Earlier unsent reply');
+  assert.equal(resumed.handoff, null);
   await guest.close();
   const restricted = await browser.newContext();
   await restricted.addInitScript((fixtures) => { if (window.top !== window.self) return; Object.assign(window, { __AUDIT_PROJECTS__: fixtures }); Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Audit: storage blocked', 'SecurityError'); } }); }, fixtures);

@@ -84,7 +84,10 @@ export default function GradientText({
     const root = rootRef.current;
     if (!root) return undefined;
 
-    const reduce = document.documentElement.classList.contains('manual-reduced-motion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const preferenceRoot = document.documentElement;
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const prefersReducedMotion = () => preferenceRoot.classList.contains('manual-reduced-motion') || Boolean(motion?.matches);
+    let reduce = prefersReducedMotion();
     const state = { time: 0, inside: false, visible: true, x: 0.5, y: 0.5, px: 0.5, py: 0.5, vx: 0, vy: 0, pull: 0 };
     let raf = 0;
     let last = 0;
@@ -133,11 +136,11 @@ export default function GradientText({
 
     const tick = (now: number) => {
       raf = 0;
-      if (!alive) return;
+      if (!alive || reduce) return;
       const s = settingsRef.current!;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      const paused = reduce || (s.pauseOnHover && state.inside);
+      const paused = s.pauseOnHover && state.inside;
       if (!paused) state.time += dt;
       const target = s.followPointer && state.inside ? 1 : 0;
       state.pull += (target - state.pull) * (1 - Math.exp(-dt * 6));
@@ -153,7 +156,7 @@ export default function GradientText({
     };
 
     const wake = () => {
-      if (raf || !alive) return;
+      if (raf || !alive || reduce) return;
       last = performance.now();
       raf = requestAnimationFrame(tick);
     };
@@ -161,6 +164,25 @@ export default function GradientText({
       paint();
       wake();
     };
+
+    const updateMotion = () => {
+      const next = prefersReducedMotion();
+      if (next === reduce) return;
+      reduce = next;
+      if (reduce) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        state.pull = 0;
+        state.vx = 0;
+        state.vy = 0;
+        paint();
+      } else if (state.visible) {
+        wake();
+      }
+    };
+    const settingsObserver = new MutationObserver(updateMotion);
+    settingsObserver.observe(preferenceRoot, { attributes: true, attributeFilter: ['class'] });
+    motion?.addEventListener?.('change', updateMotion);
 
     const locate = (event: PointerEvent) => {
       const rect = root.getBoundingClientRect();
@@ -200,6 +222,8 @@ export default function GradientText({
       alive = false;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      settingsObserver.disconnect();
+      motion?.removeEventListener?.('change', updateMotion);
       root.removeEventListener('pointerenter', onEnter);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerleave', onLeave);

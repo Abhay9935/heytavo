@@ -1,5 +1,5 @@
 import { userFacingError } from '../../utils/userFacingError';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Bell, CheckCheck, Inbox, RotateCw, Sparkles, Trash2 } from 'lucide-react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import type { ScreenId } from '../../types/blueprint';
@@ -17,13 +17,66 @@ const match=(item:AppNotification,filter:FilterId)=>filter==='all'||(filter==='u
 export const NotificationsScreen:React.FC<{onNavigate:(screen:ScreenId)=>void}> = ({onNavigate}) => {
   const {user}=useAuth(); const [items,setItems]=useState<AppNotification[]>([]); const [cursor,setCursor]=useState<QueryDocumentSnapshot<DocumentData>>(); const [hasMore,setHasMore]=useState(false); const [loading,setLoading]=useState(true); const [filter,setFilter]=useState<FilterId>('all'); const [notice,setNotice]=useState('');
   const [loadFailed, setLoadFailed] = useState(false);
-  const load=async(reset=false)=>{if(!user?.uid)return;setLoading(true);setNotice('');setLoadFailed(false);try{const result=await loadNotificationPage(user.uid,30,reset?undefined:cursor);setItems(prev=>reset?result.items:[...prev,...result.items.filter(x=>!prev.some(p=>p.id===x.id))]);setCursor(result.cursor);setHasMore(result.hasMore);}catch(e:any){setLoadFailed(true);setNotice(userFacingError(e, 'Could not load notifications.'));}finally{setLoading(false);}};
+  const [mutating, setMutating] = useState(false);
+  const mutationPending = useRef(false);
+  const load = async (reset = false, keepNotice = false) => {
+    if (!user?.uid) return;
+    setLoading(true);
+    if (!keepNotice) setNotice('');
+    setLoadFailed(false);
+    try {
+      const result = await loadNotificationPage(user.uid, 30, reset ? undefined : cursor);
+      setItems(prev => reset ? result.items : [...prev, ...result.items.filter(item => !prev.some(previous => previous.id === item.id))]);
+      setCursor(result.cursor);
+      setHasMore(result.hasMore);
+    } catch (error) {
+      setLoadFailed(true);
+      const message = userFacingError(error, 'Could not load notifications.');
+      if (!keepNotice) setNotice(message);
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(()=>{setItems([]);setCursor(undefined);void load(true);},[user?.uid]);
   const visible=useMemo(()=>items.filter(item=>match(item,filter)),[items,filter]);
-  const read=async(item:AppNotification)=>{if(!user?.uid)return;try{await markNotificationRead(user.uid,item.id);setItems(prev=>prev.map(x=>x.id===item.id?{...x,read:true}:x));}catch(error){setNotice(userFacingError(error, 'Could not mark the notification read.'));}};
-  const open=async(item:AppNotification)=>{if(!item.read)await read(item);if(item.actionScreen)onNavigate(item.actionScreen);else if(item.actionUrl)window.open(item.actionUrl,'_blank','noopener,noreferrer');};
-  const markAll=async()=>{if(!user?.uid)return;const ids=items.filter(x=>!x.read).map(x=>x.id);try{await markNotificationsRead(user.uid,ids);setItems(prev=>prev.map(x=>({...x,read:true})));}catch(error){setNotice(userFacingError(error, 'Could not mark notifications read.'));}};
-  const deleteRead=async()=>{if(!user?.uid)return;const rows=items.filter(x=>x.read);try{await Promise.all(rows.map(x=>deleteReadNotification(user.uid,x.id)));setItems(prev=>prev.filter(x=>!x.read));setNotice(`${rows.length} read notifications deleted.`);}catch(error){setNotice(userFacingError(error, 'Could not delete read notifications.'));await load(true);}};
+  const mutate = async (action: (userId: string) => Promise<void>, fallback: string, reconcile = false) => {
+    if (!user?.uid || loading || mutationPending.current) return;
+    mutationPending.current = true;
+    setMutating(true);
+    setNotice('');
+    try {
+      await action(user.uid);
+    } catch (error) {
+      setNotice(userFacingError(error, fallback));
+      if (reconcile) await load(true, true);
+    } finally {
+      mutationPending.current = false;
+      setMutating(false);
+    }
+  };
+  const read = (item: AppNotification) => mutate(async userId => {
+    await markNotificationRead(userId, item.id);
+    setItems(prev => prev.map(row => row.id === item.id ? { ...row, read: true } : row));
+  }, 'Could not mark the notification read.');
+  const open = async (item: AppNotification) => {
+    if (loading || mutationPending.current) return;
+    if (!item.read) await read(item);
+    if (item.actionScreen) onNavigate(item.actionScreen);
+    else if (item.actionUrl) window.open(item.actionUrl, '_blank', 'noopener,noreferrer');
+  };
+  const markAll = () => mutate(async userId => {
+    const ids = new Set(items.filter(item => !item.read).map(item => item.id));
+    await markNotificationsRead(userId, [...ids]);
+    setItems(prev => prev.map(item => ids.has(item.id) ? { ...item, read: true } : item));
+  }, 'Could not mark notifications read.', true);
+  const deleteRead = () => mutate(async userId => {
+    const ids = new Set(items.filter(item => item.read).map(item => item.id));
+    const results = await Promise.allSettled([...ids].map(id => deleteReadNotification(userId, id)));
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    setItems(prev => prev.filter(item => !ids.has(item.id)));
+    setNotice(`${ids.size} read notifications deleted.`);
+  }, 'Could not delete read notifications.', true);
   const unread = items.filter(item => !item.read).length;
   return <div className="account-page max-w-6xl mx-auto pb-16 space-y-6">
     <header className="account-heading">
@@ -32,13 +85,13 @@ export const NotificationsScreen:React.FC<{onNavigate:(screen:ScreenId)=>void}> 
         <p>Your project activity, account alerts and product updates.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button onClick={markAll} disabled={!unread || loading} className="app-control">
+        <button onClick={markAll} disabled={!unread || loading || mutating} className="app-control">
           <CheckCheck size={16}/>Mark all read
         </button>
-        <button onClick={deleteRead} disabled={items.length === unread || loading} className="app-control">
+        <button onClick={deleteRead} disabled={items.length === unread || loading || mutating} className="app-control">
           <Trash2 size={15}/>Delete read
         </button>
-        <button onClick={() => load(true)} aria-label="Refresh notifications" title="Refresh notifications" disabled={loading} className="app-control">
+        <button onClick={() => load(true)} aria-label="Refresh notifications" title="Refresh notifications" disabled={loading || mutating} className="app-control">
           <RotateCw size={15}/>
         </button>
       </div>
@@ -59,7 +112,7 @@ export const NotificationsScreen:React.FC<{onNavigate:(screen:ScreenId)=>void}> 
           {filter !== 'all' && <button className="app-control mt-4" onClick={() => setFilter('all')}>View all notifications</button>}
         </div>}
         {loading && <p role="status" className="text-center text-sm text-ui-muted py-5">Loading notifications…</p>}
-        {hasMore && !loading && <button onClick={() => load(false)} className="app-control mx-auto">Load older notifications</button>}
+        {hasMore && !loading && <button onClick={() => load(false)} disabled={mutating} className="app-control mx-auto">Load older notifications</button>}
       </div>
     </section>
     <button onClick={() => onNavigate('whats_new')} className="release-link">

@@ -82,7 +82,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/health" && req.method === "GET") {
     res.end(
       JSON.stringify({
-        service: "Hitavo execution gateway",
+        service: "HeyTavo execution gateway",
         runnerConfigured: Boolean(provider),
       }),
     );

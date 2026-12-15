@@ -34,7 +34,7 @@ export interface WorkspaceRun {
   updatedAt: number;
 }
 
-export async function workspaceRunRequest<T>(suffix: string, body?: unknown): Promise<T> {
+export async function workspaceRunRequest<T>(suffix: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const user = auth?.currentUser;
   if (!user) throw new Error('Sign in with Google to run a blueprint task.');
   const response = await workspaceApiFetch('/api/workspace/runs' + suffix, {
@@ -42,6 +42,7 @@ export async function workspaceRunRequest<T>(suffix: string, body?: unknown): Pr
     headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
+    signal,
   });
   const result = await response.json().catch(() => null);
   if (!result) throw new Error('The workspace server returned invalid data. Try again shortly.');
