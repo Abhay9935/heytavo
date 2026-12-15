@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { ScreenId } from '../../types/blueprint';
+import { storage } from '../../utils/browserStorage';
 import { auth } from '../../firebase/config';
 import type { BuildTask } from '../../types/projectRequirements';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
@@ -11,8 +13,10 @@ import '../../styles/workspace-build.css';
 
 const blank: RunConfiguration = { repository: '', branch: 'main', paths: [], checkCommand: 'npm test' };
 
-export function WorkspaceBuild({ projectId, task, onComplete }: {
+export function WorkspaceBuild({ projectId, task, onComplete, onNavigate, ownerId }: {
   projectId: string;
+  ownerId: string;
+  onNavigate: (screen: ScreenId) => void;
   task: BuildTask;
   onComplete?: () => Promise<void>;
 }) {
@@ -27,51 +31,72 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [refreshError, setRefreshError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const query = '?projectId=' + encodeURIComponent(projectId) + '&taskId=' + encodeURIComponent(task.id);
   function fail(cause: unknown) {
     setError(cause instanceof Error ? cause.message : 'The build workspace is unavailable.');
   }
-  function refresh() {
-    return workspaceRunRequest<{ run: WorkspaceRun | null }>(query).then(result => {
+  async function refresh(signal?: AbortSignal) {
+    try {
+      const { run: latest } = await workspaceRunRequest<{ run: WorkspaceRun | null }>(query, undefined, signal);
+      if (signal?.aborted) return;
       setRun(current => {
-        const latest = result.run;
         if (current && (!latest || current.version > latest.version)) return current;
         if (current && latest && current.version === latest.version && current.updatedAt > latest.updatedAt) return current;
         return latest;
       });
-    }).catch(fail);
+      setRefreshError('');
+    } catch (cause) {
+      if (!signal?.aborted) {
+        setRefreshError(cause instanceof Error ? cause.message : 'Could not refresh the build run.');
+      }
+    }
   }
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
     setLoadError(null);
+    setRefreshError('');
     async function loadBuild() {
       try {
-        const { configuration } = await workspaceRunRequest<{ configuration: RunConfiguration | null }>('/configuration' + query);
-        if (!active) return;
-        const { run: currentRun } = await workspaceRunRequest<{ run: WorkspaceRun | null }>(query);
-        if (!active) return;
+        const { configuration } = await workspaceRunRequest<{ configuration: RunConfiguration | null }>('/configuration' + query, undefined, signal);
+        if (signal.aborted) return;
+        const { run: currentRun } = await workspaceRunRequest<{ run: WorkspaceRun | null }>(query, undefined, signal);
+        if (signal.aborted) return;
         setConfig(configuration);
         setDraft(configuration || blank);
         setPaths((configuration?.paths || []).join('\n'));
         setEditing(!configuration);
         setRun(currentRun);
       } catch (cause) {
-        if (active) setLoadError(cause instanceof Error ? cause : new Error('The build workspace is unavailable.'));
+        if (!signal.aborted) setLoadError(cause instanceof Error ? cause : new Error('The build workspace is unavailable.'));
       } finally {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     }
     void loadBuild();
-    return () => { active = false; };
+    return () => controller.abort();
   }, [query, loadAttempt]);
   const pending = run?.status === 'running' || run?.status === 'applying';
+  const ready = !loading && !loadError;
   useEffect(() => {
-    if (!pending) return;
-    const interval = setInterval(() => void refresh(), 2000);
-    return () => clearInterval(interval);
-  }, [pending, query]);
+    if (!ready || !pending) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        await refresh(controller.signal);
+        if (!controller.signal.aborted) schedule();
+      }, 2000);
+    };
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pending, query, ready]);
   async function action(work: () => Promise<void>) {
     if (busy) return;
     setError('');
@@ -126,33 +151,48 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
       setRun(result.run);
     });
   }
+  function askAboutTask() {
+    const prompt = [
+      'Help me complete this task one step at a time. Start with the first change and explain how to verify it.',
+      task.title, task.goal, ...task.implementation.slice(0, 4),
+      'Acceptance criteria', ...task.definitionOfDone, ...task.tests,
+    ].join('\n');
+    storage.setItem(`devmentor_copilot_prefill:${ownerId}:${projectId}`, prompt.slice(0, 3800));
+    onNavigate('ai_copilot');
+  }
   const activeModel = selection || run?.selection || null;
-  const ready = !loading && !loadError;
 
   return (
     <section className="workspace-build product-card" aria-label="Verified build">
       <div className="workspace-build-heading">
-        <div><h2>Verified build</h2><p>{run?.task.title || task.title}</p></div>
+        <div><h2>{loadError ? 'Guided build' : 'Verified build'}</h2><p>{run?.task.title || task.title}</p></div>
         {ready && <button type="button" className="product-secondary" onClick={() => void action(connectGitHub)} disabled={busy}>Connect or reconnect GitHub</button>}
       </div>
       {loading && <p role="status">Loading the build workspace…</p>}
-      {loadError && <div role="status" className="space-y-2">
-        <p>{loadError.message}</p>
-        <p>Continue with this task in your editor using the build prompt and acceptance criteria.</p>
+      {loadError && <div className="space-y-3">
+        <p role="status">{loadError instanceof WorkspaceApiRouteError
+          ? 'Automatic checks are offline here. Follow these steps in your editor and verify the result yourself.'
+          : 'Automatic checks could not load. You can still work through this task in your editor.'}</p>
+        <p>{task.goal}</p>
+        <ol className="list-decimal ms-5 space-y-2">
+          {task.implementation.map((step, i) => <li key={i}>{step}</li>)}
+        </ol>
+        <div className="flex flex-wrap gap-2">
+        <button type="button" className="product-primary" onClick={askAboutTask}>Ask Mentor about this task</button>
         <button type="button" className="product-secondary" onClick={async () => {
           const copied = await copyTextSafely(task.prompt);
           setCopyStatus(copied ? 'Build prompt copied.' : 'Open “Build prompt” to copy the text.');
         }}>Copy build prompt</button>
-        {copyStatus && <p>{copyStatus}</p>}
+        </div>
+        {copyStatus && <p role="status">{copyStatus}</p>}
         <details>
           <summary>Build prompt</summary>
           <pre className="workspace-build-evidence">{task.prompt}</pre>
         </details>
-        {!(loadError instanceof WorkspaceApiRouteError) && (
-          <button type="button" className="product-secondary" onClick={() => setLoadAttempt(count => count + 1)}>Retry loading the build workspace</button>
-        )}
+        <button type="button" className="product-secondary" onClick={() => setLoadAttempt(count => count + 1)}>Retry automatic checks</button>
       </div>}
       {error && <p role="alert">{error}</p>}
+      {refreshError && <p role="status">{refreshError}</p>}
       {ready && editing && !run && (
         <form onSubmit={event => { event.preventDefault(); save(); }} className="workspace-build-form">
           <label>GitHub repository<input value={draft.repository} placeholder="owner/repository" required onChange={event => setDraft({ ...draft, repository: event.target.value })} /></label>

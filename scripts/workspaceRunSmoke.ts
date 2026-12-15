@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { reserveWorkspaceRun } from '../server/workspaceRunReservation';
-import { checkWorkspaceChanges } from '../server/workspaceSandbox';
+import { checkWorkspaceChanges, workspaceRunnerBlocker } from '../server/workspaceSandbox';
 import { createReviewDiff, parseEdits } from '../server/workspaceRepository';
 
 // Replays a transaction callback on contention the way Firestore retries after
@@ -50,7 +50,14 @@ assert.match(diff, /project\.published/);
 assert.throws(() => parseEdits(JSON.stringify({ edits: [{ path: '.env', content: 'no' }] }), [target]));
 console.log('Workspace run reservation and patch fixtures passed.');
 
+const configuredImage = process.env.WORKSPACE_SANDBOX_IMAGE;
+process.env.WORKSPACE_SANDBOX_IMAGE = 'invalid image name';
+assert.match(await workspaceRunnerBlocker() || '', /not configured/);
+if (configuredImage) process.env.WORKSPACE_SANDBOX_IMAGE = configuredImage;
+else delete process.env.WORKSPACE_SANDBOX_IMAGE;
+
 if (process.env.WORKSPACE_SANDBOX_IMAGE) {
+  assert.equal(await workspaceRunnerBlocker(), undefined);
   const staging = await mkdtemp(join(tmpdir(), 'heytavo-studio-'));
   try {
     const repo = join(staging, 'studio-north');

@@ -19,7 +19,7 @@
     "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
-    "test:workspace": "tsx scripts/workspaceSmoke.ts && tsx scripts/featureWorkspaceSmoke.ts && tsx scripts/workspaceModelsSmoke.ts && tsx scripts/workspaceRunSmoke.ts && tsx scripts/workspaceMentorSmoke.ts",
+    "test:workspace": "tsx scripts/workspaceSmoke.ts && tsx scripts/featureWorkspaceSmoke.ts && tsx scripts/workspaceModelsSmoke.ts && tsx scripts/workspaceRunSmoke.ts && tsx scripts/workspaceMentorSmoke.ts && tsx scripts/workspaceTransportSmoke.ts",
     "test:firestore": "tsx scripts/projectLoadingTest.ts && tsx scripts/projectDeletionTest.ts && tsx scripts/notificationRulesTest.ts",
     "deploy:test": "npm run lint && npm run build:client && firebase deploy --only hosting --project devblueprint-ai-abk-1022",
     "deploy:hosting": "npm run deploy:test",
@@ -40,6 +40,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@google/genai": "^2.4.0",
+    "@huggingface/transformers": "4.3.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/compression": "^1.8.1",
     "@vitejs/plugin-react": "^6.1.1",
@@ -71,5 +72,8 @@
   },
   "engines": {
     "node": "24.x"
+  },
+  "allowScripts": {
+    "onnxruntime-node": false
   }
 }

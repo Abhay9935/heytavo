@@ -80,6 +80,7 @@ function geminiApiPlugin(): Plugin {
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss(), geminiApiPlugin(), siteMetadata()],
+    worker: { format: "es" as const },
     resolve: {
       alias: {
         '@': import.meta.dirname || path.resolve(),

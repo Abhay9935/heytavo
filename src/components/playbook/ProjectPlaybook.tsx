@@ -184,7 +184,7 @@ function GuidedBuild({
         <button type="button" className="product-primary" onClick={() => setBuildOpen(true)}>Run next task</button>
       )}
       {project.ownerId && buildOpen && (
-        <WorkspaceBuild key={task.id} projectId={project.id} task={task}
+        <WorkspaceBuild key={task.id} projectId={project.id} ownerId={project.ownerId} onNavigate={onNavigate} task={task}
           onComplete={onUpdateProject ? async () => {
             await onUpdateProject(completeBuildTask(project, task.id, true));
           } : undefined}

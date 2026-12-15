@@ -19,6 +19,13 @@ function requestError(statusCode: number, code: string, message: string) {
   return Object.assign(new Error(message), { statusCode, code });
 }
 
+function requireAnswer(text: string): string {
+  if (!text.trim()) {
+    throw new WorkspaceModelError('empty_answer', 'The selected model returned an empty answer. Try again or choose a different model.', 502);
+  }
+  return text;
+}
+
 function parseSelection(value: any) {
   if (typeof value?.connectionId !== 'string' || !value.connectionId.trim() || value.connectionId.length > 128 ||
       typeof value.modelId !== 'string' || !value.modelId.trim() || value.modelId.length > 180) {
@@ -108,7 +115,7 @@ export function createWorkspaceMentorHandler(options: {
         }
         const system = `${advice} ${body.mode === 'expert' ? 'Use precise technical language.' : body.mode === 'guided' ? 'Guide the user one step at a time in plain language.' : 'Give a concise and practical explanation.'}`;
         const result = await invoke(actor.uid, selection, { system, prompt: redactRunText(prompt), maxOutputTokens: 1200, imageDataUrl });
-        send(200, { answer: result.text, selection });
+        send(200, { answer: requireAnswer(result.text), selection });
         return;
       }
       const answer = await reserveUsage(actor.uid, match[1], async (run, maxOutputTokens) => {
@@ -123,7 +130,8 @@ export function createWorkspaceMentorHandler(options: {
         const result = await invoke(actor.uid, selection, { system: advice, prompt, maxOutputTokens });
         return { result: result.text, usage: result.usage };
       });
-      send(200, { answer, selection });
+      // Validate after the usage reservation settles so an empty answer still records provider usage.
+      send(200, { answer: requireAnswer(answer), selection });
     } catch (error) {
       const failure = error as { statusCode?: number; status?: number; code?: string; message?: string };
       const status = failure.statusCode ?? failure.status;

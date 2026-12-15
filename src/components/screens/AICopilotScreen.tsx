@@ -28,6 +28,7 @@ import {
   type PersistedAiMessage,
 } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
+import { DeviceMentor } from '../../services/deviceMentor';
 import { askProjectMentor } from '../../services/workspaceMentor';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
 import { WorkspaceModelPicker } from './ModelsWorkspace';
@@ -45,7 +46,18 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     const saved = storage.getItem('devmentor_copilot_mode');
     return saved === 'normal' || saved === 'expert' ? saved : 'guided';
   });
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [cloudMessages, setMessages] = useState<ChatMessage[]>([]);
+  const [deviceMessages, setDeviceMessages] = useState<ChatMessage[]>([]);
+  const [onDevice, setOnDevice] = useState(false);
+  const [deviceStatus, setDeviceStatus] = useState('');
+  const [deviceError, setDeviceError] = useState('');
+  const deviceRequest = useRef<AbortController | null>(null);
+  const [device] = useState(() => new DeviceMentor());
+  useEffect(() => () => {
+    deviceRequest.current?.abort();
+    device.close();
+  }, [device, project.id, user?.uid]);
+  const messages = onDevice ? deviceMessages : cloudMessages;
   const [historyLoading, setHistoryLoading] = useState(Boolean(user?.uid));
   const [historyError, setHistoryError] = useState('');
   const [connectionError, setConnectionError] = useState(false);
@@ -111,6 +123,43 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     storage.setItem('devmentor_copilot_mode', next);
   };
 
+  async function sendOnDevice(message: string) {
+    if (loading || !message.trim() || imageDataUrl || deviceRequest.current) return;
+    if (message.length > 4000) {
+      setDeviceError('Shorten your question to 4,000 characters for this model.');
+      return;
+    }
+    const controller = new AbortController();
+    deviceRequest.current = controller;
+    setDeviceError('');
+    setLoading(true);
+    const userMessage: ChatMessage = { role: 'user', text: message.trim() };
+    setDeviceMessages([...deviceMessages, userMessage]);
+    try {
+      const instructions = {
+        guided: 'Use plain language. Explain one small next step and how to check it.',
+        normal: 'Give a concise answer with a practical example.',
+        expert: 'Give a technical answer covering tradeoffs and a verification step.',
+      };
+      const answer = await device.ask({
+        instructions: instructions[mode],
+        context: [project.title, project.appIdea.slice(0, 400), JSON.stringify(project.blueprint.overview.recommendedStack)].join(' · '),
+        history: deviceMessages.slice(-4).map(item => ({ role: item.role, content: item.text.slice(0, 450) })),
+        question: userMessage.text,
+      }, controller.signal, setDeviceStatus);
+      setDeviceMessages([...deviceMessages, userMessage, { role: 'assistant', text: answer }]);
+      setQuestion(current => current === message ? '' : current);
+    } catch {
+      setDeviceMessages(deviceMessages);
+      setDeviceError(controller.signal.aborted ? 'Stopped. Your question is still here.' :
+        'The model could not finish. Check your download and available memory, then retry. Your question is still here.');
+    } finally {
+      deviceRequest.current = null;
+      setLoading(false);
+      setDeviceStatus('');
+    }
+  }
+
   const sendRequest = async (message: string, screenshot?: string) => {
     const text = message.trim() || (screenshot ? `Review this screenshot: ${imageName}` : '');
     if (!text || !selection || loading) return;
@@ -118,12 +167,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     setHistoryError('');
     setConnectionError(false);
     const userMessage: ChatMessage = { role: 'user', text, createdAt: new Date().toISOString() };
-    setMessages((prev) => {
-      const next = [...prev, userMessage];
-      persistMessages(next);
-      return next;
-    });
-    setQuestion('');
+    // Keep the draft and image in memory until the provider accepts the turn.
+    // The pending turn is visible locally, but a retry must not duplicate history.
+    setMessages([...messages, userMessage]);
     try {
       const data = await askProjectMentor(user, {
         selection,
@@ -153,11 +199,14 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         model: data.selection.modelId,
         createdAt: new Date().toISOString(),
       };
-      setMessages((prev) => {
-        const next = [...prev, assistantMessage];
-        persistMessages(next);
-        return next;
-      });
+      const next = [...messages, userMessage, assistantMessage];
+      setMessages(next);
+      persistMessages(next);
+      setQuestion(current => current === message ? '' : current);
+      if (screenshot) {
+        setImageDataUrl(undefined);
+        setImageName('');
+      }
       if (user?.uid)
         recordActivity(user.uid, {
           type: 'ai',
@@ -168,6 +217,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           severity: 'info',
         });
     } catch (error: any) {
+      setMessages(messages);
       const message = userFacingError(error, 'HeyTavo could not answer. Please retry.');
       setHistoryError(message);
       setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
@@ -251,7 +301,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       {workflows.map(({ icon: Icon, label, prompt }) => (
         <SpotlightCard key={label} spotlightColor="#9876ff">
           <button
-            disabled={loading || historyLoading}
+            disabled={loading || (!onDevice && historyLoading)}
             onClick={() => {
               setQuestion((current) => (current.trim() ? current + '\n' + prompt : prompt));
               inputRef.current?.focus();
@@ -306,7 +356,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </li>
         </ul>
       </details>
-      {historyLoading ? (
+      {!onDevice && historyLoading ? (
         <p role="status">Loading your conversation…</p>
       ) : messages.length === 0 ? (
         <>
@@ -335,16 +385,16 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
               <div key={index} className={message.role === 'user' ? 'tool-chat-user' : ''}>
                 {message.role === 'assistant' && (
                   <strong className="text-ui-accent text-xs flex items-center gap-2 mb-1">
-                    <Sparkles size={14} /> HeyTavo
+                    <Sparkles size={14} /> {onDevice ? 'Qwen · On this device' : 'HeyTavo'}
                   </strong>
                 )}
                 {message.text}
               </div>
             ))}
             {loading && (
-              <div className="flex items-center gap-2 text-ui-muted">
+              <div className="flex items-start gap-2 text-ui-muted whitespace-pre-wrap">
                 <Sparkles size={16} className="animate-pulse" />
-                HeyTavo is thinking…
+                {onDevice ? deviceStatus : 'HeyTavo is thinking…'}
               </div>
             )}
           </div>
@@ -354,7 +404,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </details>
         </>
       )}
-      {historyError && (
+      {onDevice && deviceError && <p role="status" className="text-sm text-ui-muted">{deviceError}</p>}
+      {!onDevice && historyError && (
         <div role="alert" className="rounded-xl bg-ui-danger-tint p-3 text-sm text-ui-danger">
           {historyError}
           {connectionError && <> Choose another model below or <a className="underline" href="/?screen=models">reconnect in Models</a>.</>}
@@ -364,13 +415,25 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         className="tool-card tool-chat-compose"
         onSubmit={(e) => {
           e.preventDefault();
+          if (onDevice) {
+            void sendOnDevice(question);
+            return;
+          }
           if (loading || historyLoading || !selection) return;
-          sendRequest(question, imageDataUrl);
-          setImageDataUrl(undefined);
-          setImageName('');
+          void sendRequest(question, imageDataUrl);
         }}
       >
-        <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading} />
+        <div role="group" aria-label="Mentor model" className="tool-options mb-2">
+          <button type="button" aria-pressed={!onDevice} disabled={loading} onClick={() => { device.close(); setOnDevice(false); setSelection(null); }}>Linked model</button>
+          <button type="button" aria-pressed={onDevice} disabled={loading || !!imageDataUrl} onClick={() => setOnDevice(true)}>On-device Mentor</button>
+        </div>
+        {onDevice ? (
+          <p className="text-xs text-ui-muted">
+            Qwen2.5 Coder 0.5B · Text only. Sending starts a download of about 670 MB from Hugging Face and this site unless cached. Use Wi-Fi and a device with enough free memory.
+          </p>
+        ) : <WorkspaceModelPicker key="linked" value={selection} onChange={setSelection} disabled={loading}
+          missingRouteHint="Linked models are offline here. Choose On-device Mentor above to ask a question without an API key." />}
+        {imageDataUrl && <span className="text-xs text-ui-muted">Remove the screenshot to use the text-only on-device model.</span>}
         {imageDataUrl && (
           <div className="flex items-center gap-3 rounded-xl bg-ui-inset p-2">
             <img src={imageDataUrl} alt="Attached screenshot" className="size-12 rounded-lg object-cover" />
@@ -378,6 +441,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             <button
               type="button"
               aria-label="Remove screenshot"
+              disabled={loading}
               onClick={() => {
                 setImageDataUrl(undefined);
                 setImageName('');
@@ -413,27 +477,31 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           }}
         />
         <div className="tool-actions">
-          <button
+          {onDevice && loading && <button type="button" className="tool-button" onClick={() => deviceRequest.current?.abort()}>Stop</button>}
+          {!onDevice && <button
             className="tool-button"
             type="button"
             onClick={() => fileRef.current?.click()}
             aria-label="Attach screenshot"
+            disabled={loading}
           >
             <Paperclip size={16} />
             <span className="hidden sm:inline">Attach screenshot</span>
-          </button>
+          </button>}
           <span className="ml-auto text-xs text-ui-muted hidden md:inline">Shift + Enter for a new line</span>
           <button
             className="tool-button tool-primary ml-auto md:ml-2"
-            disabled={loading || historyLoading || !selection || (!question.trim() && !imageDataUrl)}
+            disabled={loading || (!onDevice && (historyLoading || !selection)) || (!question.trim() && !imageDataUrl)}
             aria-label="Send message"
           >
-            Send <Send size={16} />
+            {onDevice ? 'Send on device' : 'Send'} <Send size={16} />
           </button>
         </div>
       </form>
       <p className="text-center text-xs text-ui-muted">
-        The selected connection receives your message, screenshot, and project context. Conversations are saved to your account.
+        {onDevice
+          ? 'This conversation stays on this device until you leave Mentor. Check suggestions before applying them.'
+          : 'The selected connection receives your message, screenshot, and project context. Conversations are saved to your account.'}
       </p>
     </div>
   );

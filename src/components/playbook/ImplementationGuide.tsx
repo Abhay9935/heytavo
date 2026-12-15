@@ -243,6 +243,8 @@ export function ImplementationGuide({
         <WorkspaceBuild
           key={activeTask.id}
           projectId={project.id}
+          ownerId={project.ownerId}
+          onNavigate={onNavigate}
           task={activeTask}
           onComplete={onUpdateProject ? async () => {
             await onUpdateProject(completeBuildTask(project, activeTask.id, true));

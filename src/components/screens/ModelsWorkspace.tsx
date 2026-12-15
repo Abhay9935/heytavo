@@ -46,10 +46,11 @@ function useConnections() {
   };
 }
 
-export function WorkspaceModelPicker({ value, onChange, disabled = false }: {
+export function WorkspaceModelPicker({ value, onChange, disabled = false, missingRouteHint }: {
   value: WorkspaceModelSelection | null;
   onChange: (selection: WorkspaceModelSelection) => void;
   disabled?: boolean;
+  missingRouteHint?: string;
 }) {
   const id = useId();
   const { connections, pending, error, reload } = useConnections();
@@ -57,7 +58,10 @@ export function WorkspaceModelPicker({ value, onChange, disabled = false }: {
   const selected = usable.find(connection => connection.id === value?.connectionId && connection.models.some(model => model.id === value.modelId));
   const chosen = selected && value ? `${selected.id}/${value.modelId}` : '';
   if (error instanceof WorkspaceApiRouteError) {
-    return <p role="status" className="text-sm text-ui-muted">{error.message}</p>;
+    return <div className="flex flex-wrap gap-2 text-sm text-ui-muted">
+      <p role="status">{missingRouteHint || error.message}</p>
+      <button type="button" onClick={reload} className="text-ui-accent underline">Retry linked models</button>
+    </div>;
   }
   return (
     <div className="grid gap-1.5">

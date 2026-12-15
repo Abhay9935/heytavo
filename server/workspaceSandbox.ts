@@ -39,14 +39,42 @@ if (result.status == null || result.status === 126 || result.status === 127) pro
 process.exit(result.status === 0 ? 0 : 1);
 `;
 
-export async function checkWorkspaceChanges(archive: Buffer, edits: {path: string; content: string}[], command: string): Promise<RunCheck> {
-  const name = 'Repository check';
+function workspaceRunnerConfig() {
   const image = process.env.WORKSPACE_SANDBOX_IMAGE;
   if (!image || !/^[a-zA-Z0-9][\w./:@-]{0,200}$/.test(image))
-    return { name, status: 'unavailable', output: 'The isolated check runner is not configured.' };
+    return { error: 'The isolated check runner is not configured.' } as const;
   const runtime = process.env.WORKSPACE_SANDBOX_RUNTIME || 'runsc';
   if (runtime !== 'runsc')
-    return { name, status: 'unavailable', output: 'The configured check runtime must be gVisor (runsc).' };
+    return { error: 'The configured check runtime must be gVisor (runsc).' } as const;
+  return { image, runtime };
+}
+
+export async function workspaceRunnerBlocker(): Promise<string | undefined> {
+  const config = workspaceRunnerConfig();
+  if (config.error) return config.error;
+  const docker = (args: string[]) => new Promise<string>((resolve, reject) => {
+    execFile('docker', args, { timeout: 5000, maxBuffer: 128 * 1024 }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+  });
+  try {
+    const [, runtimes] = await Promise.all([
+      docker(['image', 'inspect', '--format={{.Id}}', config.image]),
+      docker(['info', '--format={{json .Runtimes}}']),
+    ]);
+    if (Object.hasOwn(JSON.parse(runtimes), config.runtime)) return;
+  } catch {
+    // The service can report availability without exposing Docker diagnostics.
+  }
+  return 'The isolated check runner is unavailable. Check that Docker, gVisor, and the configured image are ready.';
+}
+
+export async function checkWorkspaceChanges(archive: Buffer, edits: {path: string; content: string}[], command: string): Promise<RunCheck> {
+  const name = 'Repository check';
+  const config = workspaceRunnerConfig();
+  if (config.error) return { name, status: 'unavailable', output: config.error };
+  const { image, runtime } = config;
   const container = 'heytavo-check-' + randomUUID();
   const args = [
     'run', '--rm', '--name', container, '--runtime', runtime, '--pull=never', '--network=none',
