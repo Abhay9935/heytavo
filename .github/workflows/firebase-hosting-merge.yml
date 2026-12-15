@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_tavoworkbench:
-        description: Create the tavoworkbench site if needed and publish to it
+        description: Create the Tavoworkbench Hosting site if it is missing
         type: boolean
         default: false
 
@@ -20,7 +20,6 @@ permissions:
 
 env:
   HEY_TAVO_PUBLIC_SITE_URL: ${{ vars.HEY_TAVO_PUBLIC_SITE_URL || 'https://devblueprint-ai-abk-1022.web.app/' }}
-  PUBLISH_TAVOWORKBENCH: ${{ inputs.publish_tavoworkbench || vars.HEY_TAVO_PUBLIC_SITE_URL == 'https://tavoworkbench.web.app/' || vars.HEY_TAVO_PUBLIC_SITE_URL == 'https://tavoworkbench.web.app' }}
   VITE_CODE_EXECUTION_URL: ${{ vars.VITE_CODE_EXECUTION_URL }}
   VITE_WORKSPACE_API_ORIGIN: ${{ vars.VITE_WORKSPACE_API_ORIGIN }}
   VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
@@ -61,14 +60,6 @@ jobs:
           node scripts/productionFirebaseConfig.mjs
           npm run build:client
 
-      - name: Deploy to Firebase Hosting live channel
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEVBLUEPRINT_AI_ABK_1022 }}
-          projectId: devblueprint-ai-abk-1022
-          channelId: live
-
       - name: Authenticate for Tavoworkbench site setup
         if: inputs.publish_tavoworkbench
         uses: google-github-actions/auth@v3
@@ -86,14 +77,12 @@ jobs:
           fi
 
       - name: Prepare the Tavoworkbench Hosting target
-        if: env.PUBLISH_TAVOWORKBENCH == 'true'
         id: tavoworkbench
         run: |
           entry_point=$(node scripts/stageTavoworkbenchHosting.mjs)
           echo "entry_point=$entry_point" >> "$GITHUB_OUTPUT"
 
       - name: Deploy Tavoworkbench live channel
-        if: env.PUBLISH_TAVOWORKBENCH == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
@@ -102,5 +91,13 @@ jobs:
           entryPoint: ${{ steps.tavoworkbench.outputs.entry_point }}
           channelId: live
 
-      - name: Verify live HeyTavo and legacy deep link
+      - name: Deploy to Firebase Hosting live channel
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DEVBLUEPRINT_AI_ABK_1022 }}
+          projectId: devblueprint-ai-abk-1022
+          channelId: live
+
+      - name: Verify Tavoworkbench and legacy Hosting routes
         run: bash scripts/checkPublishedSite.sh

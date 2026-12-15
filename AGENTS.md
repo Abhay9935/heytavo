@@ -1,9 +1,9 @@
 # HeyTavo — Codex Repository Instructions
 
 ## Repository purpose
-HeyTavo is a React/Vite/TypeScript application backed by Firebase. The permanent testing/live URL is:
+HeyTavo is a React/Vite/TypeScript application backed by Firebase. Use this live URL for deployment verification:
 
-https://devblueprint-ai-abk-1022.web.app
+https://tavoworkbench.web.app/?screen=landing
 
 The source-of-truth repository is `Abhay9935/heytavo`, default branch `main`.
 
@@ -27,9 +27,9 @@ When the user explicitly asks to publish, deploy, update the live URL, or make t
 3. Commit the verified changes.
 4. Publish the commit to GitHub `main` when the current environment has permission to do so.
 5. Do **not** run `firebase deploy` from the Codex cloud environment and do **not** request or create a `GOOGLE_DEPLOY_ACCESS_TOKEN` for normal publishing.
-6. GitHub Actions will automatically build/test/deploy `main` to the Firebase live channel.
+6. GitHub Actions automatically builds and tests `main`, then deploys to the Tavoworkbench live channel and the original Firebase Hosting site.
 7. Check the GitHub Actions result when available. A failed workflow means the live site was not updated.
-8. The permanent URL must remain `https://devblueprint-ai-abk-1022.web.app`; do not create temporary tunnel URLs for normal testing.
+8. Verify the live release at `https://tavoworkbench.web.app/?screen=landing`. Keep `https://devblueprint-ai-abk-1022.web.app` available for existing links and browser-local drafts.
 
 If direct push to `main` is unavailable because of environment or repository restrictions, push a branch and create a pull request targeting `main`. Clearly tell the user that the permanent Firebase URL updates only after the PR reaches `main` and the deployment workflow succeeds.
 

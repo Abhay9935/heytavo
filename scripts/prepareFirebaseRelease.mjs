@@ -3,19 +3,17 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { currentProductionSite, publishedSite } from './productionSite.mjs';
 
 // Retained filename for compatibility with earlier workspace changes. Publishing
 // is exclusively performed by the repository's GitHub Actions main workflow.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const site = publishedSite(process.env.HEY_TAVO_PUBLIC_SITE_URL || currentProductionSite)?.href;
-if (!site) throw new Error('A production site URL is required.');
+const site = 'https://tavoworkbench.web.app/?screen=landing';
 async function prepare() {
   const workflow = await readFile(path.join(root, '.github/workflows/firebase-hosting-merge.yml'), 'utf8');
   const config = JSON.parse(await readFile(path.join(root, 'firebase.json'), 'utf8'));
   assert.equal(config.hosting.public, 'dist');
   assert.ok(config.hosting.rewrites.some(rule => rule.source === '**' && rule.destination === '/index.html'), 'Preserve the Firebase Hosting SPA rewrite.');
-  for (const expected of ['push:', '- main', 'npm run lint', 'npm run test', 'npm run build:client', 'channelId: live', 'projectId: devblueprint-ai-abk-1022']) {
+  for (const expected of ['push:', '- main', 'npm run lint', 'npm run test', 'npm run build:client', 'Deploy Tavoworkbench live channel', 'channelId: live', 'projectId: devblueprint-ai-abk-1022']) {
     assert.ok(workflow.includes(expected), `The main deployment workflow must include ${expected}.`);
   }
   if (process.argv.includes('--verify')) {

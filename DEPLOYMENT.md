@@ -61,9 +61,8 @@ Users sign in to HeyTavo with Google and connect OpenAI and Anthropic separately
 
 ## Tavoworkbench Hosting site
 
-1. Run **Deploy HeyTavo to Firebase Hosting** with **publish_tavoworkbench** enabled. The workflow creates the Site ID in `devblueprint-ai-abk-1022` if needed, deploys the same build to both sites, and checks the new homepage and a project deep link.
-2. Add `tavoworkbench.web.app` in Firebase Authentication → Settings → Authorized domains. Add it to the production reCAPTCHA Enterprise key's allowed domains for Firebase App Check. Keep the existing hostname in both lists.
-3. Test Google sign-in and a project link on `https://tavoworkbench.web.app/`. For a release with the new canonical URL, set the GitHub Actions repository variable `HEY_TAVO_PUBLIC_SITE_URL` to `https://tavoworkbench.web.app/` and run the workflow again. Future production runs then publish to both sites.
-4. If the production code runner is enabled, add the new origin to its `ALLOWED_ORIGINS` while keeping the existing origin. If production sends email, set its `APP_BASE_URL` to the new verified origin when switching the canonical URL.
+Every verified push to `main` publishes the same build to Tavoworkbench and the original Firebase Hosting site. The workflow checks the Tavoworkbench landing page and project deep links on both sites. Use **publish_tavoworkbench** on a manual run if the Site ID ever needs to be created in `devblueprint-ai-abk-1022`.
+
+Keep `tavoworkbench.web.app` and the original hostname in Firebase Authentication's authorized domains and in the production reCAPTCHA Enterprise key's allowed domains. Verify Google sign-in and a project link on Tavoworkbench. If the production code runner or workspace API is enabled, include both origins in its allowlist.
 
 Browser-only drafts belong to the origin where they were created. Keeping the original site online lets existing users return to their drafts during the transition.
