@@ -30,10 +30,23 @@ jobs:
         run: |
           set -euo pipefail
           echo "GitHub OAuth pair configured in Actions: $OAUTH_CONFIGURED"
-          gcloud billing projects describe "$PROJECT" --format='value(billingEnabled)' || echo "Cannot read billing status."
-          gcloud services list --enabled --project="$PROJECT" --format='value(config.name)' | grep -E '^(compute|run|secretmanager|firestore|artifactregistry|cloudbuild|iam)\.' || echo "Cannot confirm required APIs."
-          gcloud run services list --project="$PROJECT" --format='value(metadata.name,status.url)' --filter='metadata.name~(heytavo|workspace|devmentor)' || echo "Cannot confirm deployed services."
-          gcloud secrets list --project="$PROJECT" --filter='name~(WORKSPACE_MODEL_ENCRYPTION_KEY|GITHUB_OAUTH_CLIENT_ID|GITHUB_OAUTH_CLIENT_SECRET)' --format='value(name)' || echo "Cannot confirm Secret Manager setup."
-          gcloud projects test-iam-permissions "$PROJECT" \
-            --permissions=compute.instances.create,compute.instances.get,run.services.create,run.services.update,secretmanager.secrets.create,iam.serviceAccounts.actAs,serviceusage.services.enable,storage.buckets.create,artifactregistry.repositories.create \
-            --format='value(permissions)' || echo "Cannot confirm deployment permissions."
+          export PYTHONPATH="$(gcloud info --format='value(installation.sdk_root)')/lib/third_party"
+          python3 - <<'PYTHON'
+          import os, google.auth
+          from google.auth.transport.requests import AuthorizedSession
+          auth, _ = google.auth.default(scopes=['https://www.googleapis.com/auth/cloud-platform'])
+          session = AuthorizedSession(auth)
+          project = os.environ['PROJECT']
+          permissions = [
+              'compute.instances.create', 'compute.instances.get', 'compute.firewalls.create',
+              'run.services.create', 'run.services.update', 'secretmanager.secrets.create',
+              'iam.serviceAccounts.actAs', 'iam.serviceAccounts.create', 'serviceusage.services.enable',
+              'storage.buckets.create', 'artifactregistry.repositories.create',
+              'resourcemanager.projects.setIamPolicy', 'firebasehosting.sites.update',
+          ]
+          result = session.post(f'https://cloudresourcemanager.googleapis.com/v1/projects/{project}:testIamPermissions',
+                                json={'permissions': permissions},timeout=20)
+          result.raise_for_status()
+          print('Deployment permissions:', sorted(result.json().get('permissions', [])))
+          PYTHON
+          gcloud services list --enabled --project="$PROJECT" --format='value(config.name)' | grep -E '^(compute|run|secretmanager|firestore|artifactregistry|cloudbuild|iam|cloudbilling)\.'
