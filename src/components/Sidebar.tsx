@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Pin, PinOff, Rocket, Settings, WandSparkles, X } from 'lucide-react';
+import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Pin, PinOff, Plug, Rocket, Settings, WandSparkles, X } from 'lucide-react';
 import { storage } from '../utils/browserStorage';
 import { useAuth } from '../firebase/authContext';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -138,6 +138,11 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
             {!pins.length && <p className="px-3 text-xs text-ui-muted">Pin a page to keep it here.</p>}
           </div>
           <div className="rail-divider">
+            <div className="rail-row" data-current={currentScreen === 'models'}>
+              <button data-screen-link="models" onClick={() => navigate('models')} aria-current={currentScreen === 'models' ? 'page' : undefined} className="rail-link">
+                <Plug className="size-[18px]" aria-hidden="true" /> Models
+              </button>
+            </div>
             <div className="rail-row" data-current={currentScreen === 'settings'}>
               <button data-screen-link="settings" onClick={() => navigate('settings')} aria-current={currentScreen === 'settings' ? 'page' : undefined} className="rail-link">
                 <Settings className="size-[18px]" aria-hidden="true" /> Settings

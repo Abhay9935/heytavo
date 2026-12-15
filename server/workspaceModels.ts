@@ -12,6 +12,7 @@ import {
   workspaceProviderLabels,
   type WorkspaceModelConnection,
   type WorkspaceModelSelection,
+  type WorkspaceModelUsage,
   type WorkspaceProvider,
 } from '../src/types/workspaceModels';
 
@@ -26,6 +27,26 @@ interface ConnectionRecord extends WorkspaceModelConnection {
 const collectionName = 'workspaceModelConnections';
 const validConnectionId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 const missing = () => new WorkspaceModelError('connection_missing', 'This model connection is missing. Connect a provider or choose another connection.', 404);
+
+function addCostEstimate(provider: WorkspaceProvider, model: string, usage: WorkspaceModelUsage): WorkspaceModelUsage {
+  let rates;
+  try {
+    const catalog = JSON.parse(process.env.WORKSPACE_MODEL_USD_PER_MILLION || '{}');
+    rates = catalog?.[`${provider}/${model}`];
+  } catch {
+    return usage;
+  }
+  const usableRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  if (!usableRate(rates?.input) || !usableRate(rates?.output)) return usage;
+  const readTokens = usage.cachedInputTokens ?? 0;
+  const writeTokens = usage.cacheWriteInputTokens ?? 0;
+  const inputTokens = Math.max(0, usage.inputTokens - readTokens - writeTokens);
+  const cacheRead = usableRate(rates.cacheRead) ? rates.cacheRead : rates.input;
+  const cacheWrite = usableRate(rates.cacheWrite) ? rates.cacheWrite : rates.input;
+  const estimatedCostUsd = (inputTokens * rates.input + readTokens * cacheRead +
+    writeTokens * cacheWrite + usage.outputTokens * rates.output) / 1_000_000;
+  return Number.isFinite(estimatedCostUsd) ? { ...usage, estimatedCostUsd } : usage;
+}
 
 const store = {
   async get(id: string): Promise<ConnectionRecord | undefined> {
@@ -165,7 +186,7 @@ export function createWorkspaceModels(
       const response = await providers.invoke(record.provider, decryptKey(record, getEncryptionKey()), model.id, request);
       if (!model.verified && response.text)
         await updateCurrent(current => ({ models: current.models.map(candidate => candidate.id === model.id ? { ...candidate, verified: true } : candidate) }));
-      return response;
+      return response.usage ? { ...response, usage: addCostEstimate(record.provider, model.id, response.usage) } : response;
     } catch (error) {
       if (error instanceof WorkspaceModelError && error.code === 'credential_invalid') {
         await updateCurrent(() => ({ status: 'reconnect_required' }));

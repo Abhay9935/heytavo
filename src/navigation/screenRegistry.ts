@@ -33,6 +33,7 @@ const ProjectTools = lazyRoute(() => import('../components/playbook/ProjectTools
 const ProjectsScreen = lazyRoute(() => import('../components/screens/ProjectsScreen').then((m) => ({ default: m.ProjectsScreen })));
 const ProfileScreen = lazyRoute(() => import('../components/screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
 const SettingsScreen = lazyRoute(() => import('../components/screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
+const ModelsWorkspace = lazyRoute(() => import('../components/screens/ModelsWorkspace').then((m) => ({ default: m.ModelsWorkspace })));
 const AICopilotScreen = lazyRoute(() => import('../components/screens/AICopilotScreen').then((m) => ({ default: m.AICopilotScreen })));
 const AIInnovationLabScreen = lazyRoute(() => import('../components/screens/AIInnovationLabScreen').then((m) => ({ default: m.AIInnovationLabScreen })));
 const PromptGeneratorScreen = lazyRoute(() => import('../components/screens/PromptGeneratorScreen').then((m) => ({ default: m.PromptGeneratorScreen })));
@@ -78,6 +79,7 @@ export const screenRegistry = {
   projects: { component: ProjectsScreen, title: 'Workspaces', parent: 'dashboard', requiresProject: false, public: false },
   profile: { component: ProfileScreen, title: 'Profile', parent: 'dashboard', requiresProject: false, public: false },
   settings: { component: SettingsScreen, title: 'Settings', parent: 'dashboard', requiresProject: false, public: false },
+  models: { component: ModelsWorkspace, title: 'Models', parent: 'settings', requiresProject: false, public: false },
   ai_tools: { component: ProjectTools, title: 'Project Tools', parent: 'architecture_spec', requiresProject: true, public: false },
   ai_copilot: { component: AICopilotScreen, title: 'HeyTavo', parent: 'dashboard', requiresProject: true, public: false },
   ai_lab: { component: AIInnovationLabScreen, title: 'AI Experiments', parent: 'ai_copilot', requiresProject: true, public: false },

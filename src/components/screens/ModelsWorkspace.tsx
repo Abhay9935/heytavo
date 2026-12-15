@@ -75,6 +75,7 @@ export function WorkspaceModelPicker({ value, onChange, disabled = false }: {
           </optgroup>
         ))}
       </select>
+      {selected && <span className="text-xs text-ui-muted">API billing connection · {connectionName(selected)}</span>}
       <div className="flex flex-wrap gap-x-3 text-xs">
         <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2">Manage connections</a>
         {error && <button type="button" onClick={reload} className="text-ui-accent underline">Retry loading</button>}
@@ -149,7 +150,7 @@ function ModelConnections() {
           {!changing && <>
             <label className="grid gap-1.5 text-sm text-ui-ink">
               Provider
-              <select value={provider} onChange={event => setProvider(event.target.value as WorkspaceProvider)} className={inputClass}>
+              <select aria-label="Provider" value={provider} onChange={event => setProvider(event.target.value as WorkspaceProvider)} className={inputClass}>
                 {providers.map(value => <option key={value} value={value}>{workspaceProviderLabels[value]}</option>)}
               </select>
             </label>

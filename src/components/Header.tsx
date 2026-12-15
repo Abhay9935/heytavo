@@ -47,7 +47,7 @@ const commandItems: SearchItem[] = workspaceModules.flatMap(({ id, screens }) =>
     icon: Layers,
   })),
 );
-const accountItems: SearchItem[] = (['profile', 'settings', 'notifications', 'whats_new'] as const).map((screen) => ({
+const accountItems: SearchItem[] = (['profile', 'settings', 'models', 'notifications', 'whats_new'] as const).map((screen) => ({
   id: `screen:${screen}`,
   screen,
   label: screenTitleMap[screen],

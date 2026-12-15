@@ -16,6 +16,7 @@ import {
 } from '../../firebase/developerProfileService';
 import { getUserProjects } from '../../firebase/firestoreService';
 import { isFirebaseConfigured } from '../../firebase/config';
+import type { ScreenId } from '../../types/blueprint';
 
 import '../../styles/account.css';
 
@@ -65,7 +66,7 @@ const downloadJson = (filename:string, value:unknown) => {
   const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);
 };
 
-export const SettingsScreen: React.FC = () => {
+export const SettingsScreen: React.FC<{ onNavigate: (screen: ScreenId) => void }> = ({ onNavigate }) => {
   const { user, signOut } = useAuth();
   const [preferences,setPreferences]=useState<DeveloperPreferences>(defaultDeveloperPreferences);
   const saved = useRef<DeveloperPreferences | null>(null);
@@ -134,6 +135,9 @@ export const SettingsScreen: React.FC = () => {
         <p>Customize your workspace and manage your account.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="app-control" onClick={() => onNavigate('models')}>
+          <Sparkles size={16} aria-hidden="true" /> Model connections
+        </button>
         {changed && <button className="app-control" onClick={() => {
           if (saved.current) setPreferences(saved.current);
           setNotice('');

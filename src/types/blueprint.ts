@@ -352,6 +352,7 @@ export type ScreenId =
   | 'achievements'
   | 'analytics'
   | 'settings'
+  | 'models'
   | 'ai_tools'
   | 'ai_copilot'
   | 'ai_lab'

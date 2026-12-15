@@ -6,6 +6,7 @@ import { storage } from '../utils/browserStorage';
 const depth = () => Number.isSafeInteger(history.state?.devmentorDepth) ? Math.max(0, history.state.devmentorDepth) : 0;
 const updateScreenUrl = (url: URL, screen: CanonicalScreenId) => {
   url.searchParams.set('screen', screen);
+  if (screen !== 'build_guide' && screen !== 'login') url.searchParams.delete('build');
   for (const key of ['q', 'difficulty', 'topic', 'language', 'status', 'page', 'problem', 'course', 'lesson']) {
     url.searchParams.delete(key);
   }

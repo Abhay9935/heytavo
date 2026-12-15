@@ -13,6 +13,7 @@ import { createServer, loadConfigFromFile, mergeConfig } from 'vite';
 import { generateCustomBlueprint } from '../src/utils/blueprintGenerator';
 import { createEmptyBlueprint } from '../src/data/emptyProject';
 import { screenRegistry, type CanonicalScreenId } from '../src/navigation/screenRegistry';
+import { runWorkspaceLoopChecks } from './workspaceLoopBrowser';
 
 const root = process.cwd();
 const port = Number(process.env.AUDIT_PORT || 3300);
@@ -48,7 +49,7 @@ const server = await createServer(mergeConfig(config.config, {
       const key=uid=>'__audit_design:'+uid;
       export const getDesignWorkspace=async uid=>parseDesignWorkspace(JSON.parse(localStorage.getItem(key(uid))||'null'));
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
-    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth=null;export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
+    if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
       export async function planIntakeTurn(){
         if(sessionStorage.getItem('__audit_intake_retry')==='once'){sessionStorage.removeItem('__audit_intake_retry');throw new Error('Intake temporarily unavailable');}
@@ -59,7 +60,16 @@ const server = await createServer(mergeConfig(config.config, {
       export async function generateBlueprintWithFirebaseAI(params){window.__AUDIT_BLUEPRINT_REQUEST__=JSON.parse(JSON.stringify({...params,signal:undefined}));if(['unavailable','network-failure'].includes(window.__AUDIT_BLUEPRINT_MODE__))throw new Error('HeyTavo is temporarily unavailable.');return {blueprint:{projectName:params.title||'Created in audit',summary:'Project-specific audit blueprint',pages:[{name:'Workspace',path:'/workspace',purpose:'Work with the project requirements',keyComponents:['ContentList']}]},model:'audit-model'};}
       export async function askFirebaseMentor(request){const context=String(request.contextPage||'');const message=String(request.message||'');const lab=context==='HeyTavo Lab'||context.startsWith('AI Lab');const mode=String(window.__AUDIT_LAB_MODE__||'success');const answer=context==='Feature Builder'?String(window.__AUDIT_FEATURE_ANSWER__||'{}'):message.includes('Improve the following prompt')?'Audit improved prompt with project constraints':lab?(message.includes('Prompt B:')?'Audit output B':'Audit output A'):'Audit assistant response';return {success:true,answer,mode:lab&&mode==='unavailable'?'gemini-unavailable-fallback':'test',model:'audit-model'};}`;
     if (id === `${root}/src/firebase/authContext.tsx`) return `import React from 'react';const C=React.createContext(null);${account}
-      export function AuthProvider({children}){const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);return React.createElement(C.Provider,{value:{user,loading:false,authError:null,isConfigured:true,clearError(){},signInWithGoogle:async()=>setUser(account),signOut:async()=>setUser(null)}},children)}export const useAuth=()=>React.useContext(C);`;
+      export function AuthProvider({children}){
+        const [user,setUser]=React.useState(window.__AUDIT_AUTH__===false?null:account);
+        const value={
+          user,loading:false,authError:null,isConfigured:true,clearError(){},
+          signInWithGoogle:async()=>{window.__AUDIT_AUTH__=true;setUser(account)},
+          signOut:async()=>{window.__AUDIT_AUTH__=false;setUser(null)},
+        };
+        return React.createElement(C.Provider,{value},children);
+      }
+      export const useAuth=()=>React.useContext(C);`;
     if (id === `${root}/src/firebase/firestoreService.ts`) return `
       export const syncUserToFirestore=async()=>{};
       const cloud=()=>{try{const saved=localStorage.getItem('__audit_cloud_projects');if(saved!==null)return JSON.parse(saved);}catch{}return window.__AUDIT_PROJECTS__||[];};
@@ -235,6 +245,22 @@ async function qualityFlows(page: Page) {
 }
 
 try {
+  if (process.env.AUDIT_WORKSPACE_LOOP_ONLY === '1') {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const crashes: string[] = [];
+    page.on('pageerror', error => crashes.push(error.message));
+    try {
+      await runWorkspaceLoopChecks(page, base);
+      assert.deepEqual(crashes, []);
+    } catch (error) {
+      await mkdir('.debug', { recursive: true });
+      await page.screenshot({ path: '.debug/workspace-loop-failure.png', fullPage: true });
+      throw error;
+    } finally {
+      await context.close();
+    }
+  } else {
   const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
@@ -250,6 +276,9 @@ try {
     }, { fixtures, mode, origin: base });
     await context.route('**/api/**', (route) => {
       const url=route.request().url();
+      if(url.endsWith('/api/workspace/models')) return route.fulfill({ json: { connections: [] } });
+      if(url.includes('/api/workspace/runs/configuration')) return route.fulfill({ json: { configuration: null } });
+      if(url.includes('/api/workspace/runs?')) return route.fulfill({ json: { run: null } });
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='network-failure')return route.abort('failed');
       if(url.endsWith('/api/generate-blueprint')&&blueprintMode==='unavailable'){
         return route.fulfill({status:503,json:{success:false,error:'HeyTavo is temporarily unavailable.'}});
@@ -526,6 +555,7 @@ try {
   await mkdir('.debug', { recursive: true });
   await writeFile(onlyFlows ? '.debug/workspace-interactions.json' : '.debug/application-audit.json', JSON.stringify({ testedAt: new Date().toISOString(), screens: ids.length, results, errors, note: 'Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration.' }, null, 2));
   console.log(`Browser audit passed: ${onlyFlows ? 'focused interaction checks' : `${ids.length} screens, 3 project-data modes, 8 viewport widths`}, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
+  }
   }
 } finally {
   await browser.close(); await server.close();

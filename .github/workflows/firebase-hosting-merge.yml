@@ -22,6 +22,7 @@ env:
   HEY_TAVO_PUBLIC_SITE_URL: ${{ vars.HEY_TAVO_PUBLIC_SITE_URL || 'https://devblueprint-ai-abk-1022.web.app/' }}
   PUBLISH_TAVOWORKBENCH: ${{ inputs.publish_tavoworkbench || vars.HEY_TAVO_PUBLIC_SITE_URL == 'https://tavoworkbench.web.app/' || vars.HEY_TAVO_PUBLIC_SITE_URL == 'https://tavoworkbench.web.app' }}
   VITE_CODE_EXECUTION_URL: ${{ vars.VITE_CODE_EXECUTION_URL }}
+  VITE_WORKSPACE_API_ORIGIN: ${{ vars.VITE_WORKSPACE_API_ORIGIN }}
   VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
   VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
   VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}

@@ -139,6 +139,18 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
     }
 
+    // Workspace credentials, pending build changes, and paid reservations
+    // are only accessible through the authenticated server APIs.
+    match /workspaceModelConnections/{document=**} {
+      allow read, write: if false;
+    }
+    match /workspaceRuns/{document=**} {
+      allow read, write: if false;
+    }
+    match /workspaceRunConfigurations/{document=**} {
+      allow read, write: if false;
+    }
+
     // Latest repository scan evidence per user/project.
     match /repositoryScans/{scanId} {
       allow get: if isAuthenticated() && (

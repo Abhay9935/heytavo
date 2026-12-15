@@ -28,4 +28,6 @@ export interface WorkspaceModelUsage {
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens?: number;
+  cacheWriteInputTokens?: number;
+  estimatedCostUsd?: number;
 }

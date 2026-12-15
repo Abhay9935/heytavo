@@ -88,6 +88,7 @@ const selectionOf = (value: any): WorkspaceModelSelection => {
 };
 function usageFields(run: StoredRun, usage: RunUsage | undefined, reservation: number) {
   const measured = usage ? usage.inputTokens + usage.outputTokens : reservation;
+  const cost = usage?.estimatedCostUsd;
   return {
     charged: run.charged + measured,
     usage: {
@@ -97,6 +98,8 @@ function usageFields(run: StoredRun, usage: RunUsage | undefined, reservation: n
       inputTokens: run.usage.inputTokens + (usage?.inputTokens || 0),
       outputTokens: run.usage.outputTokens + (usage?.outputTokens || 0),
       cachedInputTokens: (run.usage.cachedInputTokens || 0) + (usage?.cachedInputTokens || 0),
+      unpriced: (run.usage.unpriced ?? 0) + Number(cost === undefined),
+      ...(cost === undefined ? {} : { estimatedCostUsd: (run.usage.estimatedCostUsd ?? 0) + cost }),
     },
   };
 }

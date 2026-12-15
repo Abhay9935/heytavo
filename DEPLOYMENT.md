@@ -47,6 +47,18 @@ Buildpacks can use the repository directly because `npm run build` creates both 
 
 After deploying, add the production domain to Firebase Authentication -> Settings -> Authorized domains.
 
+## Multi-model workspace API
+
+Firebase Hosting serves the frontend. Run the Express workspace API on an HTTPS host with access to a dedicated Docker daemon configured for gVisor (`runsc`). Set the Hosting build's `VITE_WORKSPACE_API_ORIGIN` repository variable to the API's HTTPS origin. Set the API's `WORKSPACE_ALLOWED_ORIGINS` to the Firebase Hosting origins allowed to call it, separated by commas. Vite development and the Express-served frontend can use the same-origin API by leaving the frontend variable unset.
+
+- Give the API Firebase Admin access to the same Firebase project. Keep `WORKSPACE_MODEL_ENCRYPTION_KEY` in the server's secret store and provide the same randomly generated, base64-encoded 32-byte key to every API instance. Keep the key available across restarts so existing connections can be decrypted.
+- Configure the existing GitHub OAuth app on the workspace API host using the `GITHUB_OAUTH_*` values and `PRACTICE_APP_ORIGIN`. Register `/api/integrations/github/callback` on that HTTPS host. The current GitHub OAuth integration keeps sessions in process, so keep OAuth and workspace requests on the same instance. Restarting the API can require GitHub reconnection.
+- Preload the trusted image named by `WORKSPACE_SANDBOX_IMAGE` with Node, tar, and any dependencies the project's check command needs offline. Use `WORKSPACE_SANDBOX_RUNTIME=runsc` with the dedicated daemon. The workspace won't run repository checks on the API host.
+- To show estimated model costs, set `WORKSPACE_MODEL_USD_PER_MILLION` to a JSON object keyed by the exact `provider/modelId`. Each entry needs numeric `input` and `output` rates in USD per million tokens. Set `cacheRead` and `cacheWrite` when the provider charges different rates for cache tokens. The provider account remains the source for actual billing.
+- If users should be able to send reviewed support reports, set `WORKSPACE_SUPPORT_EMAIL` and enable the existing email delivery configuration. Reports are sent only after a user reviews the selected details and explicitly submits the report.
+
+Users sign in to HeyTavo with Google and connect OpenAI and Anthropic separately in **Models** using their provider API keys. Model requests are billed to the connection selected for each Build or Mentor call.
+
 ## Tavoworkbench Hosting site
 
 1. Run **Deploy HeyTavo to Firebase Hosting** with **publish_tavoworkbench** enabled. The workflow creates the Site ID in `devblueprint-ai-abk-1022` if needed, deploys the same build to both sites, and checks the new homepage and a project deep link.

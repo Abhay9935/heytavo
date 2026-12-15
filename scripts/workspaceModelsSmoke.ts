@@ -83,8 +83,11 @@ assert.deepEqual(await models.invoke('alice', selected, payload), {
 });
 assert.equal((await models.list('alice'))[0].models[0].verified, true);
 const imageDataUrl = 'data:image/png;base64,AAAA';
+process.env.WORKSPACE_MODEL_USD_PER_MILLION = JSON.stringify({
+  'anthropic/claude-first': { input: 2, output: 10, cacheRead: 1, cacheWrite: 3 },
+});
 assert.deepEqual(await models.invoke('bob', { connectionId: bob.id, modelId: 'claude-first' }, { ...payload, imageDataUrl }), {
-  text: 'Claude result', usage: { inputTokens: 25, outputTokens: 10, cachedInputTokens: 12 },
+  text: 'Claude result', usage: { inputTokens: 25, outputTokens: 10, cachedInputTokens: 12, cacheWriteInputTokens: 8, estimatedCostUsd: 0.000146 },
 });
 assert.deepEqual(requests.at(-1)?.body.messages[0].content[1].source, { type: 'base64', media_type: 'image/png', data: 'AAAA' });
 

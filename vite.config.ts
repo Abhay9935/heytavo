@@ -10,7 +10,10 @@ function geminiApiPlugin(): Plugin {
     name: 'gemini-api-plugin',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (req.url?.startsWith('/api/integrations/')) {
+        if (req.url?.startsWith('/api/workspace/')) {
+          const { handleWorkspaceRequest } = await import('./server/workspaceHandler.ts');
+          await handleWorkspaceRequest(req, res);
+        } else if (req.url?.startsWith('/api/integrations/')) {
           const {handlePracticeIntegration}=await import('./server/integrations/handler.ts');
           await handlePracticeIntegration(req,res);
         } else if (req.url?.split('?')[0] === '/api/code-execution') {

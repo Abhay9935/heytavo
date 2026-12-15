@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, FileStack, Flag,
-  Layers, LayoutDashboard, Link2, Map as RoadmapIcon, MessageCircle, Pencil, Sparkles, Terminal, Users,
+  Layers, LayoutDashboard, Link2, ListChecks, Map as RoadmapIcon, MessageCircle, Pencil, Sparkles, Terminal, Users,
 } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 import { getProductPlan } from '../../project/productPlan';
@@ -27,6 +27,7 @@ interface Props {
 const links = [
   ['overview', 'project_overview', 'Overview', LayoutDashboard],
   ['blueprint', 'architecture_spec', 'Blueprint', Layers],
+  ['build', 'build_guide', 'Implementation Guide', ListChecks],
   ['prompt', 'prompt_generator', 'Build prompt', Terminal],
   ['roadmap', 'roadmap', 'Roadmap', RoadmapIcon],
 ] as const;
@@ -131,7 +132,8 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
             <p>{current?.title || (milestones.length ? 'All milestones completed' : 'Plan your first release')}</p>
           </div>
           <div className="journey-actions">
-            {current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building <ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="journey-primary" href={`${projectLink(project, 'build_guide')}&build=run`}>Run a blueprint task <ArrowRight size={16} aria-hidden="true" /></a>
+            {current ? <a href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
               : <a href={projectLink(project, 'roadmap')}>Review milestones</a>}
             {open[0] && <a href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>}
           </div>
@@ -169,8 +171,9 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         </div>
         <div className="journey-actions">
           {capacity ? <button type="button" className="journey-primary" onClick={() => review(capacity.id, capacity.text)}>Answer the booking question</button>
-            : <button type="button" className="journey-primary" onClick={() => setPrompt({})}><Sparkles size={16} aria-hidden="true" />Generate full project prompt</button>}
-          <a href={projectLink(project, 'prompt_generator')}>Open your build prompt and tool settings <ArrowUpRight size={15} aria-hidden="true" /></a>
+            : <a className="journey-primary" href={`${projectLink(project, 'build_guide')}&build=run`}>Open Implementation Guide <ArrowRight size={16} aria-hidden="true" /></a>}
+          <button type="button" onClick={() => setPrompt({})}>Generate full project prompt</button>
+          <a href={projectLink(project, 'prompt_generator')}>Saved build prompt <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
         {prompt && !prompt.milestone && <PromptEditor project={project} busy={waiting} save={persist} close={() => setPrompt(null)} />}
       </header>

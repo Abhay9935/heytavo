@@ -110,7 +110,7 @@ function GuidedBuild({
       plan.requirements.userSkillLevel === "beginner",
     ),
     [example, setExample] = useState(false),
-    [buildOpen, setBuildOpen] = useState(false);
+    [buildOpen, setBuildOpen] = useState(() => new URLSearchParams(location.search).get('build') === 'run');
   const index = Math.max(
       0,
       plan.tasks.findIndex((t) => t.id === taskId),
@@ -352,7 +352,7 @@ export function ProjectPlaybook({
       return sections.includes(requested || "") ? requested! : "Overview";
     }),
     [mode, setMode] = useState<"playbook" | "guided">(() =>
-      storage.getItem(
+      new URLSearchParams(location.search).get('build') === 'run' || storage.getItem(
         `devmentor_build_mode:${project.ownerId || "local"}:${project.id}`,
       ) === "guided"
         ? "guided"

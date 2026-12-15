@@ -38,7 +38,11 @@ async function modelsRequest<T>(path: string, method = 'GET', body?: object): Pr
 }
 
 export async function listWorkspaceConnections() {
-  return (await modelsRequest<{ connections: WorkspaceModelConnection[] }>(endpoint)).connections;
+  const { connections } = await modelsRequest<{ connections: WorkspaceModelConnection[] }>(endpoint);
+  if (!Array.isArray(connections)) {
+    throw new WorkspaceModelsRequestError('The workspace API returned an invalid connection list. Try again or check the server setup.', 'configuration_unavailable');
+  }
+  return connections;
 }
 
 export async function connectWorkspaceModel(input: { provider: WorkspaceProvider; label: string; apiKey: string }) {

@@ -1,6 +1,6 @@
+import 'dotenv/config';
 import {handlePracticeIntegration} from "./integrations/handler";
 import {handleCodeExecutionRequest} from './codeExecutionHandler';
-import 'dotenv/config';
 import express from 'express';
 import compression from 'compression';
 import path from 'path';
@@ -11,6 +11,7 @@ import { handleProjectAssistantRequest } from './assistantHandler';
 import { handleRepositoryAuditRequest } from './repositoryAuditHandler';
 import { handleAchievementSyncRequest, handleProjectNotificationRequest } from './notificationHandlers';
 import { handleInternalDigest, handleInternalProductUpdate, handleInternalSystemAnnouncement } from './adminNotificationHandlers';
+import { handleWorkspaceRequest } from './workspaceHandler';
 
 const app = express();
 app.disable('x-powered-by');
@@ -35,6 +36,7 @@ const PORT = process.env.PORT || 3001;
 app.all('/api/integrations/*', (req,res) => { void handlePracticeIntegration(req,res); });
 
 app.all('/api/code-execution', (req,res) => { void handleCodeExecutionRequest(req,res); });
+app.all('/api/workspace/*', (req,res) => { void handleWorkspaceRequest(req,res); });
 
 // Secure API endpoint for Mentor AI-powered blueprint generation
 app.post('/api/generate-blueprint', (req, res) => {

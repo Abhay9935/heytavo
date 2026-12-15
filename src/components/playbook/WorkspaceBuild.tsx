@@ -68,8 +68,8 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ returnUrl: window.location.href }),
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'GitHub could not connect.');
+    const result = await response.json().catch(() => null);
+    if (!result || !response.ok) throw new Error(result?.error || 'GitHub could not connect. Check the workspace API setup and try again.');
     const target = new URL(result.url);
     if (target.origin !== 'https://github.com' || target.pathname !== '/login/oauth/authorize')
       throw new Error('GitHub returned an invalid sign-in link.');
@@ -141,11 +141,16 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
           {run.checks.length > 0 && <div><h3>Check results</h3>{run.checks.map((check, index) => <details key={index} open={check.status !== 'passed'}><summary>{check.name} · {check.status}</summary><pre className="workspace-build-evidence">{check.output}</pre></details>)}</div>}
           {run.diff && <details open={run.status === 'review'}><summary>Proposed diff</summary><pre className="workspace-build-evidence">{run.diff}</pre></details>}
           <p>Reported usage across Build and Mentor · {run.usage.inputTokens.toLocaleString()} input tokens · {run.usage.outputTokens.toLocaleString()} output tokens{run.usage.missing ? ` · ${run.usage.missing} requests without usage data` : ''}. Run budget {run.usage.budget.toLocaleString()} tokens.</p>
-          <p>Estimated cost unavailable. Your model provider reports billing for the selected connection.</p>
+          <p>{run.usage.estimatedCostUsd === undefined
+            ? 'Estimated cost unavailable. See your model provider for billing.'
+            : `Estimated cost · ${run.usage.estimatedCostUsd.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 })}${run.usage.unpriced ? ` · ${run.usage.unpriced} requests excluded` : ''}. See your provider for actual billing.`}</p>
           {run.status === 'blocked' && <button type="button" className="product-primary" disabled={busy || !activeModel || run.attempts.length >= 3} onClick={() => activeModel && retry(activeModel)}>Retry task</button>}
           {run.status === 'blocked' && run.attempts.length >= 3 && <p>The run reached its three-attempt limit.</p>}
           {run.status === 'review' && <button type="button" className="product-primary" disabled={busy} onClick={apply}>Approve and apply</button>}
-          {run.appliedSha && <p><a href={`https://github.com/${run.configuration.repository}/commit/${run.appliedSha}`} target="_blank" rel="noreferrer">View approved commit</a></p>}
+          {run.appliedSha && <div className="flex flex-wrap gap-3">
+            <a href={`https://github.com/${run.configuration.repository}/commit/${run.appliedSha}`} target="_blank" rel="noreferrer">View approved commit</a>
+            <a href={`?screen=deployment&project=${encodeURIComponent(projectId)}`}>Review deployment</a>
+          </div>}
           {run.status === 'applied' && onComplete && !task.completed && <button type="button" className="product-secondary" disabled={busy} onClick={() => void action(onComplete)}>Mark task complete</button>}
           {!pending && <MentorPanel run={run} onRetry={retry} onRunChanged={() => { void refresh(); }} />}
         </>

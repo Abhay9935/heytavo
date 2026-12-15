@@ -1,12 +1,9 @@
 import type { WorkspaceModelSelection } from './workspaceModels';
+import type { WorkspaceModelUsage } from '../types/workspaceModels';
 import { auth } from '../firebase/config';
 import { workspaceApiFetch } from './workspaceTransport';
 
-export interface RunUsage {
-  inputTokens: number;
-  outputTokens: number;
-  cachedInputTokens?: number;
-}
+export type RunUsage = WorkspaceModelUsage;
 export interface RunCheck {
   name: string;
   status: 'passed' | 'failed' | 'unavailable';
@@ -31,7 +28,7 @@ export interface WorkspaceRun {
   blocker: string | null;
   blockerCode: string | null;
   status: 'running' | 'blocked' | 'review' | 'applying' | 'applied';
-  usage: RunUsage & { missing: number; reserved: number; budget: number };
+  usage: RunUsage & { missing: number; unpriced?: number; reserved: number; budget: number };
   attempts: { selection: WorkspaceModelSelection; usage: RunUsage | null; blocker: string | null }[];
   version: number;
   updatedAt: number;
@@ -46,7 +43,8 @@ export async function workspaceRunRequest<T>(suffix: string, body?: unknown): Pr
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
   });
-  const result = await response.json().catch(() => ({}));
+  const result = await response.json().catch(() => null);
+  if (!result) throw new Error('The workspace API did not respond. Check the workspace server connection and try again.');
   if (!response.ok) throw new Error(result.error || 'The build workspace could not complete this request.');
   return result as T;
 }

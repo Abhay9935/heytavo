@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import { getProductPlan } from '../src/project/productPlan';
+import { generateCustomBlueprint } from '../src/utils/blueprintGenerator';
+import type { WorkspaceModelConnection } from '../src/services/workspaceModels';
+import type { RunConfiguration, WorkspaceRun } from '../src/services/workspaceRuns';
+
+const projectId = 'studio-north';
+const taskId = 'product_field-notes';
+const title = 'Build the Field Notes route';
+const checks = [
+  'A published project opens by slug.',
+  'An unknown slug returns 404.',
+  'An unpublished project returns 404.',
+];
+const project = {
+  ...generateCustomBlueprint(
+    'Studio North',
+    'Portfolio for Studio North. Visitors can open published design case studies by slug. Only the portfolio owner can see drafts.',
+    'junior_coder',
+    'web_app',
+    'react_vite_tailwind',
+  ),
+  id: projectId,
+  ownerId: 'audit-user',
+};
+const plan = getProductPlan(project);
+const task = {
+  ...plan.tasks.find(task => task.phase === 'frontend')!,
+  id: taskId,
+  title,
+  goal: 'Reuse ProjectCard and the existing route structure to open published case studies.',
+  tests: checks,
+  definitionOfDone: checks,
+  completed: false,
+  prompt: `Reuse ProjectCard and preserve the existing route structure. Build the Field Notes route.\n${checks.join('\n')}`,
+};
+project.blueprint.productPlan = { ...plan, tasks: [task, ...plan.tasks.filter(task => task.phase !== 'frontend')] };
+
+const openaiModel = 'gpt-fixture';
+const anthropicModel = 'claude-fixture';
+const openai = { connectionId: 'fixture-openai', modelId: openaiModel };
+const anthropic = { connectionId: 'fixture-anthropic', modelId: anthropicModel };
+const configuration: RunConfiguration = {
+  repository: 'studio-north/portfolio',
+  branch: 'field-notes',
+  paths: ['src/routes/field-notes.mjs'],
+  checkCommand: 'node --test',
+};
+const runId = 'a'.repeat(64);
+const failedCheck = 'An unpublished project returns 404. Expected: 404. Received: 200.';
+const advice = 'The unpublished-slug check returned 200. Filter by publication status before rendering the case study.';
+const knownUsage = { inputTokens: 380, outputTokens: 54 };
+
+export async function runWorkspaceLoopChecks(page: Page, base: string) {
+  const connections: WorkspaceModelConnection[] = [];
+  let run: WorkspaceRun | null = null;
+  let buildCalls = 0;
+  let mentorCalls = 0;
+  let supportRequests = 0;
+  let applyCalls = 0;
+  const context = page.context();
+  await context.addInitScript(project => {
+    Reflect.set(window, '__AUDIT_PROJECTS__', [project]);
+    Reflect.set(window, '__AUDIT_AUTH__', sessionStorage.getItem('workspace-fixture-auth') === 'signed-in');
+  }, project);
+  await context.route('**/api/workspace/models**', async route => {
+    const request = route.request();
+    assert.equal(request.headers().authorization, 'Bearer audit-token');
+    if (request.method() === 'GET') {
+      return route.fulfill({ json: { connections } });
+    }
+    assert.equal(request.method(), 'POST');
+    const { provider, label, apiKey } = request.postDataJSON();
+    assert.equal(apiKey, `fixture-key-for-${provider}`);
+    const model = provider === 'openai' ? openaiModel : anthropicModel;
+    const connection: WorkspaceModelConnection = {
+      id: `fixture-${provider}`,
+      provider,
+      label,
+      status: 'connected',
+      models: [{ id: model, name: model, verified: true }],
+    };
+    connections.push(connection);
+    return route.fulfill({ status: 201, json: { connection } });
+  });
+  await context.route('**/api/workspace/github/**', route => {
+    const url = new URL(route.request().url());
+    assert.equal(route.request().headers().authorization, 'Bearer audit-token');
+    const action = url.pathname.split('/').at(-1);
+    if (action === 'status') return route.fulfill({ json: { configured: true, connected: true, login: 'studio-north' } });
+    if (action === 'repositories') return route.fulfill({ json: { repositories: [
+      { fullName: configuration.repository, defaultBranch: configuration.branch, private: false },
+    ] } });
+    if (action === 'branches') return route.fulfill({ json: { branches: [configuration.branch] } });
+    throw new Error(`Unexpected fixture GitHub action ${action}`);
+  });
+  await context.route('**/api/workspace/runs**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const suffix = url.pathname.slice('/api/workspace/runs'.length);
+    assert.equal(request.headers().authorization, 'Bearer audit-token');
+    if (request.method() === 'GET') {
+      if (suffix === '/configuration') return route.fulfill({ json: { configuration } });
+      return route.fulfill({ json: { run } });
+    }
+    assert.equal(request.method(), 'POST');
+    const body = request.postDataJSON();
+    if (!suffix) {
+      assert.equal(body.projectId, projectId);
+      assert.equal(body.taskId, task.id);
+      assert.deepEqual(body.selection, openai);
+      buildCalls++;
+      run = {
+        id: runId, projectId, task: { id: task.id, title, acceptanceCriteria: checks, context: project.appIdea },
+        selection: openai, diff: '+return projects.find(project => project.slug === slug);',
+        checks: [{ name: 'Repository check', output: failedCheck, status: 'failed' }],
+        status: 'blocked', blocker: failedCheck, blockerCode: 'check_failed', configuration,
+        baseSha: 'b'.repeat(40), appliedSha: null, updatedAt: Date.now(), version: 1,
+        attempts: [{ selection: openai, usage: knownUsage, blocker: failedCheck }],
+        usage: { ...knownUsage, missing: 0, reserved: 0, budget: 96_000 },
+      };
+    } else if (suffix === `/${runId}/mentor`) {
+      assert.ok(run);
+      mentorCalls++;
+      if (mentorCalls === 1) {
+        assert.deepEqual(body.selection, openai);
+        return route.fulfill({ status: 401, json: { error: 'The provider rejected this API key. Reconnect or choose another connection.', code: 'credential_invalid' } });
+      }
+      assert.deepEqual(body.selection, anthropic);
+      run.usage = { ...run.usage, inputTokens: 650, outputTokens: 95 };
+      return route.fulfill({ json: { answer: advice, selection: anthropic } });
+    } else if (suffix === `/${runId}/retry`) {
+      assert.ok(run);
+      assert.equal(body.version, 1);
+      assert.deepEqual(body.selection, anthropic);
+      assert.equal(body.advisory, advice);
+      buildCalls++;
+      run = {
+        ...run, selection: anthropic, diff: '+return projects.find(project => project.slug === slug && project.published);',
+        checks: [{ name: 'Repository check', output: 'All three Field Notes checks passed.', status: 'passed' }],
+        status: 'review', blocker: null, blockerCode: null, version: 2,
+        attempts: [...run.attempts, { selection: anthropic, usage: knownUsage, blocker: null }],
+        usage: { ...run.usage, inputTokens: 1030, outputTokens: 149 },
+      };
+    } else if (suffix === `/${runId}/support`) {
+      supportRequests++;
+      assert.deepEqual(body, { approved: true, report: 'A redacted fixture report.' });
+      return route.fulfill({ json: { sent: true } });
+    } else if (suffix === `/${runId}/apply`) {
+      assert.ok(run);
+      assert.equal(body.version, 2);
+      applyCalls++;
+      run = { ...run, status: 'applied', appliedSha: 'c'.repeat(40), version: 3 };
+    } else {
+      throw new Error(`Unexpected build fixture request to ${suffix}`);
+    }
+    return route.fulfill({ json: { run } });
+  });
+  await page.goto(`${base}/?screen=models`);
+  await page.getByRole('button', { name: /Google/ }).click();
+  await page.getByRole('heading', { name: 'Models', exact: true }).waitFor();
+  await page.evaluate(() => sessionStorage.setItem('workspace-fixture-auth', 'signed-in'));
+  for (const provider of ['openai', 'anthropic']) {
+    await page.getByLabel('Provider', { exact: true }).selectOption(provider);
+    await page.getByLabel('Connection name (optional)').fill(`Studio ${provider}`);
+    await page.getByLabel('Provider API key').fill(`fixture-key-for-${provider}`);
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.getByRole('heading', { name: new RegExp(`Studio ${provider}`) }).waitFor();
+  }
+  assert.equal(connections.length, 2);
+  const localData = await page.evaluate(() => JSON.stringify(localStorage));
+  assert.ok(!localData.includes('fixture-key-for-'));
+  await page.goto(`${base}/?screen=architecture_spec&project=${projectId}`);
+  await page.getByRole('link', { name: 'Open Implementation Guide', exact: true }).click();
+  const main = page.locator('main[data-screen="build_guide"]');
+  await main.waitFor();
+  await main.getByRole('combobox', { name: 'Model and API connection' }).selectOption(`${openai.connectionId}/${openai.modelId}`);
+  await main.getByRole('button', { name: 'Run next task', exact: true }).click();
+  await main.getByText(failedCheck, { exact: true }).first().waitFor();
+  assert.equal(applyCalls, 0);
+  await page.reload();
+  await main.getByText(failedCheck, { exact: true }).first().waitFor();
+  assert.equal(buildCalls, 1);
+  await main.getByRole('button', { name: 'Ask Mentor', exact: true }).click();
+  const mentor = main.getByRole('complementary', { name: 'Run guidance and support' });
+  await mentor.getByText('API billing connection · Studio openai · OpenAI', { exact: true }).waitFor();
+  await mentor.getByRole('button', { name: 'Send to Mentor', exact: true }).click();
+  await mentor.getByRole('alert').filter({ hasText: 'The provider rejected this API key' }).waitFor();
+  await mentor.getByRole('combobox', { name: 'Model and API connection' }).selectOption(`${anthropic.connectionId}/${anthropic.modelId}`);
+  await mentor.getByText('API billing connection · Studio anthropic · Anthropic', { exact: true }).waitFor();
+  await mentor.getByRole('button', { name: 'Send to Mentor', exact: true }).click();
+  await mentor.getByText(advice, { exact: true }).waitFor();
+  await mentor.getByRole('button', { name: `Approve retry with ${anthropicModel}` }).click();
+  await main.getByRole('button', { name: 'Approve and apply', exact: true }).waitFor();
+  assert.match(await main.getByText('Repository check · passed').innerText(), /passed/);
+  await main.locator('pre').filter({ hasText: 'project.published' }).waitFor();
+  assert.ok((await main.innerText()).includes('1030') || (await main.innerText()).includes('1,030'));
+  assert.equal(applyCalls, 0);
+
+  await mentor.getByRole('button', { name: 'Share this run with support' }).click();
+  const support = page.getByRole('dialog', { name: 'Share this run with support' });
+  const preview = support.getByRole('textbox', { name: 'Report preview' });
+  assert.match(await preview.inputValue(), /Checks: 1 passed/);
+  assert.doesNotMatch(await preview.inputValue(), /case study|return projects|slug/i);
+  await support.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(supportRequests, 0);
+  await mentor.getByRole('button', { name: 'Share this run with support' }).click();
+  await preview.fill('A redacted fixture report.');
+  await support.getByRole('button', { name: 'Send to support' }).click();
+  await support.getByRole('status').filter({ hasText: 'approved report was sent' }).waitFor();
+  await support.getByRole('button', { name: 'Done' }).click();
+  await main.getByRole('button', { name: 'Approve and apply', exact: true }).click();
+  const approvedCommit = main.getByRole('link', { name: 'View approved commit' });
+  await approvedCommit.waitFor();
+  assert.equal(await approvedCommit.getAttribute('href'), `https://github.com/${configuration.repository}/commit/${'c'.repeat(40)}`);
+  assert.equal(buildCalls, 2);
+  assert.equal(mentorCalls, 2);
+  assert.equal(supportRequests, 1);
+  assert.equal(applyCalls, 1);
+
+  await page.goto(`${base}/?screen=prompt_generator&project=${projectId}`);
+  const studio = page.locator('main[data-screen="prompt_generator"]');
+  await studio.getByLabel('Exact goal').fill(title);
+  await studio.getByRole('button', { name: 'Generate Prompt Contract' }).click();
+  await studio.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.reload();
+  await studio.getByRole('button', { name: /Code \/ refactor: Build the Field Notes route/ }).click();
+  await studio.locator('pre').filter({ hasText: title }).first().waitFor();
+  await page.getByRole('button', { name: 'Export Blueprint' }).click();
+  const downloadRequested = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  assert.match((await downloadRequested).suggestedFilename(), /studio[-_]north-blueprint\.md/i);
+  console.log('Studio North browser fixtures passed: sign-in, two connections, failure, refresh, model switch, support preview, approved apply, and prompt save and export.');
+}

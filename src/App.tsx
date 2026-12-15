@@ -43,6 +43,7 @@ const UIUXPlannerScreen = screenRegistry.uiux_planner.component;
 const ProjectsScreen = screenRegistry.projects.component;
 const ProfileScreen = screenRegistry.profile.component;
 const SettingsScreen = screenRegistry.settings.component;
+const ModelsWorkspace = screenRegistry.models.component;
 const ProjectTools = screenRegistry.ai_tools.component;
 const AICopilotScreen = screenRegistry.ai_copilot.component;
 const AIInnovationLabScreen = screenRegistry.ai_lab.component;
@@ -497,7 +498,9 @@ function AppContent() {
       case 'profile':
         return <ProfileScreen projects={userProjects} activeProject={activeProject} onNavigate={navigateTo} />;
       case 'settings':
-        return <SettingsScreen />;
+        return <SettingsScreen onNavigate={navigateTo} />;
+      case 'models':
+        return <ModelsWorkspace />;
       case 'ai_tools':
         return <ProjectTools project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_copilot':

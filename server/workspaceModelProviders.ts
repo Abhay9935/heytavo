@@ -119,10 +119,12 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
     const inputTokens = count(recorded?.input_tokens);
     const outputTokens = count(recorded?.output_tokens);
     const cachedInputTokens = count(isOpenAI ? recorded?.input_tokens_details?.cached_tokens : recorded?.cache_read_input_tokens);
+    const cacheWriteInputTokens = isOpenAI ? undefined : count(recorded?.cache_creation_input_tokens);
     const usage = inputTokens === undefined || outputTokens === undefined ? undefined : {
-      inputTokens: isOpenAI ? inputTokens : inputTokens + (cachedInputTokens ?? 0) + (count(recorded?.cache_creation_input_tokens) ?? 0),
+      inputTokens: inputTokens + (isOpenAI ? 0 : (cachedInputTokens ?? 0) + (cacheWriteInputTokens ?? 0)),
       outputTokens,
       ...(cachedInputTokens === undefined ? {} : { cachedInputTokens }),
+      ...(cacheWriteInputTokens === undefined ? {} : { cacheWriteInputTokens }),
     };
     return { text, usage };
   }
