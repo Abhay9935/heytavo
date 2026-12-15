@@ -157,8 +157,11 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
     }
     return route.fulfill({ json: { run } });
   });
-  await page.goto(`${base}/?screen=models`);
+  await page.goto(`${base}/?screen=build_guide&project=${projectId}&build=run`);
   await page.getByRole('button', { name: /Google/ }).click();
+  await page.locator('main[data-screen="build_guide"]').getByRole('region', { name: 'Verified build' }).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('project'), projectId);
+  await page.locator('[data-screen-link="models"]').click();
   await page.getByRole('heading', { name: 'Models', exact: true }).waitFor();
   await page.evaluate(() => sessionStorage.setItem('workspace-fixture-auth', 'signed-in'));
   for (const provider of ['openai', 'anthropic']) {

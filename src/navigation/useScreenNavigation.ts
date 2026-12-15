@@ -38,7 +38,7 @@ export function useScreenNavigation() {
     if (!target) return;
     const url = new URL(location.href);
     if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
-    if (target !== 'login' && !(replace && target === 'create_project') && !(target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot')) {
+    if (target !== 'login' && !(replace && (target === 'create_project' || target === 'build_guide')) && !(target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot')) {
       url.searchParams.delete('project');
       url.searchParams.delete('item');
     }
