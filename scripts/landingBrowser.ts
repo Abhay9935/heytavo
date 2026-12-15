@@ -23,7 +23,7 @@ const root = 'http://127.0.0.1:3313/';
 
 async function landing(page: Page, hash = '') {
   await page.goto(`${root}?screen=landing${hash}`);
-  await page.getByRole('heading', { name: 'Build with HeyTavo.' }).waitFor();
+  await page.getByRole('heading', { name: 'Build from a blueprint. Verify every step.' }).waitFor();
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('.engineer-poster img')?.naturalWidth);
 }
 
@@ -78,6 +78,13 @@ try {
   await page.locator('.engineer-tour-nav').getByRole('link', { name: 'Build', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => location.hash === '#build');
+  const loop = page.locator('.engineer-loop');
+  await loop.getByRole('button', { name: 'Run acceptance checks' }).click();
+  await loop.getByRole('heading', { name: 'The unpublished case study check failed' }).waitFor();
+  await loop.getByRole('button', { name: 'Ask Mentor with Anthropic' }).click();
+  await loop.getByRole('heading', { name: 'Mentor reviews the failed check' }).waitFor();
+  await loop.getByRole('button', { name: 'Approve retry' }).click();
+  await loop.getByRole('heading', { name: 'Review the fix and passing checks' }).waitFor();
   const existing = Object.keys(screenRegistry).filter((key) => key !== 'landing');
   const features = await page.locator('[data-tour-feature]').evaluateAll((items) => items.map((item) => item.getAttribute('data-tour-feature')).sort());
   assert.deepEqual(features, [...existing, ...Object.keys(utilityDemos)].sort());

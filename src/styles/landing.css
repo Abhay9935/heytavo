@@ -144,7 +144,8 @@
 }
 .engineer-copy h1 {
   margin: 0;
-  font-size: clamp(59px, min(7.8vw, 12svh), 128px);
+  font-size: clamp(46px, min(6.2vw, 9svh), 98px);
+  text-wrap: balance;
   font-weight: 660;
   line-height: 1.22;
   letter-spacing: -.062em;
@@ -171,7 +172,7 @@
 }
 .engineer-eyebrow::after { rotate: 180deg; }
 .engineer-copy p {
-  max-width: 29em;
+  max-width: 37em;
   margin: clamp(16px, 2.5svh, 27px) auto 0;
   color: #d3d2ea;
   font-size: clamp(17px, 1.36vw, 21px);
@@ -464,7 +465,7 @@
 @media (max-width: 680px), (max-aspect-ratio: 4/5) {
   .engineer-landing { --engineer-gutter: clamp(16px, 5vw, 36px); }
   .engineer-copy { top: 39%; }
-  .engineer-copy h1 { font-size: clamp(48px, min(17vw, 9svh), 96px); line-height: 1.09; }
+  .engineer-copy h1 { font-size: clamp(37px, min(10.8vw, 7svh), 75px); line-height: 1.09; }
   .engineer-copy h1 .rb-gradient-text { display: flex; line-height: 1.23; }
   .engineer-copy p { font-size: clamp(16px, 3vw, 20px); max-width: 23em; }
   .engineer-secondary, .engineer-button { padding-inline: 16px; min-height: 47px; gap: 7px; font-size: 14px; }
@@ -499,7 +500,7 @@
 @media (max-height: 640px) {
   .engineer-copy { top: 42%; }
   .engineer-eyebrow { display: none; }
-  .engineer-copy h1 { font-size: clamp(42px, 8svh, 55px); }
+  .engineer-copy h1 { font-size: clamp(32px, 7svh, 52px); }
   .engineer-copy p { margin-top: 12px; font-size: 15px; }
   .engineer-actions { margin-top: 18px; }
 }
@@ -522,3 +523,9 @@
 @media (prefers-reduced-motion: reduce) {
   .engineer-landing *, .engineer-landing *::before, .engineer-landing *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.engineer-loop { margin-block-end: 22px; }
+.engineer-loop .engineer-demo-preview { display: grid; gap: 16px; }
+.engineer-loop h3 { display: flex; align-items: center; gap: 8px; }
+.engineer-loop p { margin: 8px 0 0; max-width: 65ch; color: var(--ui-muted); }
+.engineer-loop button { justify-self: start; }

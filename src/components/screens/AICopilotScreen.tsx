@@ -28,7 +28,9 @@ import {
   type PersistedAiMessage,
 } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
-import { askFirebaseMentor } from '../../firebase/aiLogicService';
+import { askProjectMentor } from '../../services/workspaceMentor';
+import type { WorkspaceModelSelection } from '../../services/workspaceModels';
+import { WorkspaceModelPicker } from './ModelsWorkspace';
 
 type CopilotMode = 'guided' | 'normal' | 'expert';
 type ChatMessage = PersistedAiMessage;
@@ -46,7 +48,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [historyLoading, setHistoryLoading] = useState(Boolean(user?.uid));
   const [historyError, setHistoryError] = useState('');
+  const [connectionError, setConnectionError] = useState(false);
 
+  const [selection, setSelection] = useState<WorkspaceModelSelection | null>(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [imageDataUrl, setImageDataUrl] = useState<string>();
@@ -109,8 +113,10 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   const sendRequest = async (message: string, screenshot?: string) => {
     const text = message.trim() || (screenshot ? `Review this screenshot: ${imageName}` : '');
-    if (!text) return;
+    if (!text || !selection || loading) return;
     setLoading(true);
+    setHistoryError('');
+    setConnectionError(false);
     const userMessage: ChatMessage = { role: 'user', text, createdAt: new Date().toISOString() };
     setMessages((prev) => {
       const next = [...prev, userMessage];
@@ -119,21 +125,32 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     });
     setQuestion('');
     try {
-      const data = await askFirebaseMentor({
-        message: text,
-        project,
-        projectEvidence: buildMentorProjectEvidence(project, user?.uid),
+      const data = await askProjectMentor(user, {
+        selection,
+        mode,
         imageDataUrl: screenshot,
-        copilotMode: mode,
-        contextPage: 'HeyTavo · Conversation',
-        milestoneId: new URLSearchParams(location.search).get('item') || undefined,
-        conversation: messages.slice(-8).map((item) => ({ role: item.role, text: item.text.slice(0, 1800) })),
+        prompt: JSON.stringify({
+          question: text.slice(0, 8000),
+          projectContext: {
+            title: project.title,
+            goal: project.appIdea.slice(0, 4000),
+            stack: project.blueprint.overview.recommendedStack,
+            pages: project.blueprint.pages.slice(0, 12).map(({ path, name }) => ({ path, name })),
+          },
+          evidence: {
+            source: projectEvidence.source,
+            qa: projectEvidence.qa,
+            deployment: projectEvidence.deployment,
+            repository: projectEvidence.repository,
+          },
+          conversation: messages.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 1200) })),
+        }),
       });
       const assistantMessage: ChatMessage = {
         role: 'assistant',
         text: data.answer,
-        mode: data.mode,
-        model: data.model,
+        mode,
+        model: data.selection.modelId,
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => {
@@ -153,6 +170,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     } catch (error: any) {
       const message = userFacingError(error, 'HeyTavo could not answer. Please retry.');
       setHistoryError(message);
+      setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
       if (user?.uid)
         recordErrorActivity(
           user.uid,
@@ -339,18 +357,20 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       {historyError && (
         <div role="alert" className="rounded-xl bg-ui-danger-tint p-3 text-sm text-ui-danger">
           {historyError}
+          {connectionError && <> Choose another model below or <a className="underline" href="/?screen=models">reconnect in Models</a>.</>}
         </div>
       )}
       <form
         className="tool-card tool-chat-compose"
         onSubmit={(e) => {
           e.preventDefault();
-          if (loading || historyLoading) return;
+          if (loading || historyLoading || !selection) return;
           sendRequest(question, imageDataUrl);
           setImageDataUrl(undefined);
           setImageName('');
         }}
       >
+        <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading} />
         {imageDataUrl && (
           <div className="flex items-center gap-3 rounded-xl bg-ui-inset p-2">
             <img src={imageDataUrl} alt="Attached screenshot" className="size-12 rounded-lg object-cover" />
@@ -405,7 +425,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           <span className="ml-auto text-xs text-ui-muted hidden md:inline">Shift + Enter for a new line</span>
           <button
             className="tool-button tool-primary ml-auto md:ml-2"
-            disabled={loading || historyLoading || (!question.trim() && !imageDataUrl)}
+            disabled={loading || historyLoading || !selection || (!question.trim() && !imageDataUrl)}
             aria-label="Send message"
           >
             Send <Send size={16} />
@@ -413,7 +433,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         </div>
       </form>
       <p className="text-center text-xs text-ui-muted">
-        Project context is included automatically. Conversations are saved to your account.
+        The selected connection receives your message, screenshot, and project context. Conversations are saved to your account.
       </p>
     </div>
   );

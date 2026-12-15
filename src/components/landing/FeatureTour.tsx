@@ -4,6 +4,7 @@ import { screenRegistry } from '../../navigation/screenRegistry';
 import type { ScreenId } from '../../types/blueprint';
 import { milestones, portfolio, screenDemos, tourGroups, utilityDemos, type TourFeature } from './tourContent';
 import SpotlightCard from '../bits/SpotlightCard';
+import { BuildLoopDemo } from './BuildLoopDemo';
 import { WorkspacePreview } from './WorkspacePreview';
 
 const icons: Record<(typeof tourGroups)[number]['id'], LucideIcon> = { plan: Compass, build: Blocks, ship: Rocket, workspace: FolderKanban };
@@ -36,6 +37,7 @@ function FeatureGroup({ group, onNavigate }: { group: (typeof tourGroups)[number
       <h2 id={`${group.id}-title`}>{group.heading}</h2>
       <p>{group.description}</p>
     </div>
+    {group.id === 'build' && <BuildLoopDemo />}
     <SpotlightCard className="engineer-demo" spotlightColor="#9a89ff" intensity={0.18}>
       <div className="engineer-demo-bar"><span><LayoutPanelTop size={16} /> {portfolio.name}</span><span>Read-only demo</span></div>
       <div className="engineer-demo-main">
@@ -87,7 +89,7 @@ export function FeatureTour({ onNavigate }: { onNavigate: (screen: ScreenId) => 
     <section className="engineer-tour-intro engineer-wrap" aria-labelledby="tour-title">
       <div>
         <h2 id="tour-title">From idea to <em>launch.</em></h2>
-        <p>Explore a sample portfolio for Studio North. Pick a tool to see how it helps at each stage.</p>
+        <p>Follow Studio North through one development loop. Loop engineering uses the results of each check to guide the next change.</p>
       </div>
       <div className="engineer-static-summary">
         <ol>{milestones.map((step) => <li key={step.title}><strong>{step.title}</strong><span>{step.detail}</span></li>)}</ol>

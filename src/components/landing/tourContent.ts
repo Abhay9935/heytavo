@@ -52,6 +52,7 @@ export const screenDemos = {
   project_overview: demo('Studio North · visitor workflow', 'View the portfolio owner role', 'Owner workflow', 'Edit a draft, review its published appearance, and publish.', 'A visitor can only see published case studies.'),
   login: demo('Continue with Google', 'Preview the sign-in handoff', 'Session restores the intended destination', 'After sign-in, HeyTavo opens the workspace or requested protected screen.'),
   profile: demo('Avery Chen · Product Designer', 'Preview the developer profile', 'Portfolio and professional links', 'Studio North is included in the developer’s project portfolio.'),
+  models: demo('OpenAI and Anthropic connections', 'Review sample connections', 'Choose a model for the next task', 'Each run uses the billing connection selected for it.', 'Mentor can use a different connected model.'),
   settings: demo('Project Defaults', 'Review the default setup', 'Starter preferences', 'Use a web project as the starting point for new builds.', 'Project-level choices can still be customized.'),
   notifications: demo('Studio North blueprint is ready', 'Preview opening a notification', 'Project update links to its workspace', 'Opening the notification marks the sample update as read.'),
   whats_new: demo('Published release notes', 'Expand a sample release note', 'Guided Build improvements', 'See the project task order and required checks from the same guide.'),
@@ -72,7 +73,7 @@ export const tourGroups = [
   },
   {
     id: 'build', label: 'Build', heading: 'Build one working piece at a time.',
-    description: 'Move from a blueprint to a working portfolio. Keep tasks, experiments, prompts, and implementation notes tied to the same project.',
+    description: 'A connected model proposes a change. Checks show what needs work, and Mentor can help diagnose a failure before you approve a retry.',
     features: ['build_guide', 'roadmap', 'feature_builder', 'vibe_workspace', 'ai_copilot', 'ai_lab', 'prompt_generator'],
   },
   {
@@ -83,6 +84,6 @@ export const tourGroups = [
   {
     id: 'workspace', label: 'Workspace', heading: 'Keep your work together.',
     description: 'Return to Studio North, pick up the next task, and find project updates and account tools in the same workspace.',
-    features: ['dashboard', 'projects', 'project_overview', 'search', 'export', 'login', 'profile', 'settings', 'notifications', 'whats_new'],
+    features: ['dashboard', 'projects', 'project_overview', 'search', 'export', 'login', 'profile', 'models', 'settings', 'notifications', 'whats_new'],
   },
 ] as const satisfies readonly { id: string; label: string; heading: string; description: string; features: readonly TourFeature[] }[];
