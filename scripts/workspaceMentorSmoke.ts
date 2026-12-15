@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createWorkspaceMentorHandler } from '../server/workspaceMentor';
-import type { WorkspaceRun } from '../src/services/workspaceRuns';
+import type { RunUsage, WorkspaceRun } from '../src/services/workspaceRuns';
 
 const owner = 'owner';
 const selection = { connectionId: 'secondary', modelId: 'anthropic-fixture' };
@@ -24,7 +24,7 @@ const run = {
 const invocations: Array<{ uid: string; selection: typeof selection; prompt: string }> = [];
 const reports: string[] = [];
 const usage = { inputTokens: 30, outputTokens: 10 };
-const charged = [];
+const charged: Array<RunUsage | undefined> = [];
 async function loadRun(uid: string, runId: string) {
   if (uid !== owner || runId !== run.id) throw Object.assign(new Error('Run not found.'), { statusCode: 404 });
   return run;
@@ -50,9 +50,10 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const address = server.address();
 assert.ok(address && typeof address === 'object');
+const port = address.port;
 
 async function post(path: string, payload: object, user = owner) {
-  const response = await fetch(`http://127.0.0.1:${address.port}/api/workspace${path}`, {
+  const response = await fetch(`http://127.0.0.1:${port}/api/workspace${path}`, {
     method: 'POST', headers: { Authorization: user, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   });
   return { status: response.status, body: await response.json() };
