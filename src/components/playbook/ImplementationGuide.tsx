@@ -105,7 +105,8 @@ export function ImplementationGuide({
     }),
     [saving, setSaving] = useState(false),
     [error, setError] = useState("");
-  const [buildOpen, setBuildOpen] = useState(false);
+  const buildKey = `devmentor_verified_build:${project.ownerId || "local"}:${project.id}:${area}`;
+  const [buildOpen, setBuildOpen] = useState(() => storage.getItem(buildKey) === "open");
   const saveLock = useRef(false),
     id = useId();
   const activeTask = guide.tasks.find((t) => !t.completed) || guide.tasks[0];
@@ -206,7 +207,10 @@ export function ImplementationGuide({
               </>
             )}
             {project.ownerId && activeTask && !buildOpen && (
-              <button type="button" className="product-primary" onClick={() => setBuildOpen(true)}>
+              <button type="button" className="product-primary" onClick={() => {
+                storage.setItem(buildKey, "open");
+                setBuildOpen(true);
+              }}>
                 Run next task
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
