@@ -529,3 +529,19 @@
 .engineer-loop h3 { display: flex; align-items: center; gap: 8px; }
 .engineer-loop p { margin: 8px 0 0; max-width: 65ch; color: var(--ui-muted); }
 .engineer-loop button { justify-self: start; }
+
+.engineer-loop-diff {
+  margin: 12px 0 0;
+  max-width: max-content;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-inset);
+  color: var(--ui-body);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.engineer-loop-diff span { display: block; }
+.engineer-loop-diff span:first-child { color: var(--ui-danger); }
+.engineer-loop-diff span:last-child { color: var(--ui-success); }

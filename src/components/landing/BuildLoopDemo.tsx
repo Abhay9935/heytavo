@@ -38,6 +38,10 @@ export function BuildLoopDemo() {
       <div aria-live="polite">
         <h3><Icon size={20} aria-hidden="true" /> {phase.title}</h3>
         <p>{phase.detail}</p>
+        {step === 3 && <pre className="engineer-loop-diff" aria-label="Reviewed sample diff"><code>
+          <span>{'- findCaseStudy({ slug })'}</span>
+          <span>{'+ findCaseStudy({ slug, published: true })'}</span>
+        </code></pre>}
       </div>
       <button className="engineer-demo-button" type="button" onClick={() => setStep((current) => (current + 1) % phases.length)}>
         {phase.action} <ArrowRight size={16} aria-hidden="true" />
