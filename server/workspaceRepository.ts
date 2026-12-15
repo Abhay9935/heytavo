@@ -85,7 +85,8 @@ export async function readSources(uid: string, config: RunConfiguration, sha: st
   const result = await github.workspaceApi(uid, config.repository, '/git/trees/' + commit.data.tree.sha + '?recursive=1');
   if (!result.res.ok || result.data.truncated || !Array.isArray(result.data.tree))
     throw new IntegrationFault('GitHub could not list all files for this repository snapshot.', 409);
-  const tree = new Map<string, {type: string; mode: string; sha: string; size?: number}>(result.data.tree.map(entry => [entry.path, entry]));
+  type TreeEntry = { path: string; type: string; mode: string; sha: string; size?: number };
+  const tree = new Map<string, TreeEntry>((result.data.tree as TreeEntry[]).map(entry => [entry.path, entry]));
   return Promise.all(paths.map(async (path): Promise<Source> => {
     const file = tree.get(path);
     const parts = path.split('/');
@@ -95,7 +96,7 @@ export async function readSources(uid: string, config: RunConfiguration, sha: st
         throw new IntegrationFault('Source paths cannot cross symbolic links, submodules, or files.');
     }
     if (!file) return { path, content: null, mode: '100644' };
-    if (file.type !== 'blob' || !['100644','100755'].includes(file.mode) || !shaPattern.test(file.sha) || file.size > 12_000)
+    if (file.type !== 'blob' || !['100644','100755'].includes(file.mode) || !shaPattern.test(file.sha) || (file.size ?? 0) > 12_000)
       throw new IntegrationFault('Select regular UTF-8 source files no larger than 12 KB.');
     const blob = await github.workspaceApi(uid, config.repository, '/git/blobs/' + file.sha);
     if (!blob.res.ok || blob.data.encoding !== 'base64' || typeof blob.data.content !== 'string')
@@ -130,7 +131,7 @@ export async function applyVerifiedEdits(uid: string, config: RunConfiguration, 
   const tree = await github.workspaceApi(uid, config.repository, '/git/trees', 'POST', {
     base_tree: commit.tree.sha,
     tree: edits.map(edit => ({
-      path: edit.path, type: 'blob', content: edit.content, mode: sources.find(file => file.path === edit.path).mode,
+      path: edit.path, type: 'blob', content: edit.content, mode: sources.find(file => file.path === edit.path)?.mode ?? '100644',
     })),
   });
   if (!tree.res.ok || !shaPattern.test(tree.data.sha)) throw new IntegrationFault('GitHub rejected the reviewed file changes.', 409);

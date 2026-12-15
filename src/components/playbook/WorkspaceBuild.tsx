@@ -29,7 +29,12 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
   }
   function refresh() {
     return workspaceRunRequest<{ run: WorkspaceRun | null }>(query).then(result => {
-      setRun(result.run);
+      setRun(current => {
+        const latest = result.run;
+        if (current && (!latest || current.version > latest.version)) return current;
+        if (current && latest && current.version === latest.version && current.updatedAt > latest.updatedAt) return current;
+        return latest;
+      });
     }).catch(fail);
   }
   useEffect(() => {
@@ -91,6 +96,7 @@ export function WorkspaceBuild({ projectId, task, onComplete }: {
     void action(async () => {
       const result = await workspaceRunRequest<{ run: WorkspaceRun }>('/' + run.id + '/retry', { version: run.version, selection: model, advisory });
       setRun(result.run);
+      setSelection(result.run.selection);
     });
   }
   function apply() {

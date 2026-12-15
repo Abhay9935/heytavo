@@ -54,6 +54,7 @@ async function taskFor(uid: string, projectId: string, taskId: string) {
     : (await collection.where('projectId', '==', projectId).where('ownerId', '==', uid).limit(1).get()).docs[0]?.data();
   if (!raw) throw new IntegrationFault('Save a blueprint before running its task.', 404);
   const data = doc.data();
+  if (!data) throw new IntegrationFault('Project was not found.', 404);
   const project = normalizeProject({
     ...data, id: projectId, appIdea: data.idea ?? data.appIdea,
     experienceLevel: data.skillLevel || data.experienceLevel,
@@ -302,6 +303,7 @@ export async function handleWorkspaceRunsRequest(req: IncomingMessage, res: Serv
     if (req.method === 'GET') {
       if (route && route !== 'configuration') return send(200, { run: await getWorkspaceRun(uid, route) });
       const project = url.searchParams.get('projectId');
+      if (!projectKey(project)) throw new IntegrationFault('Choose a saved project.', 400);
       await ownedProject(uid, project);
       if (route === 'configuration') return send(200, { configuration: (await configDoc(uid, project).get()).data() || null });
       const task = url.searchParams.get('taskId');
@@ -332,9 +334,10 @@ export async function handleWorkspaceRunsRequest(req: IncomingMessage, res: Serv
       : await apply(uid, id, value.version) });
   } catch (cause) {
     const { blocker, blockerCode } = safeFailure(cause);
-    const statusCode = typeof cause?.statusCode === 'number' ? cause.statusCode : 500;
+    const statusCode = cause instanceof Error && 'statusCode' in cause && typeof cause.statusCode === 'number'
+      ? cause.statusCode : 500;
     const status = cause instanceof WorkspaceModelError ? cause.statusCode : cause instanceof IntegrationFault ? cause.status : statusCode;
     const authMessage = statusCode === 401 ? 'Your sign-in expired. Sign in again to open the build workspace.' : null;
-    send(status, { error: authMessage || (statusCode === 503 ? cause.message : blocker), code: blockerCode });
+    send(status, { error: authMessage || (statusCode === 503 && cause instanceof Error ? cause.message : blocker), code: blockerCode });
   }
 }

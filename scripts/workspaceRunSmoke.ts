@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Firestore } from 'firebase-admin/firestore';
+import type { DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { reserveWorkspaceRun } from '../server/workspaceRunReservation';
 import { checkWorkspaceChanges } from '../server/workspaceSandbox';
 import { createReviewDiff, parseEdits } from '../server/workspaceRepository';
@@ -14,8 +14,11 @@ let stored: { id: string } | undefined;
 const fixture = {
   async runTransaction(callback) {
     const proposed = () => ({ data: () => stored });
-    let pending;
-    const transaction = { get: async () => proposed(), create: (_ref, candidate) => { pending = candidate; } };
+    let pending: { id: string } | undefined;
+    const transaction = {
+      get: async () => proposed(),
+      create: (_ref: DocumentReference, candidate: { id: string }) => { pending = candidate; },
+    } as unknown as Transaction;
     const result = await callback(transaction);
     if (pending && stored) return callback(transaction);
     if (pending) stored = pending;
@@ -24,7 +27,7 @@ const fixture = {
 } as Pick<Firestore, 'runTransaction'>;
 let paidInvocations = 0;
 const start = async () => {
-  const reservation = await reserveWorkspaceRun(fixture, {} as any, { id: 'studio-field-notes' });
+  const reservation = await reserveWorkspaceRun(fixture, {} as DocumentReference, { id: 'studio-field-notes' });
   if (reservation.acquired) paidInvocations++;
   return reservation.run;
 };
