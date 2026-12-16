@@ -52,8 +52,12 @@ const server = await createServer(mergeConfig(config.config, {
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
       export async function askCloudMentor(request){
-        if(window.__AUDIT_PENDING_MENTOR__) return new Promise((_, reject) => {
+        window.__AUDIT_MENTOR_COUNT__ = (window.__AUDIT_MENTOR_COUNT__ || 0) + 1;
+        window.__AUDIT_HISTORY_SIZE__ = request.conversation?.length;
+        if(window.__AUDIT_PENDING_MENTOR__) return new Promise((resolve, reject) => {
           request.signal.throwIfAborted();
+          request.onPartial?.('Start with a route');
+          window.__AUDIT_COMPLETE_REPLY__ = () => resolve({text: 'Start with a route guard.', model: request.model});
           request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
         });
         if(window.__AUDIT_GEMINI_QUOTA__) throw Object.assign(new Error('private fixture error'), { status: 429 });

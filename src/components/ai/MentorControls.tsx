@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { memo, useId, useRef, useState } from 'react';
 import {
   Check, ChevronDown, Copy, Cpu, Feather, Layers, Plug, Sparkles, X, Zap,
 } from 'lucide-react';
@@ -105,7 +105,7 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
 }
 
 // Only format text. A model response never becomes executable HTML or a remote image.
-export function MentorAnswer({ text }: { text: string }) {
+export const MentorAnswer = memo(function MentorAnswer({ text }: { text: string }) {
   const blocks = text.split(/^```([^\n`]*)\n([\s\S]*?)^```[ \t]*$/gm);
   return <div className="mentor-answer">{blocks.map((block, i) => {
     if (i % 3 === 1) return null;
@@ -120,4 +120,4 @@ export function MentorAnswer({ text }: { text: string }) {
       </div>;
     });
   })}</div>;
-}
+});

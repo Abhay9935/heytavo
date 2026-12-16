@@ -101,7 +101,7 @@ assert.doesNotMatch(brief + implementationGuide(privateProject, 'database').prom
 // Exercise the real Firebase request builder, with only the SDK and App Check
 // replaced by controlled fixtures. No credentials or real provider calls.
 const calls: Array<{ model: string; parts: string[]; systemInstruction: string }> = [];
-const state = { calls, status: 200, verified: true, finish: 'STOP', text: 'A specific, complete project prompt. '.repeat(5) };
+const state = { calls, status: 200, verified: true, streams: 0, finish: 'STOP', text: 'A specific, complete project prompt. '.repeat(5) };
 Object.assign(globalThis, { __PROMPT_SDK__: state });
 const compiled = await build({
   entryPoints: ['src/firebase/aiLogicService.ts'], bundle: true, platform: 'node', format: 'esm', write: false,
@@ -121,6 +121,19 @@ const compiled = await build({
               state.calls.push({model, systemInstruction, parts});
               if(state.status !== 200) throw Object.assign(Error('rejected'), {status: state.status});
               return {response: {text: () => state.text, candidates: [{finishReason: state.finish}]}};
+            }, async generateContentStream(parts, {signal}) {
+              state.streams++;
+              state.calls.push({model, systemInstruction, parts});
+              if(state.status !== 200) throw Object.assign(Error('rejected'), {status: state.status});
+              return {
+                stream: (async function* () {
+                  for (const text of ['', 'Check the', ' route.']) {
+                    signal?.throwIfAborted();
+                    yield {text: () => text};
+                  }
+                })(),
+                response: Promise.resolve({text: () => 'Check the route.', candidates: [{finishReason: state.finish}]})
+              };
             }};
           }`,
       }));
@@ -134,18 +147,31 @@ for (const model of Object.keys(mentorModels)) {
   assert.match(calls.at(-1)!.parts.join(' '), /Test cart/);
   assert.match(calls.at(-1)!.systemInstruction, /implementation-first/);
 }
+const previews: string[] = [];
+const streamed = { project: shop, message: 'Review this route', model: defaultMentorModel, onPartial: (text: string) => previews.push(text) };
+const streamedReply = await ai.askCloudMentor(streamed);
+assert.deepEqual(previews, ['Check the', 'Check the route.']);
+assert.equal(streamedReply.text, 'Check the route.');
+assert.equal(state.streams, 1);
+const controller = new AbortController();
+await assert.rejects(ai.askCloudMentor({
+  ...streamed, signal: controller.signal, onPartial: () => controller.abort(),
+}), {name: 'AbortError'});
+assert.equal(state.streams, 2, 'Cancelling a stream should not send another request');
 const rewrite = await ai.refineWithGemini(create.text, defaultMentorModel);
 assert.equal(rewrite.text, state.text.trim());
 assert.equal(JSON.parse(calls.at(-1)!.parts[0]).draft, create.text);
 state.status = 429;
 const before = calls.length;
-await assert.rejects(ai.askCloudMentor({ project: shop, message: 'Test', model: defaultMentorModel }), /rejected/);
+await assert.rejects(ai.askCloudMentor(streamed), /rejected/);
 assert.equal(calls.length, before + 1, 'A rate limit never triggers another request');
 state.status = 200;
 state.finish = 'MAX_TOKENS';
+await assert.rejects(ai.askCloudMentor(streamed), /Incomplete/);
 await assert.rejects(ai.refineWithGemini('Original', defaultMentorModel), /Incomplete/);
 state.verified = false;
 const count = calls.length;
+await assert.rejects(ai.askCloudMentor(streamed), /Missing verification/);
 await assert.rejects(ai.refineWithGemini('Original', defaultMentorModel), /Missing verification/);
 await assert.rejects(ai.refineWithGemini('Original', 'unapproved'), /Unsupported model/);
 assert.equal(calls.length, count);

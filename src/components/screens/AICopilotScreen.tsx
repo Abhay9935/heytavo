@@ -38,7 +38,11 @@ import type { WorkspaceModelSelection } from '../../services/workspaceModels';
 import { WorkspaceModelPicker } from './ModelsWorkspace';
 
 type CopilotMode = 'guided' | 'normal' | 'expert';
-type ChatMessage = PersistedAiMessage;
+type ChatMessage = PersistedAiMessage & { quickReply?: boolean };
+type UnsentDraft = { text: string; image?: string; name: string };
+
+// A greeting is a UI shortcut, never a fallback for a failed model request.
+const greeting = /^(?:hi|hey|hello|hiya|good (?:morning|afternoon|evening))(?:[ ,]+tavo(?: ai)?)?[!.?,\s👋]*$/iu;
 
 interface AICopilotScreenProps {
   project: Project;
@@ -82,18 +86,30 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   const [selection, setSelection] = useState<WorkspaceModelSelection | null>(null);
   const [question, setQuestion] = useState('');
+  const [unsent, setUnsent] = useState<UnsentDraft | null>(null);
+  const [preview, setPreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [imageDataUrl, setImageDataUrl] = useState<string>();
   const [imageName, setImageName] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
+  const streamScroll = useRef<number | null>(null);
   useEffect(() => {
     const log = conversationRef.current;
-    if (!log) return;
+    if (!log) {
+      streamScroll.current = null;
+      return;
+    }
+    // Keep the reply in view as it grows, unless the reader scrolled away.
+    if (streamScroll.current !== null && Math.abs(log.scrollTop - streamScroll.current) > 2) {
+      if (!preview) streamScroll.current = null;
+      return;
+    }
     const last = log.lastElementChild;
     // Show the beginning of a long answer instead of skipping to its end.
     log.scrollTop = last instanceof HTMLElement && last.clientHeight > log.clientHeight ? last.offsetTop : log.scrollHeight;
-  }, [messages, loading, historyLoading]);
+    streamScroll.current = preview ? log.scrollTop : null;
+  }, [messages, loading, historyLoading, preview]);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -145,6 +161,27 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     storage.setItem('devmentor_copilot_mode', next);
   };
 
+  // Each send handler closes over the submitted draft. Clear the composer
+  // before awaiting the provider and never clear a follow-up on success.
+  function clearComposer() {
+    setQuestion('');
+    setImageDataUrl(undefined);
+    setImageName('');
+    setFeedback('');
+    setAttachmentError('');
+    setUnsent(null);
+  }
+
+  function restoreDraft() {
+    if (inputRef.current?.value) {
+      setUnsent({ text: question, image: imageDataUrl, name: imageName });
+      return;
+    }
+    setQuestion(question);
+    setImageDataUrl(imageDataUrl);
+    setImageName(imageName);
+  }
+
   async function sendGemini(message: string, screenshot?: string) {
     const text = message.trim() || (screenshot ? 'Review this screenshot and explain the next step.' : '');
     if (loading || !text || geminiRequest.current) return;
@@ -152,29 +189,48 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       setGeminiFailure('Shorten your message to 30,000 characters and try again.');
       return;
     }
+    clearComposer();
+    setGeminiFailure('');
+    if (!screenshot && greeting.test(text)) {
+      setGeminiMessages([...geminiMessages,
+        { role: 'user', text, quickReply: true },
+        { role: 'assistant', text: 'Hi! What would you like to work on in ' + project.title + '?', quickReply: true },
+      ]);
+      return;
+    }
     const controller = new AbortController();
     geminiRequest.current = controller;
-    setGeminiFailure('');
-    setFeedback('');
     setLoading(true);
     const pending: ChatMessage = { role: 'user', text };
     setGeminiMessages([...geminiMessages, pending]);
+    // Firebase's request timeout ends when the stream opens. Bound idle
+    // time as well, while allowing long answers that are making progress.
+    const expire = () => controller.abort(new DOMException('Response timed out', 'TimeoutError'));
+    let idleTimer = setTimeout(expire, 60_000);
     try {
       const { askCloudMentor } = await import('../../firebase/aiLogicService');
       controller.signal.throwIfAborted();
       const reply = await askCloudMentor({
         project, model, message: text, imageDataUrl: screenshot,
-        copilotMode: mode, conversation: geminiMessages, signal: controller.signal,
+        copilotMode: mode, conversation: geminiMessages.filter(item => !item.quickReply), signal: controller.signal,
+        onPartial: partial => {
+          if (controller.signal.aborted || geminiRequest.current !== controller) return;
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(expire, 60_000);
+          setPreview(partial);
+        },
       });
       controller.signal.throwIfAborted();
       setGeminiMessages([...geminiMessages, pending, { role: 'assistant', text: reply.text, model: reply.model }]);
-      setQuestion(current => current === message ? '' : current);
-      if (screenshot) { setImageDataUrl(undefined); setImageName(''); }
     } catch (error) {
       setGeminiMessages(geminiMessages);
-      if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
+      restoreDraft();
+      if (controller.signal.reason?.name === 'TimeoutError') setGeminiFailure('Tavo AI took too long to respond. Please try again.');
+      else if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
       else setGeminiFailure(tavoError(error));
     } finally {
+      clearTimeout(idleTimer);
+      setPreview('');
       geminiRequest.current = null;
       setLoading(false);
     }
@@ -189,7 +245,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     const controller = new AbortController();
     deviceRequest.current = controller;
     setDeviceError('');
-    setFeedback('');
+    clearComposer();
     setLoading(true);
     const userMessage: ChatMessage = { role: 'user', text: message.trim() };
     setDeviceMessages([...deviceMessages, userMessage]);
@@ -206,9 +262,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         question: userMessage.text,
       }, controller.signal, setDeviceStatus);
       setDeviceMessages([...deviceMessages, userMessage, { role: 'assistant', text: answer }]);
-      setQuestion(current => current === message ? '' : current);
     } catch {
       setDeviceMessages(deviceMessages);
+      restoreDraft();
       if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
       else setDeviceError('The model could not finish. Check your download and available memory, then retry. Your question is still here.');
     } finally {
@@ -221,11 +277,11 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   const sendRequest = async (message: string, screenshot?: string) => {
     const text = message.trim() || (screenshot ? `Review this screenshot: ${imageName}` : '');
     if (!text || !linked || !selection || loading) return;
+    clearComposer();
     setLoading(true);
     setHistoryError('');
     setConnectionError(false);
     const userMessage: ChatMessage = { role: 'user', text, createdAt: new Date().toISOString() };
-    // Keep the draft and image in memory until the provider accepts the turn.
     // The pending turn is visible locally, but a retry must not duplicate history.
     setMessages([...messages, userMessage]);
     try {
@@ -260,11 +316,6 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       const next = [...messages, userMessage, assistantMessage];
       setMessages(next);
       persistMessages(next);
-      setQuestion(current => current === message ? '' : current);
-      if (screenshot) {
-        setImageDataUrl(undefined);
-        setImageName('');
-      }
       if (user?.uid)
         recordActivity(user.uid, {
           type: 'ai',
@@ -276,6 +327,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         });
     } catch (error: any) {
       setMessages(messages);
+      restoreDraft();
       const message = userFacingError(error, 'Tavo AI could not answer. Please retry.');
       setHistoryError(message);
       setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
@@ -451,15 +503,19 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             {messages.map((message, index) => message.role === 'user'
               ? <div className="mentor-mine" key={index}>{message.text}</div>
               : <article key={index} className="mentor-reply">
-                <header><Sparkles size={16} />{onDevice ? 'Qwen · On this device' : linked ? message.model || 'Linked model'
+                <header><Sparkles size={16} />{message.quickReply ? 'Tavo AI · Local greeting' : onDevice ? 'Qwen · On this device' : linked ? message.model || 'Linked model'
                   : mentorModels[message.model as MentorModel] || 'Tavo AI'}</header>
                 <MentorAnswer text={message.text} />
                 <button type="button" onClick={async () => setFeedback(
                   await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.'
                 )}><Copy size={14} /> Copy answer</button>
               </article>)}
-            {loading && <div className="mentor-thinking" role="status">
-              <LoaderCircle className="motion-safe:animate-spin" size={16} />{onDevice ? deviceStatus || 'Starting the model…' : 'Thinking…'}
+            {preview && <article className="mentor-reply" aria-busy="true">
+              <header><Sparkles size={16} />{mentorModels[model]}</header>
+              <MentorAnswer text={preview} />
+            </article>}
+            {loading && !preview && <div className="mentor-thinking" role="status">
+              <LoaderCircle className="motion-safe:animate-spin" size={16} />{onDevice ? deviceStatus || 'Starting the model…' : 'Waiting for a reply…'}
             </div>}
           </div>}
         {(failure || attachmentError) && <div role="alert" className="mentor-alert">
@@ -467,6 +523,17 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           {!attachmentError && linked && connectionError && <> <a href="/?screen=models">Reconnect in Models</a></>}
         </div>}
         {feedback && <p role="status" className="mentor-feedback">{feedback}</p>}
+        {unsent && <div className="mentor-unsent">
+          <span>Your previous draft is still available.</span>
+          <button type="button" disabled={!!unsent.image && (onDevice || !!imageDataUrl || readingFile)}
+            onClick={() => {
+              setQuestion(current => [unsent.text, current].filter(Boolean).join('\n'));
+              if (unsent.image) { setImageDataUrl(unsent.image); setImageName(unsent.name); }
+              setUnsent(null);
+              inputRef.current?.focus();
+            }}>Insert previous draft</button>
+          <button type="button" aria-label="Dismiss previous draft" onClick={() => setUnsent(null)}><X size={16} /></button>
+        </div>}
         {linked && <div className="mentor-linked">
           <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading}
             missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
@@ -532,7 +599,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         <div id="mentor-disclosure" className="mentor-privacy">
           {provider === 'gemini' ? <details>
             <summary><LockKeyhole size={13} /><span>Google may use your inputs to improve its models. <strong>Data &amp; limits</strong></span><ChevronDown size={13} /></summary>
-            <p>Tavo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
+            <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
           </details> : onDevice
             ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
             : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}

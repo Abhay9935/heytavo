@@ -203,6 +203,13 @@
 .mentor-alert { color: var(--ui-danger); background: var(--ui-danger-tint); }
 .mentor-alert a { text-decoration: underline; }
 .mentor-feedback { color: var(--ui-success); background: var(--ui-success-tint); }
+.mentor-unsent { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; color: var(--ui-body); font-size: .85rem; }
+.mentor-unsent button { color: var(--ui-accent); min-height: 36px; padding-inline: .4rem; }
+.mentor-unsent button:hover { text-decoration: underline; }
+.mentor-reply[aria-busy="true"] .mentor-answer > div:last-child::after {
+  content: ''; display: inline-block; width: .46em; height: .46em;
+  margin-inline-start: .3em; background: var(--ui-accent); border-radius: 50%; vertical-align: middle;
+}
 .mentor-page.has-chat .mentor-desk { margin-top: 1.25rem; }
 .mentor-log {
   display: flex;
