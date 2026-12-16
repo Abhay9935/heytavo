@@ -1,3 +1,4 @@
+import { PromptRefiner } from "../ai/GeminiTools";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, FileStack, Flag,
@@ -370,6 +371,7 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
       {close && <button type="button" onClick={close}>Close</button>}
     </div>
     <p role="status">{message}</p>
+    <PromptRefiner draft={text} disabled={busy} onApply={value => { changeText(value); setEditing(true); setMessage("Review the edited prompt before saving."); }} />
   </div>;
 }
 

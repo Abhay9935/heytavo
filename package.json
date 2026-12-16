@@ -27,7 +27,7 @@
     "release:prepare": "node scripts/prepareFirebaseRelease.mjs",
     "test:learning": "tsx scripts/learningStudioSmoke.ts",
     "test:native-examples": "tsx scripts/nativeLessonExamples.ts",
-    "test:ai": "tsx scripts/aiRecoverySmoke.ts && tsx scripts/appVerificationSmoke.ts",
+    "test:ai": "tsx scripts/aiRecoverySmoke.ts && tsx scripts/appVerificationSmoke.ts && tsx scripts/promptQualitySmoke.ts",
     "build:runner": "esbuild server/native/gateway.ts --bundle --platform=node --format=esm --packages=external --outfile=build/runner.js",
     "start:runner": "node build/runner.js",
     "test:native": "tsx scripts/nativeRunnerSmoke.ts",

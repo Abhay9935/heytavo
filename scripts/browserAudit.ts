@@ -51,6 +51,14 @@ const server = await createServer(mergeConfig(config.config, {
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function askCloudMentor(request){
+        if(window.__AUDIT_GEMINI_QUOTA__) throw Object.assign(new Error('private fixture error'), { status: 429 });
+        return { text: 'Mentor fixture for ' + request.project.title, model: request.model };
+      }
+      export async function refineWithGemini(draft, model, signal){
+        if(window.__AUDIT_GEMINI_QUOTA__) throw Object.assign(new Error('private fixture error'), { status: 429 });
+        return { text: 'Revised with ' + model + ' — ' + draft, model };
+      }
       export async function planIntakeTurn(){
         if(sessionStorage.getItem('__audit_intake_retry')==='once'){sessionStorage.removeItem('__audit_intake_retry');throw new Error('Intake temporarily unavailable');}
         return {question:null,replacement:null,changes:[]};
@@ -156,7 +164,7 @@ async function qualityFlows(page: Page) {
   await page.evaluate(()=>Object.assign(window,{__AUDIT_PROMPT_SAVE_ERROR__:false}));
   await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Saved',exact:true}).waitFor();
   await page.reload();await ready(page,'prompt_generator');await page.getByRole('heading',{name:'Saved prompt contracts'}).waitFor();
-  assert.ok(await page.getByRole('button').filter({hasText:'Code / refactor: Improve one feature'}).count());
+  assert.equal(await page.getByRole('button').filter({hasText:'Owner access experiment · A'}).count(), 2, 'Saving a reviewed prompt preserves its actual title');
   await page.locator('[data-screen-link="roadmap"]').click();await ready(page,'roadmap');
   await page.getByText('Engineering tasks', { exact: true }).click();
   await page.getByText('Owner access experiment',{exact:true}).waitFor();

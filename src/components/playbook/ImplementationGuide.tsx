@@ -13,6 +13,7 @@ import {
   implementationGuide,
   type ImplementationArea,
 } from "../../project/implementationGuide";
+import { guidedPrompt } from "../../project/promptBrief";
 import { GuidePromptCard } from "./GuidePromptCard";
 import { SupportingTools } from "./SupportingTools";
 import { storage } from "../../utils/browserStorage";
@@ -245,7 +246,7 @@ export function ImplementationGuide({
           projectId={project.id}
           ownerId={project.ownerId}
           onNavigate={onNavigate}
-          task={activeTask}
+          task={{ ...activeTask, prompt: guidedPrompt(project, plan, activeTask) }}
           onComplete={onUpdateProject ? async () => {
             await onUpdateProject(completeBuildTask(project, activeTask.id, true));
           } : undefined}
@@ -570,8 +571,8 @@ export function ImplementationGuide({
           <>
             <h2>Ready-to-copy project prompts</h2>
             <p>
-              Each brief includes this project’s requirements, current stack,
-              scope, contracts and verification criteria.
+              Choose a brief, then copy it immediately or review a Gemini rewrite.
+              Your original stays available.
             </p>
             {guide.prompts.map((prompt) => (
               <GuidePromptCard key={prompt.title} prompt={prompt} />

@@ -7,6 +7,7 @@ import type {
 } from "../types/projectRequirements";
 import { getProductPlan, productEnvironment, toolName } from "./productPlan";
 import { frontendPagePath, serverLayout } from "./implementationPaths";
+import { projectPrompt } from "./promptBrief";
 import { designWorkflow } from "./designWorkflow";
 
 export const implementationAreas = [
@@ -1034,23 +1035,45 @@ export function implementationGuide(
       : []),
   ];
   const promptContext = `PROJECT: ${project.title}\nPURPOSE: ${r.primaryGoal}\nIDEA: ${r.idea}\nUSERS: ${r.targetUsers.join(", ")}\nAPPROVED FEATURES: ${features}\nSELECTED STACK (authoritative; overrides earlier suggestions):\n${plan.decisions.map((d) => `${d.category}: ${d.selected.name}`).join("\n")}\nACCESS: ${r.userRoles.map((u) => `${u.name}: ${u.permissions.join("; ")}`).join(" | ")}\nJOURNEY: ${r.coreUserJourney.map((s) => s.label).join(" → ")}\nSKILL: ${r.userSkillLevel}`;
-  const prompts: GuidePrompt[] = [
-    {
-      title: `${info.title} build prompt`,
-      tool: area === "uiux" ? tool("prototyping", tool("design")) : coding,
-      text: `${promptContext}\n\nTASK: ${inScope ? "Implement" : "Review why the scope excludes"} ${info.title.toLowerCase()} for this product.\n${info.what}\n\n${steps.map((s) => s.explanation).join("\n")}\n\nSUGGESTED FILE RESPONSIBILITIES (inspect the existing repository and reuse equivalent files):\n${(inScope ? fileSets[area] : []).map((f) => `${f.path}: ${f.purpose}`).join("\n")}\n\nRELEVANT CONTRACTS\n${JSON.stringify(
-        details.map((d) => ({
-          title: d.title,
-          description: d.description,
-          facts: d.facts,
-          items: d.items,
-          example: d.code,
-        })),
-        null,
-        2,
-      )}\n\nVERIFY\n${tests.map((t) => `${t.type}: ${t.action} Expected: ${t.expected}`).join("\n")}\nPreserve unrelated features and data. Label assumptions. Explain at ${r.userSkillLevel} level. Never invent execution, deployed services, credentials or completed work.`,
-    },
-  ];
+  const promptTool = area === "uiux" ? tool("prototyping", tool("design")) : coding;
+  const prompts: GuidePrompt[] = [{
+    title: inScope ? `${info.title} build prompt` : `${info.title} scope review`,
+    tool: promptTool,
+    text: projectPrompt(project, plan, area, {
+      tool: promptTool,
+      goal: [info.what, scopeTasks[0]?.goal, ...steps.slice(0, 5).map(s => s.explanation)].filter(Boolean).join("\n"),
+      files: fileSets[area].map(f => f.path),
+      scope: inScope,
+      checks: scopeTasks[0]?.tests,
+    }),
+  }];
+  if (inScope && area === "frontend") {
+    for (const page of plan.pages) {
+      const title = `Build ${page.name} · ${page.route}`;
+      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
+        tool: coding, goal: `${title}. Limit the change to this route and its shared dependencies.`,
+        focus: { page }, checks: page.acceptanceCriteria,
+      }) });
+    }
+  }
+  if (inScope && area === "backend") {
+    for (const endpoint of b.backend.endpoints) {
+      const title = `${endpoint.method} ${endpoint.path}`;
+      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
+        tool: coding, goal: `Implement and test only ${title}. Preserve the interface used by other callers.`,
+        focus: { endpoint },
+      }) });
+    }
+  }
+  if (inScope && area === "database") {
+    for (const table of b.database.tables) {
+      const title = `Model ${table.name}`;
+      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
+        tool: coding, goal: `${title} and check its relationships. Keep unrelated records unchanged.`,
+        focus: { table },
+      }) });
+    }
+  }
   if (area === "uiux")
     for (const p of plan.pages)
       prompts.push({

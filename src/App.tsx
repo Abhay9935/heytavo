@@ -504,11 +504,11 @@ function AppContent() {
       case 'ai_tools':
         return <ProjectTools project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_copilot':
-        return <AICopilotScreen project={activeProject} />;
+        return <AICopilotScreen key={activeProject.id} project={activeProject} />;
       case 'ai_lab':
         return implementation('ai', <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />);
       case 'prompt_generator':
-        return <ClientJourney page="prompt" project={activeProject} onSave={handleUpdateActiveProject}>
+        return <ClientJourney key={activeProject.id} page="prompt" project={activeProject} onSave={handleUpdateActiveProject}>
           <PromptGeneratorScreen project={activeProject} />
         </ClientJourney>;
       case 'build_guide':

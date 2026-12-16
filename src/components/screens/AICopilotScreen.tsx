@@ -6,6 +6,7 @@ import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Send,
+  Copy,
   Sparkles,
   Bug,
   Code2,
@@ -28,6 +29,9 @@ import {
   type PersistedAiMessage,
 } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
+import { GeminiPicker, geminiError } from '../ai/GeminiTools';
+import { defaultMentorModel, mentorBrief, mentorModels, type MentorModel } from '../../project/mentorModels';
+import { copyTextSafely } from '../../utils/copyText';
 import { DeviceMentor } from '../../services/deviceMentor';
 import { askProjectMentor } from '../../services/workspaceMentor';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
@@ -48,16 +52,25 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   });
   const [cloudMessages, setMessages] = useState<ChatMessage[]>([]);
   const [deviceMessages, setDeviceMessages] = useState<ChatMessage[]>([]);
-  const [onDevice, setOnDevice] = useState(false);
+  const [provider, setProvider] = useState<'gemini' | 'linked' | 'device'>('gemini');
+  const onDevice = provider === 'device';
+  const linked = provider === 'linked';
+  const [model, setModel] = useState<MentorModel>(defaultMentorModel);
+  const [geminiMessages, setGeminiMessages] = useState<ChatMessage[]>([]);
+  const [geminiFailure, setGeminiFailure] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  const [attachmentError, setAttachmentError] = useState('');
+  const geminiRequest = useRef<AbortController | null>(null);
   const [deviceStatus, setDeviceStatus] = useState('');
   const [deviceError, setDeviceError] = useState('');
   const deviceRequest = useRef<AbortController | null>(null);
   const [device] = useState(() => new DeviceMentor());
   useEffect(() => () => {
     deviceRequest.current?.abort();
+    geminiRequest.current?.abort();
     device.close();
   }, [device, project.id, user?.uid]);
-  const messages = onDevice ? deviceMessages : cloudMessages;
+  const messages = onDevice ? deviceMessages : linked ? cloudMessages : geminiMessages;
   const [historyLoading, setHistoryLoading] = useState(Boolean(user?.uid));
   const [historyError, setHistoryError] = useState('');
   const [connectionError, setConnectionError] = useState(false);
@@ -78,6 +91,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   useEffect(() => {
     let active = true;
+    if (!linked) return;
     if (!user?.uid) {
       setMessages([]);
       setHistoryLoading(false);
@@ -98,7 +112,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     return () => {
       active = false;
     };
-  }, [user?.uid, project.id]);
+  }, [user?.uid, project.id, linked]);
 
   const persistMessages = (next: ChatMessage[]) => {
     if (!user?.uid) return;
@@ -122,6 +136,40 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     setMode(next);
     storage.setItem('devmentor_copilot_mode', next);
   };
+
+  async function sendGemini(message: string, screenshot?: string) {
+    const text = message.trim() || (screenshot ? 'Review this screenshot and explain the next step.' : '');
+    if (loading || !text || geminiRequest.current) return;
+    if (text.length > 30000) {
+      setGeminiFailure('Shorten your message to 30,000 characters and try again.');
+      return;
+    }
+    const controller = new AbortController();
+    geminiRequest.current = controller;
+    setGeminiFailure('');
+    setCopyStatus('');
+    setLoading(true);
+    const pending: ChatMessage = { role: 'user', text };
+    setGeminiMessages([...geminiMessages, pending]);
+    try {
+      const { askCloudMentor } = await import('../../firebase/aiLogicService');
+      controller.signal.throwIfAborted();
+      const reply = await askCloudMentor({
+        project, model, message: text, imageDataUrl: screenshot,
+        copilotMode: mode, conversation: geminiMessages, signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
+      setGeminiMessages([...geminiMessages, pending, { role: 'assistant', text: reply.text, model: reply.model }]);
+      setQuestion(current => current === message ? '' : current);
+      if (screenshot) { setImageDataUrl(undefined); setImageName(''); }
+    } catch (error) {
+      setGeminiMessages(geminiMessages);
+      setGeminiFailure(controller.signal.aborted ? 'Stopped. Your draft is unchanged.' : geminiError(error));
+    } finally {
+      geminiRequest.current = null;
+      setLoading(false);
+    }
+  }
 
   async function sendOnDevice(message: string) {
     if (loading || !message.trim() || imageDataUrl || deviceRequest.current) return;
@@ -162,7 +210,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   const sendRequest = async (message: string, screenshot?: string) => {
     const text = message.trim() || (screenshot ? `Review this screenshot: ${imageName}` : '');
-    if (!text || !selection || loading) return;
+    if (!text || !linked || !selection || loading) return;
     setLoading(true);
     setHistoryError('');
     setConnectionError(false);
@@ -234,9 +282,10 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   };
 
   const handleImage = (file?: File) => {
+    setAttachmentError('');
     if (!file || !file.type.startsWith('image/')) return;
     if (file.size > 2.5 * 1024 * 1024) {
-      setHistoryError('Please upload an image smaller than 2.5 MB.');
+      setAttachmentError('Please upload an image smaller than 2.5 MB.');
       return;
     }
     const reader = new FileReader();
@@ -257,7 +306,23 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     `AI feature: ${project.needsAI ? 'Required by project brief' : 'Optional / not required'}`,
   ];
 
+  const firstScreen = project.blueprint.pages.find(p => p.path !== '/login');
+  const firstApi = project.blueprint.backend.endpoints[0];
+  const firstTable = project.blueprint.database.tables[0];
   const workflows = [
+    {
+      icon: WandSparkles,
+      label: 'Write a frontend prompt',
+      prompt: `Write a ready-to-paste implementation prompt for ${firstScreen ? firstScreen.name + ' (' + firstScreen.path + ')' : 'the main screen'}. Trace the main action, empty and failure states, mobile layout and keyboard checks.`,
+    },
+    ...(firstApi ? [{
+      icon: Code2, label: 'Write an API prompt',
+      prompt: `Write a build prompt for ${firstApi.method} ${firstApi.path}. Include an example contract, input validation, permissions and a test for each important failure.`,
+    }] : []),
+    ...(firstTable ? [{
+      icon: BookOpen, label: 'Write a database prompt',
+      prompt: `Write a migration prompt for ${firstTable.name} with field constraints, queries, indexes, access checks, test fixtures and a safe rollback for my database engine.`,
+    }] : []),
     {
       icon: WandSparkles,
       label: 'Plan a feature',
@@ -301,7 +366,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       {workflows.map(({ icon: Icon, label, prompt }) => (
         <SpotlightCard key={label} spotlightColor="#9876ff">
           <button
-            disabled={loading || (!onDevice && historyLoading)}
+            disabled={loading || (linked && historyLoading)}
             onClick={() => {
               setQuestion((current) => (current.trim() ? current + '\n' + prompt : prompt));
               inputRef.current?.focus();
@@ -356,7 +421,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </li>
         </ul>
       </details>
-      {!onDevice && historyLoading ? (
+      {linked && historyLoading ? (
         <p role="status">Loading your conversation…</p>
       ) : messages.length === 0 ? (
         <>
@@ -385,10 +450,16 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
               <div key={index} className={message.role === 'user' ? 'tool-chat-user' : ''}>
                 {message.role === 'assistant' && (
                   <strong className="text-ui-accent text-xs flex items-center gap-2 mb-1">
-                    <Sparkles size={14} /> {onDevice ? 'Qwen · On this device' : 'HeyTavo'}
+                    <Sparkles size={14} /> {onDevice ? 'Qwen · On this device' : linked ? message.model || 'HeyTavo' : mentorModels[message.model as MentorModel] || 'Gemini'}
                   </strong>
                 )}
                 {message.text}
+                {message.role === 'assistant' && <div className="mt-3">
+                  <button type="button" className="tool-button" onClick={async () =>
+                    setCopyStatus(await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.')}>
+                    <Copy size={14} /> Copy answer
+                  </button>
+                </div>}
               </div>
             ))}
             {loading && (
@@ -404,8 +475,21 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </details>
         </>
       )}
+      {attachmentError && <p role="alert">{attachmentError}</p>}
+      {copyStatus && <p role="status" className="text-sm text-ui-muted">{copyStatus}</p>}
+      {provider === 'gemini' && geminiFailure && <div className="tool-card text-sm">
+        <p role="alert">{geminiFailure}</p>
+        {question.trim() && <details className="mt-2">
+          <summary>Use the text prompt in another AI chat</summary>
+          <pre className="my-3 whitespace-pre-wrap">{mentorBrief(project, question)}</pre>
+          <button type="button" className="tool-button" onClick={async () => setCopyStatus(
+            await copyTextSafely(mentorBrief(project, question)) ? 'Prompt copied.' : 'Select the text and copy manually.')}>
+            <Copy size={14} /> Copy with project context
+          </button>
+        </details>}
+      </div>}
       {onDevice && deviceError && <p role="status" className="text-sm text-ui-muted">{deviceError}</p>}
-      {!onDevice && historyError && (
+      {linked && historyError && (
         <div role="alert" className="rounded-xl bg-ui-danger-tint p-3 text-sm text-ui-danger">
           {historyError}
           {connectionError && <> Choose another model below or <a className="underline" href="/?screen=models">reconnect in Models</a>.</>}
@@ -419,21 +503,42 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             void sendOnDevice(question);
             return;
           }
+          if (!linked) {
+            void sendGemini(question, imageDataUrl);
+            return;
+          }
           if (loading || historyLoading || !selection) return;
           void sendRequest(question, imageDataUrl);
         }}
       >
         <div role="group" aria-label="Mentor model" className="tool-options mb-2">
-          <button type="button" aria-pressed={!onDevice} disabled={loading} onClick={() => { device.close(); setOnDevice(false); setSelection(null); }}>Linked model</button>
-          <button type="button" aria-pressed={onDevice} disabled={loading || !!imageDataUrl} onClick={() => setOnDevice(true)}>On-device Mentor</button>
+          {(['gemini', 'linked', 'device'] as const).map(id => (
+            <button key={id} type="button" aria-pressed={provider === id}
+              disabled={loading || (id === 'device' && !!imageDataUrl)}
+              onClick={() => {
+                if (id === provider) return;
+                if (onDevice) device.close();
+                if (id === 'linked') { setHistoryLoading(!!user?.uid); setSelection(null); }
+                setCopyStatus('');
+                setGeminiFailure('');
+                setProvider(id);
+              }}>
+              {{ gemini: 'Gemini', linked: 'Linked model', device: 'On-device Mentor' }[id]}
+            </button>
+          ))}
         </div>
-        {onDevice ? (
+        {provider === 'gemini' ? (
+          <div className="gemini-actions">
+            <GeminiPicker model={model} change={next => { setModel(next); setGeminiFailure(''); }} disabled={loading} />
+            <span className="text-xs text-ui-muted">No download · Free tier subject to quota</span>
+          </div>
+        ) : onDevice ? (
           <p className="text-xs text-ui-muted">
             Qwen2.5 Coder 0.5B · Text only. Sending starts a download of about 670 MB from Hugging Face and this site unless cached. Use Wi-Fi and a device with enough free memory.
           </p>
         ) : <WorkspaceModelPicker key="linked" value={selection} onChange={setSelection} disabled={loading}
-          missingRouteHint="Linked models are offline here. Choose On-device Mentor above to ask a question without an API key." />}
-        {imageDataUrl && <span className="text-xs text-ui-muted">Remove the screenshot to use the text-only on-device model.</span>}
+          missingRouteHint="Linked models are offline here. Choose Gemini above to ask without a model download." />}
+        {linked && imageDataUrl && <span className="text-xs text-ui-muted">Remove the screenshot to use the text-only on-device model.</span>}
         {imageDataUrl && (
           <div className="flex items-center gap-3 rounded-xl bg-ui-inset p-2">
             <img src={imageDataUrl} alt="Attached screenshot" className="size-12 rounded-lg object-cover" />
@@ -457,7 +562,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           rows={2}
           aria-label="Message HeyTavo"
           value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          onChange={(e) => { setQuestion(e.target.value); setCopyStatus(''); }}
           placeholder="Tell HeyTavo what you are trying to do…"
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -477,6 +582,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           }}
         />
         <div className="tool-actions">
+          {provider === 'gemini' && loading && <button type="button" className="tool-button" onClick={() => geminiRequest.current?.abort()}>Stop</button>}
           {onDevice && loading && <button type="button" className="tool-button" onClick={() => deviceRequest.current?.abort()}>Stop</button>}
           {!onDevice && <button
             className="tool-button"
@@ -491,15 +597,17 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           <span className="ml-auto text-xs text-ui-muted hidden md:inline">Shift + Enter for a new line</span>
           <button
             className="tool-button tool-primary ml-auto md:ml-2"
-            disabled={loading || (!onDevice && (historyLoading || !selection)) || (!question.trim() && !imageDataUrl)}
+            disabled={loading || (linked && (historyLoading || !selection)) || (!question.trim() && !imageDataUrl)}
             aria-label="Send message"
           >
-            {onDevice ? 'Send on device' : 'Send'} <Send size={16} />
+            {onDevice ? 'Send on device' : linked ? 'Send' : 'Send to Gemini'} <Send size={16} />
           </button>
         </div>
       </form>
       <p className="text-center text-xs text-ui-muted">
-        {onDevice
+        {provider === 'gemini'
+          ? 'Sending shares your message, attachment, project plan and recent Gemini chat with Google. Free-tier data may be used to improve models. Exclude private data. This chat clears when you leave Mentor.'
+          : onDevice
           ? 'This conversation stays on this device until you leave Mentor. Check suggestions before applying them.'
           : 'The selected connection receives your message, screenshot, and project context. Conversations are saved to your account.'}
       </p>

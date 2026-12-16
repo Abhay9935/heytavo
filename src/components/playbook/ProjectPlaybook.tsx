@@ -1,3 +1,4 @@
+import { PromptRefiner } from "../ai/GeminiTools";
 import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, Circle, LayoutDashboard, ListChecks } from "lucide-react";
 import { GuideHeading } from "./GuideHeading";
@@ -11,6 +12,7 @@ import {
   completeBuildTask,
   getProductPlan,
 } from "../../project/productPlan";
+import { guidedPrompt } from "../../project/promptBrief";
 import { copyTextSafely } from "../../utils/copyText";
 import { storage } from "../../utils/browserStorage";
 import { userFacingError } from "../../utils/userFacingError";
@@ -149,7 +151,7 @@ function GuidedBuild({
   function stuck() {
     storage.setItem(
       `devmentor_copilot_prefill:${project.ownerId || "anonymous"}:${project.id}`,
-      `Help me with this project build task. Ask for the exact error if needed. Do not assume it is complete.\n\nPROJECT: ${project.title}\nSKILL: ${plan.requirements.userSkillLevel}\nREQUIREMENTS: ${JSON.stringify(plan.requirements)}\nSELECTED TOOLS: ${plan.decisions.map((d) => `${d.category}: ${d.selected.name}`).join("; ")}\nCURRENT TASK: ${JSON.stringify(task)}\nCOMPLETED TASKS (user marked, not independently verified): ${
+      `Help me with this project build task. Ask for the exact error if needed. Do not assume it is complete.\n\nPROJECT: ${project.title}\nSKILL: ${plan.requirements.userSkillLevel}\nREQUIREMENTS: ${plan.requirements.primaryGoal} — ${plan.requirements.mustHaveFeatures.map(f => f.name).join(", ")}\nSELECTED TOOLS: ${plan.decisions.map((d) => `${d.category}: ${d.selected.name}`).join("; ")}\nCURRENT TASK: ${task.title} — ${task.goal}\nCHECKS\n${task.tests.join("\n")}\nCOMPLETED TASKS (user marked, not independently verified): ${
         plan.tasks
           .filter((t) => t.completed)
           .map((t) => t.title)
@@ -159,6 +161,7 @@ function GuidedBuild({
     onNavigate("ai_copilot");
   }
   if (!task) return <p>No build tasks have been planned yet.</p>;
+  const prompt = guidedPrompt(project, plan, task);
   return (
     <>
       <div className="product-actions">
@@ -184,7 +187,7 @@ function GuidedBuild({
         <button type="button" className="product-primary" onClick={() => setBuildOpen(true)}>Run next task</button>
       )}
       {project.ownerId && buildOpen && (
-        <WorkspaceBuild key={task.id} projectId={project.id} ownerId={project.ownerId} onNavigate={onNavigate} task={task}
+        <WorkspaceBuild key={task.id} projectId={project.id} ownerId={project.ownerId} onNavigate={onNavigate} task={{ ...task, prompt }}
           onComplete={onUpdateProject ? async () => {
             await onUpdateProject(completeBuildTask(project, task.id, true));
           } : undefined}
@@ -237,7 +240,7 @@ function GuidedBuild({
               type="button"
               onClick={async () =>
                 setCopyStatus(
-                  (await copyTextSafely(task.prompt))
+                  (await copyTextSafely(prompt))
                     ? "Prompt copied."
                     : "Clipboard unavailable. Open the prompt below and copy it manually.",
                 )
@@ -281,8 +284,9 @@ function GuidedBuild({
           </Fold>
           <Fold title="Coding prompt">
             <pre className="product-code" tabIndex={0}>
-              {task.prompt}
+              {prompt}
             </pre>
+            <PromptRefiner draft={prompt} />
           </Fold>
           <Fold title="Common mistakes & troubleshooting">
             <Rows items={task.commonMistakes} />

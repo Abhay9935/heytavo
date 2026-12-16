@@ -1,3 +1,4 @@
+import { PromptRefiner } from "../ai/GeminiTools";
 import { useEffect, useState } from 'react';
 import type { ScreenId } from '../../types/blueprint';
 import { storage } from '../../utils/browserStorage';
@@ -188,6 +189,7 @@ export function WorkspaceBuild({ projectId, task, onComplete, onNavigate, ownerI
         <details>
           <summary>Build prompt</summary>
           <pre className="workspace-build-evidence">{task.prompt}</pre>
+          <PromptRefiner draft={task.prompt} />
         </details>
         <button type="button" className="product-secondary" onClick={() => setLoadAttempt(count => count + 1)}>Retry automatic checks</button>
       </div>}

@@ -1,0 +1,62 @@
+.gemini-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.gemini-actions .gemini-model,
+.prompt-refiner .gemini-actions button {
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 40px;
+  cursor: pointer;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  padding: .5rem .8rem;
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.prompt-refiner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65rem;
+  margin: 1rem 0 .5rem;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 1rem;
+  color: var(--ui-body);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.gemini-actions .gemini-model { width: auto; }
+.implementation-prompt > .product-code { max-height: 28rem; }
+.prompt-refiner small,
+.prompt-refiner [role="status"] {
+  color: var(--ui-muted);
+  line-height: 1.6;
+  font-size: .78rem;
+}
+.prompt-refiner .gemini-actions .gemini-improve {
+  color: var(--ui-accent);
+  background: var(--ui-accent-tint);
+  font-weight: 650;
+}
+.prompt-refiner .gemini-actions button:hover { border-color: var(--ui-accent); }
+.prompt-refiner pre {
+  padding: 1rem;
+  background: var(--ui-inset);
+  border: 1px solid var(--ui-line);
+  border-radius: .75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 26rem;
+  overflow: auto;
+  font-size: .8rem;
+  line-height: 1.65;
+}

@@ -1,3 +1,4 @@
+import { PromptRefiner } from "../ai/GeminiTools";
 import React, { useState } from "react";
 import { Copy } from "lucide-react";
 import type { GuidePrompt } from "../../project/implementationGuide";
@@ -26,6 +27,7 @@ export function GuidePromptCard({ prompt }: { prompt: GuidePrompt }) {
         <Copy size={16} aria-hidden="true" /> Copy AI prompt
       </button>
       <span role="status">{status}</span>
+      <PromptRefiner draft={prompt.text} />
       <pre className="product-code" tabIndex={0}>
         {prompt.text}
       </pre>
