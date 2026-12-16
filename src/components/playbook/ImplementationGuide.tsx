@@ -571,7 +571,7 @@ export function ImplementationGuide({
           <>
             <h2>Ready-to-copy project prompts</h2>
             <p>
-              Choose a brief, then copy it immediately or review a Tabo AI rewrite.
+              Choose a brief, then copy it immediately or review a Tavo AI rewrite.
               Your original stays available.
             </p>
             {guide.prompts.map((prompt) => (

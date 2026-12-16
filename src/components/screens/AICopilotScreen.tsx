@@ -226,7 +226,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     } catch (error) {
       setGeminiMessages(geminiMessages);
       restoreDraft();
-      if (controller.signal.reason?.name === 'TimeoutError') setGeminiFailure('Tabo AI took too long to respond. Please try again.');
+      if (controller.signal.reason?.name === 'TimeoutError') setGeminiFailure('Tavo AI took too long to respond. Please try again.');
       else if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
       else setGeminiFailure(tavoError(error));
     } finally {
@@ -320,7 +320,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       if (user?.uid)
         recordActivity(user.uid, {
           type: 'ai',
-          title: 'Tabo AI guidance received',
+          title: 'Tavo AI guidance received',
           detail: text.slice(0, 180),
           projectId: project.id,
           screen: 'ai_copilot',
@@ -329,7 +329,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     } catch (error: any) {
       setMessages(messages);
       restoreDraft();
-      const message = userFacingError(error, 'Tabo AI could not answer. Please retry.');
+      const message = userFacingError(error, 'Tavo AI could not answer. Please retry.');
       setHistoryError(message);
       setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
       if (user?.uid)
@@ -500,12 +500,12 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             <p>{modeOptions.find(item => item.id === mode)?.hint} for your project.</p>
           </div> :
           <div ref={conversationRef} className="mentor-log" role="log" aria-label="Conversation" tabIndex={0}>
-            <h1 className="sr-only">Tabo AI conversation</h1>
+            <h1 className="sr-only">Tavo AI conversation</h1>
             {messages.map((message, index) => message.role === 'user'
               ? <div className="mentor-mine" key={index}>{message.text}</div>
               : <article key={index} className="mentor-reply">
-                <header><Sparkles size={16} />{message.quickReply ? 'Tabo AI · Local greeting' : onDevice ? 'Qwen · On this device' : linked ? aiToolLabel(message.model || 'Linked model')
-                  : mentorModels[message.model as MentorModel] || 'Tabo AI'}</header>
+                <header><Sparkles size={16} />{message.quickReply ? 'Tavo AI · Local greeting' : onDevice ? 'Qwen · On this device' : linked ? aiToolLabel(message.model || 'Linked model')
+                  : mentorModels[message.model as MentorModel] || 'Tavo AI'}</header>
                 <MentorAnswer text={message.text} />
                 <button type="button" onClick={async () => setFeedback(
                   await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.'
@@ -537,7 +537,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         </div>}
         {linked && <div className="mentor-linked">
           <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading}
-            missingRouteHint="Linked models are offline here. Choose Tabo AI to continue without a download." />
+            missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
         </div>}
         {onDevice && <p className="mentor-device">Qwen2.5 Coder 0.5B · Text only. Your first message downloads about 670 MB from Hugging Face and HeyTavo unless cached.</p>}
         <form className="mentor-compose" onSubmit={event => {
@@ -553,8 +553,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             <button type="button" aria-label="Remove screenshot" disabled={loading}
               onClick={() => { setImageDataUrl(undefined); setImageName(''); setAttachmentError(''); }}><X size={16} /></button>
           </div>}
-          <textarea ref={inputRef} rows={2} aria-label="Message Tabo AI" aria-describedby="mentor-disclosure"
-            value={question} placeholder="Ask Tabo AI about your project…"
+          <textarea ref={inputRef} rows={2} aria-label="Message Tavo AI" aria-describedby="mentor-disclosure"
+            value={question} placeholder="Ask Tavo AI about your project…"
             onChange={event => { setQuestion(event.target.value); resetFeedback(); }}
             onPaste={event => {
               const file = event.clipboardData.files[0];
@@ -600,7 +600,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         <div id="mentor-disclosure" className="mentor-privacy">
           {provider === 'gemini' ? <details>
             <summary><LockKeyhole size={13} /><span>Google may use your inputs to improve its models. <strong>Data &amp; limits</strong></span><ChevronDown size={13} /></summary>
-            <p>Simple greetings stay on your device. For cloud replies, Tabo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
+            <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
           </details> : onDevice
             ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
             : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}

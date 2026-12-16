@@ -400,7 +400,7 @@ export function DesignLibrary({ projectTitle }: { projectTitle?: string }) {
               >
                 {[
                   "Codex",
-                  "Tabo AI",
+                  "Tavo AI",
                   "Google AI Studio",
                   "Cursor",
                   "Claude",

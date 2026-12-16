@@ -177,8 +177,8 @@ async function qualityFlows(page: Page) {
   await page.getByText('Engineering tasks', { exact: true }).click();
   await page.getByText('Owner access experiment',{exact:true}).waitFor();
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
-  await page.getByRole('button',{name:'Send to Tabo AI',exact:true}).first().click();await ready(page,'ai_copilot');
-  assert.ok(await page.getByPlaceholder('Ask Tabo AI about your project…').inputValue().then(value=>value.includes('Audit output A')));
+  await page.getByRole('button',{name:'Send to Tavo AI',exact:true}).first().click();await ready(page,'ai_copilot');
+  assert.ok(await page.getByPlaceholder('Ask Tavo AI about your project…').inputValue().then(value=>value.includes('Audit output A')));
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
   assert.ok((await page.getByLabel('Feature request', { exact: true }).inputValue()).includes('Audit output A'));
@@ -358,7 +358,7 @@ try {
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
       assert.deepEqual((await primaryNav.locator('.rail-row [data-screen-link]').allTextContents()).map(label => label.trim()),
-        ['Dashboard', 'Workspaces', 'Blueprints', 'Tabo AI', 'Roadmap', 'Deploy', 'Models', 'Settings']);
+        ['Dashboard', 'Workspaces', 'Blueprints', 'Tavo AI', 'Roadmap', 'Deploy', 'Models', 'Settings']);
       const links = await page.locator('.rail-row [data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);

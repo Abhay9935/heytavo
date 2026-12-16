@@ -73,7 +73,7 @@ export function ExperimentWorkspace({ project, onNavigate, onUpdateProject }: { 
         catch (error) { if (mounted.current) setNotice(userFacingError(error, 'Output is in your local draft. Cloud saving failed; use Save to retry.')); }
       }
     } catch (error) {
-      if (!controller.signal.aborted && mounted.current) setNotice(error instanceof Error && error.message === 'LIVE_AI_NOT_CONFIGURED' ? 'Live experiments need a server-side key for Tabo AI. Ask the project administrator to configure it, then try again.' : error instanceof Error && error.message === 'LIVE_AI_UNAVAILABLE' ? 'HeyTavo is temporarily unavailable. Your experiment draft is still here; try again shortly.' : userFacingError(error, 'The experiment could not run. Please retry.'));
+      if (!controller.signal.aborted && mounted.current) setNotice(error instanceof Error && error.message === 'LIVE_AI_NOT_CONFIGURED' ? 'Live experiments need a server-side key for Tavo AI. Ask the project administrator to configure it, then try again.' : error instanceof Error && error.message === 'LIVE_AI_UNAVAILABLE' ? 'HeyTavo is temporarily unavailable. Your experiment draft is still here; try again shortly.' : userFacingError(error, 'The experiment could not run. Please retry.'));
     } finally { if (mounted.current) setBusy(''); }
   };
   const saveCurrent = async () => {

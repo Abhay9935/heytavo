@@ -94,7 +94,7 @@ export const practiceTutorActions: TutorAction[] = [
 export function ContextualTutor({
   scope,
   context,
-  title = "Ask Tabo AI",
+  title = "Ask Tavo AI",
   actions = practiceTutorActions,
   initialPrompt,
   onClose,
@@ -250,7 +250,7 @@ export function ContextualTutor({
         {messages.length ? (
           messages.map((m, i) => (
             <article key={i} className={`tutor-message tutor-${m.role}`}>
-              <strong>{m.role === "user" ? "You" : "Tabo AI"}</strong>
+              <strong>{m.role === "user" ? "You" : "Tavo AI"}</strong>
               <div>{m.text}</div>
             </article>
           ))

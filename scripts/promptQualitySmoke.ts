@@ -10,15 +10,17 @@ import { projectPrompt, guidedPrompt } from '../src/project/promptBrief';
 import { aiToolLabel } from '../src/project/aiToolLabel';
 import { defaultMentorModel, mentorBrief, mentorModels } from '../src/project/mentorModels';
 
-assert.equal(aiToolLabel('Gemini / Google AI Studio'), 'Tabo AI / Google AI Studio');
+assert.equal(aiToolLabel('Gemini / Google AI Studio'), 'Tavo AI / Google AI Studio');
 assert.equal(aiToolLabel('Gemini API'), 'Google AI API');
 assert.equal(aiToolLabel('Firebase Authentication + Gemini Code Assist'), 'Firebase Authentication + Google coding assistant');
-assert.deepEqual(Object.values(mentorModels), ['Tabo AI Flow', 'Tabo AI Atlas', 'Tabo AI Swift']);
-assert.equal(aiToolLabel('Gemini 4 Hydrogen'), 'Tabo AI Atlas');
-assert.equal(aiToolLabel('Tavo AI 3.8 Flash'), 'Tabo AI Flow');
-assert.equal(aiToolLabel('gemini-3.5-flash-lite'), 'Tabo AI Swift');
-assert.equal(aiToolLabel('HeyTavo 3.8 Flash'), 'Tabo AI Flow');
-assert.equal(aiToolLabel('Tavo AI'), 'Tabo AI');
+assert.deepEqual(Object.values(mentorModels), ['Tavo AI Flow', 'Tavo AI Atlas', 'Tavo AI Swift']);
+assert.equal(aiToolLabel('Gemini 4 Hydrogen'), 'Tavo AI Atlas');
+assert.equal(aiToolLabel('Tavo AI 3.8 Flash'), 'Tavo AI Flow');
+assert.equal(aiToolLabel('gemini-3.5-flash-lite'), 'Tavo AI Swift');
+assert.equal(aiToolLabel('HeyTavo 3.8 Flash'), 'Tavo AI Flow');
+assert.equal(aiToolLabel('Tabo AI'), 'Tavo AI');
+assert.equal(aiToolLabel('Tabo AI Atlas'), 'Tavo AI Atlas');
+assert.equal(aiToolLabel('Tabo AI Integration Prompt'), 'Tavo AI Integration Prompt');
 const [portfolio, learning, shop] = implementationProjects();
 for (const area of ['backend', 'database', 'authentication', 'ai'] as const) {
   const excluded = implementationGuide(portfolio, area);

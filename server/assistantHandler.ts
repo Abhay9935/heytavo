@@ -167,7 +167,7 @@ export async function handleProjectAssistantRequest(req: IncomingMessage, res: S
     const genAI = createGenAIClient();
     if (!genAI) {
       const answer = imageDataUrl
-        ? 'Screenshot received successfully. HeyTavo Vision is available when a server credential for Tabo AI or managed Vertex AI runtime is configured.'
+        ? 'Screenshot received successfully. HeyTavo Vision is available when a server credential for Tavo AI or managed Vertex AI runtime is configured.'
         : fallbackAnswer(message, project, copilotMode);
       res.statusCode = 200;
       res.end(JSON.stringify({ success: true, answer, mode: 'no-ai-runtime-fallback' }));

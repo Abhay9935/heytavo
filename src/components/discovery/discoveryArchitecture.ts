@@ -64,7 +64,7 @@ export function discoveryRecommendations(draft: DiscoveryDraft): ToolDecision[] 
       ? [
           {
             area: 'AI',
-            name: 'Tabo AI / Google AI Studio',
+            name: 'Tavo AI / Google AI Studio',
             reason: `Prototype ${d.aiCapabilities.join(', ')} with the content and goals from your brief.`,
             tradeoff: d.aiCapabilities.some((c) => /rag|search/i.test(c))
               ? 'Retrieval needs an ingestion pipeline, citations, access checks and protection against prompt injection.'

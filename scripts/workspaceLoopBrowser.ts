@@ -232,8 +232,8 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   const rewrite = await editor.getByLabel('Text to copy into another chat').inputValue();
   assert.ok(rewrite.includes('DRAFT TO IMPROVE') && rewrite.endsWith(original));
   await editor.getByRole('button', { name: 'Copy rewrite request' }).waitFor();
-  await editor.getByLabel('Tabo AI model').selectOption('gemini-4-hydrogen');
-  await editor.getByRole('button', { name: 'Improve with Tabo AI' }).click();
+  await editor.getByLabel('Tavo AI model').selectOption('gemini-4-hydrogen');
+  await editor.getByRole('button', { name: 'Improve with Tavo AI' }).click();
   await editor.getByRole('button', { name: 'Use rewrite' }).click();
   assert.equal(await editor.locator('pre').innerText(), 'Revised with gemini-4-hydrogen — ' + original);
   await editor.getByRole('button', { name: 'Restore original' }).click();
@@ -263,13 +263,13 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   await build.getByText('Build prompt', { exact: true }).click();
   await build.locator('pre').filter({ hasText: title }).waitFor();
   await build.getByRole('button', { name: 'Ask Mentor about this task' }).click();
-  const composer = page.getByRole('textbox', { name: 'Message Tabo AI' });
+  const composer = page.getByRole('textbox', { name: 'Message Tavo AI' });
   const picker = page.getByRole('button', { name: /^Choose model, current selection/ });
   const dialog = page.getByRole('dialog', { name: 'Choose a model' });
   await page.getByRole('heading', { name: 'What can I help you build?' }).waitFor();
-  assert.match(await picker.innerText(), /Tabo AI Flow/);
-  await page.locator('.header-context').getByText('Tabo AI', { exact: true }).waitFor();
-  const previousNames = /\bgemini\b|\btavo ai\b|hydrogen|3\.8 flash|flash-lite/i;
+  assert.match(await picker.innerText(), /Tavo AI Flow/);
+  await page.locator('.header-context').getByText('Tavo AI', { exact: true }).waitFor();
+  const previousNames = /\bgemini\b|\btabo ai\b|hydrogen|3\.8 flash|flash-lite/i;
   assert.doesNotMatch(await page.locator('.header-context').innerText(), previousNames);
   const view = (name: string) => page.screenshot({ path: '.debug/tavo-' + name + '.png', animations: 'disabled' });
   assert.equal(workspaceRequests, 1, 'Gemini works independently of linked model routes');
@@ -292,10 +292,10 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
     assert.doesNotMatch(await page.locator('.mentor-page').innerText(), previousNames);
     await view('mentor-' + width);
     await picker.click();
-    await dialog.getByRole('button', { name: 'Tabo AI Atlas' }).waitFor();
+    await dialog.getByRole('button', { name: 'Tavo AI Atlas' }).waitFor();
     assert.doesNotMatch(await dialog.innerText(), previousNames);
     for (const model of ['Flow', 'Atlas', 'Swift']) {
-      assert.equal(await dialog.getByRole('button', { name: 'Tabo AI ' + model, exact: true }).count(), 1);
+      assert.equal(await dialog.getByRole('button', { name: 'Tavo AI ' + model, exact: true }).count(), 1);
     }
     if (width === 390) await view('models');
     await page.keyboard.press('Escape');
@@ -360,7 +360,7 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
     ['https://chatgpt.com/', 'https://gemini.google.com/app', 'https://claude.ai/new']);
   await page.evaluate(() => Reflect.set(window, '__AUDIT_GEMINI_QUOTA__', false));
   await picker.click();
-  await dialog.getByRole('button', { name: 'Tabo AI Atlas' }).click();
+  await dialog.getByRole('button', { name: 'Tavo AI Atlas' }).click();
   assert.equal(await composer.inputValue(), draft);
   await submit.click();
   await page.getByText(/Mentor fixture for Studio North/).waitFor();
@@ -374,11 +374,11 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   await codeCopy.click();
   await codeCopy.getByText('Copied', { exact: true }).waitFor({timeout: 5000});
   assert.doesNotMatch(await page.locator('.mentor-log').innerText(), previousNames);
-  assert.equal(await page.locator('.mentor-reply header').innerText(), 'Tabo AI Atlas');
+  assert.equal(await page.locator('.mentor-reply header').innerText(), 'Tavo AI Atlas');
   await page.goto(`${base}/?screen=ai_copilot&project=${projectId}`);
   await composer.fill('hello');
   await composer.press('Enter');
-  await page.getByText('Tabo AI · Local greeting').waitFor({timeout: 2000});
+  await page.getByText('Tavo AI · Local greeting').waitFor({timeout: 2000});
   assert.equal(await composer.inputValue(), '');
   assert.equal(await page.locator('.mentor-mine').innerText(), 'hello');
   assert.equal(await page.locator('.mentor-answer').innerText(), 'Hi! What would you like to work on in ' + project.title + '?');

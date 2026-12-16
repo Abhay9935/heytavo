@@ -224,7 +224,7 @@ export async function runFeatureWorkspaceChecks(page: Page, base: string) {
   await page.getByRole("button", { name: "I’m Stuck", exact: true }).click();
   await page.locator('main[data-screen="ai_copilot"]').waitFor();
   const stuck = await page
-    .getByPlaceholder("Ask Tabo AI about your project…")
+    .getByPlaceholder("Ask Tavo AI about your project…")
     .inputValue();
   for (const token of [
     "AI Resume Analyzer",

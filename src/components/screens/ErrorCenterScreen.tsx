@@ -248,7 +248,7 @@ export const ErrorCenterScreen: React.FC<{ project: Project; onNavigate: (screen
                     onClick={() => askMentor(error.detail)}
                     className="px-3 py-2 rounded-xl border border-ui-accent/25 text-sm text-ui-accent flex items-center gap-2"
                   >
-                    <DevMentorLogoIcon className="w-3.5 h-3.5" /> Ask Tabo AI
+                    <DevMentorLogoIcon className="w-3.5 h-3.5" /> Ask Tavo AI
                   </button>
                   <button
                     onClick={() => onNavigate(error.screen)}
@@ -277,7 +277,7 @@ export const ErrorCenterScreen: React.FC<{ project: Project; onNavigate: (screen
                 </div>
                 <h2 className="font-bold mt-4">No active recorded errors</h2>
                 <p className="text-sm text-ui-muted mt-2 max-w-sm">
-                  When a new error appears, you can ask Tabo AI for help and mark it resolved here.
+                  When a new error appears, you can ask Tavo AI for help and mark it resolved here.
                 </p>
               </div>
             )

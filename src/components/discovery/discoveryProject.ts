@@ -260,8 +260,8 @@ export function discoveryPrompts(draft: DiscoveryDraft): GeneratedPrompt[] {
     ],
     [
       'API Route',
-      'Tabo AI Integration Prompt',
-      'Tabo AI / Google AI Studio',
+      'Tavo AI Integration Prompt',
+      'Tavo AI / Google AI Studio',
       d.aiRequired
         ? `Implement ${d.aiCapabilities.join(', ')} through a trusted server. Prototype in Google AI Studio, validate model output, keep keys server-only, bound cost, and handle timeout/unavailability honestly.`
         : 'No AI capability is required for this version. Do not add a model dependency or request model credentials.',

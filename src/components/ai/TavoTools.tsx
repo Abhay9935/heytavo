@@ -10,7 +10,7 @@ export function TavoPicker({ model, change, disabled }: {
   change: (model: MentorModel) => void;
   disabled: boolean;
 }) {
-  return <select className="tavo-model" aria-label="Tabo AI model" value={model} disabled={disabled}
+  return <select className="tavo-model" aria-label="Tavo AI model" value={model} disabled={disabled}
     onChange={event => change(event.target.value as MentorModel)}>
     {Object.entries(mentorModels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
   </select>;
@@ -19,11 +19,11 @@ export function TavoPicker({ model, change, disabled }: {
 export function tavoError(error: unknown) {
   const failure = describeAIFailure(error);
   if (failure.kind === 'app-check') return 'Firebase could not verify this site. The owner can check the reCAPTCHA domain settings. Your draft is still available.';
-  if (failure.kind === 'quota') return 'Tabo AI has reached its request limit. Try again later.';
-  if (failure.kind === 'model') return 'This model is unavailable. Choose another Tabo AI model and retry.';
-  if (failure.kind === 'response') return 'Tabo AI did not return a complete answer. Try a narrower request.';
-  if (failure.kind === 'input') return 'Tabo AI could not read this input. Shorten it and retry.';
-  return failure.message.replace('before tutoring can answer', 'before Tabo AI can answer');
+  if (failure.kind === 'quota') return 'Tavo AI has reached its request limit. Try again later.';
+  if (failure.kind === 'model') return 'This model is unavailable. Choose another Tavo AI model and retry.';
+  if (failure.kind === 'response') return 'Tavo AI did not return a complete answer. Try a narrower request.';
+  if (failure.kind === 'input') return 'Tavo AI could not read this input. Shorten it and retry.';
+  return failure.message.replace('before tutoring can answer', 'before Tavo AI can answer');
 }
 
 const chatSites = [
@@ -113,10 +113,10 @@ function Rewrite({ draft, onApply, disabled }: Props) {
         <TavoPicker model={model} change={value => { setModel(value); setNotice(''); }} disabled={busy || !!disabled} />
         {busy ? <button type="button" onClick={() => request.current?.abort()}>Stop</button> :
           <button type="button" className="tavo-improve" onClick={refine} disabled={disabled || draft.length > 30000}>
-            <Sparkles size={16} /> Improve with Tabo AI
+            <Sparkles size={16} /> Improve with Tavo AI
           </button>}
       </div>
-      <small>{draft.length > 30000 ? 'Shorten this prompt to 30,000 characters to use Tabo AI.' :
+      <small>{draft.length > 30000 ? 'Shorten this prompt to 30,000 characters to use Tavo AI.' :
         'Improving sends this prompt to Google. Free-tier inputs may be used to improve models. Leave out private data.'}</small>
     </>}
     {(busy || notice) && <div role="status">{busy ? 'Rewriting your prompt…' : notice}</div>}
