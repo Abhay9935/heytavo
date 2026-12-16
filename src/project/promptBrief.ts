@@ -231,7 +231,7 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     section('IMPLEMENTATION', [
       area === 'uiux' || /^(v0|Lovable|Bolt|Figma|Framer)$/i.test(tool)
         ? 'Work from the user flow and design tokens. Label sample data and show what still needs connection to real services.'
-        : /^(ChatGPT|Claude|Tavo AI|Gemini|HeyTavo)$/i.test(tool)
+        : /^(ChatGPT|Claude|Ta[bv]o AI|Gemini|HeyTavo)$/i.test(tool)
         ? 'If source is missing, ask only for the relevant file or interface and label any example as proposed.'
         : 'Inspect the repository instructions and relevant entry points first. Reuse existing modules and preserve unrelated work.',
       approach,

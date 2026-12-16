@@ -154,7 +154,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         </a>
         <a className="journey-card" href={projectLink(project, 'ai_copilot')}>
           <Sparkles size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
-          <h2>Ask Tavo AI</h2>
+          <h2>Ask Tabo AI</h2>
           <p>Get help with this project</p>
         </a>
       </div>
@@ -262,7 +262,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
               {capacity?.id === `capacity-${milestone.featureId}`
                 ? <a href={projectLink(project, 'architecture_spec', capacity.id)}>Answer the booking question</a>
                 : <button type="button" className="journey-primary" onClick={() => setPrompt({ milestone })}><Sparkles size={15} aria-hidden="true" />Generate build prompt</button>}
-              <a href={projectLink(project, 'ai_copilot', milestone.id)}>Open Tavo AI chat</a>
+              <a href={projectLink(project, 'ai_copilot', milestone.id)}>Open Tabo AI chat</a>
             </div>
             {recommendation && <aside className="journey-tip">
               <h3><Sparkles size={16} aria-hidden="true" /> Tavo recommends</h3>

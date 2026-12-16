@@ -321,12 +321,12 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       },
       {
         id: 'tool_gemini',
-        name: 'Tavo AI',
+        name: 'Tabo AI',
         category: 'chat_reasoning',
         badge: 'Best for Planning & Explanations',
         bestFor: 'Product architecture, beginner explanations, debugging analysis, test planning, and security-review reasoning.',
         beginnerFriendliness: 5,
-        pricingInfo: 'Tavo AI cloud models have free usage limits.',
+        pricingInfo: 'Tabo AI cloud models have free usage limits.',
         howToStart: [
           'Describe the project and the exact decision you need help with.',
           'Ask for a structured answer or JSON when another tool will consume the output.',
@@ -364,7 +364,7 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       {
         id: 'gen_p2',
         category: 'Database & Schema',
-        targetTool: 'Tavo AI',
+        targetTool: 'Tabo AI',
         title: 'Design Firebase Data Model & Access Rules',
         contextSummary: 'Plans Cloud Firestore collections, ownership fields, indexes, and authorization rules.',
         promptContent: `Act as a Firebase data architect for ${cleanTitle}. The product idea is: "${idea}". Design the smallest Cloud Firestore data model that supports the required user flows. Include collections, field types, document ownership, required composite indexes, Firebase Authentication assumptions, Security Rules logic, and example documents. Explain each decision for a beginner.`
@@ -814,7 +814,7 @@ export function transformGeminiResponseToBlueprint(
   const aiTools = Array.isArray(gemini.aiTools)
     ? gemini.aiTools.filter((t: any) => t && typeof t === 'object').map((t: any, idx: number) => ({
         id: `tool_${idx + 1}`,
-        name: String(t.name || t.googleTool || 'HeyTavo 3.8 Flash'),
+        name: String(t.name || t.googleTool || 'Tabo AI Flow'),
         category: normalizeToolCategory(t.category || t.googleTool || t.name),
         badge: t.googleTool ? `Google: ${t.googleTool}` : 'Google AI Recommended',
         bestFor: String(t.whyNeeded || t.whatItIs || 'Rapid application development'),

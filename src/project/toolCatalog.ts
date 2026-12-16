@@ -1210,7 +1210,7 @@ function score(
   if (
     tool.category === "ai" &&
     new RegExp(
-      `(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id === "anthropic" ? "(?:Claude|Anthropic)" : tool.id === "openai" ? "(?:OpenAI|GPT)" : tool.id === "gemini" ? "(?:gemini|Tavo AI|Google AI)" : tool.id}`,
+      `(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id === "anthropic" ? "(?:Claude|Anthropic)" : tool.id === "openai" ? "(?:OpenAI|GPT)" : tool.id === "gemini" ? "(?:gemini|Ta[bv]o AI|Google AI)" : tool.id}`,
       "i",
     ).test(explicitAI)
   )

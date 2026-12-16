@@ -10,10 +10,15 @@ import { projectPrompt, guidedPrompt } from '../src/project/promptBrief';
 import { aiToolLabel } from '../src/project/aiToolLabel';
 import { defaultMentorModel, mentorBrief, mentorModels } from '../src/project/mentorModels';
 
-assert.equal(aiToolLabel('Gemini / Google AI Studio'), 'Tavo AI / Google AI Studio');
+assert.equal(aiToolLabel('Gemini / Google AI Studio'), 'Tabo AI / Google AI Studio');
 assert.equal(aiToolLabel('Gemini API'), 'Google AI API');
 assert.equal(aiToolLabel('Firebase Authentication + Gemini Code Assist'), 'Firebase Authentication + Google coding assistant');
-assert.ok(Object.values(mentorModels).every(name => name.startsWith('Tavo AI ')));
+assert.deepEqual(Object.values(mentorModels), ['Tabo AI Flow', 'Tabo AI Atlas', 'Tabo AI Swift']);
+assert.equal(aiToolLabel('Gemini 4 Hydrogen'), 'Tabo AI Atlas');
+assert.equal(aiToolLabel('Tavo AI 3.8 Flash'), 'Tabo AI Flow');
+assert.equal(aiToolLabel('gemini-3.5-flash-lite'), 'Tabo AI Swift');
+assert.equal(aiToolLabel('HeyTavo 3.8 Flash'), 'Tabo AI Flow');
+assert.equal(aiToolLabel('Tavo AI'), 'Tabo AI');
 const [portfolio, learning, shop] = implementationProjects();
 for (const area of ['backend', 'database', 'authentication', 'ai'] as const) {
   const excluded = implementationGuide(portfolio, area);

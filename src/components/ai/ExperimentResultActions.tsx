@@ -32,7 +32,7 @@ export function ExperimentResultActions({ result, experiment, project, onNavigat
       <button disabled={busy || disabled} onClick={() => action(async () => { if (!await copyTextSafely(result)) throw new Error('Clipboard unavailable'); }, 'Copied.')}>Copy</button>
       <button disabled={busy || disabled} onClick={() => action(onSave, 'Experiment saved to cloud history.')}>Save</button>
       <button disabled={busy || disabled} onClick={() => action(apply, 'Saved to the project’s Prompt Studio for review.')}>Apply to project</button>
-      <button disabled={busy || disabled} onClick={() => send('ai_copilot')}>Send to Tavo AI</button>
+      <button disabled={busy || disabled} onClick={() => send('ai_copilot')}>Send to Tabo AI</button>
       <button disabled={busy || disabled} onClick={() => send('feature_builder')}>Convert to Feature</button>
       <button disabled={busy || disabled} onClick={() => action(async () => { await onUpdateProject(addExperimentTask(project, { ...experiment, id: `${experiment.id}_${variant}` }, result)); }, 'Added to Development Roadmap for review.')}>Convert to Roadmap Task</button>
       <button disabled={busy || disabled} onClick={onRetry}>Try Again</button>

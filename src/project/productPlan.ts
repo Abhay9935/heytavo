@@ -1520,7 +1520,7 @@ function coreProductPlan(project: Project): ProductPlan {
     ai: [
       [/openai|gpt/i, "openai"],
       [/anthropic|claude/i, "anthropic"],
-      [/gemini|tavo ai|google ai/i, "gemini"],
+      [/gemini|ta[bv]o ai|google ai/i, "gemini"],
       [/bedrock/i, "bedrock"],
       [/ollama/i, "ollama"],
       [/azure/i, "azure-ai"],

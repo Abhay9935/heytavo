@@ -81,7 +81,7 @@ export const screenRegistry = {
   settings: { component: SettingsScreen, title: 'Settings', parent: 'dashboard', requiresProject: false, public: false },
   models: { component: ModelsWorkspace, title: 'Models', parent: 'settings', requiresProject: false, public: false },
   ai_tools: { component: ProjectTools, title: 'Project Tools', parent: 'architecture_spec', requiresProject: true, public: false },
-  ai_copilot: { component: AICopilotScreen, title: 'Tavo AI', parent: 'dashboard', requiresProject: true, public: false },
+  ai_copilot: { component: AICopilotScreen, title: 'Tabo AI', parent: 'dashboard', requiresProject: true, public: false },
   ai_lab: { component: AIInnovationLabScreen, title: 'AI Experiments', parent: 'ai_copilot', requiresProject: true, public: false },
   prompt_generator: { component: PromptGeneratorScreen, title: 'Prompt Studio', parent: 'ai_copilot', requiresProject: true, public: false },
   build_guide: { component: BuildGuideScreen, title: 'Implementation Guide', parent: 'projects', requiresProject: true, public: false },

@@ -1,14 +1,8 @@
 import type { Project } from '../types/blueprint';
-import { aiToolLabel } from './aiToolLabel';
+import { aiToolLabel, mentorModels } from './aiToolLabel';
 import { planningBlueprint } from './productPlan';
 
-// Google AI backend only. These models support the Gemini Developer API
-// free tier on Spark. Keep requests explicit, with no paid overflow provider.
-export const mentorModels = {
-  'gemini-3.8-flash': 'Tavo AI 3.8 Flash',
-  'gemini-4-hydrogen': 'Tavo AI 4 Hydrogen',
-  'gemini-3.5-flash-lite': 'Tavo AI 3.5 Flash-Lite',
-} as const;
+export { mentorModels };
 export type MentorModel = keyof typeof mentorModels;
 export const defaultMentorModel: MentorModel = 'gemini-3.8-flash';
 

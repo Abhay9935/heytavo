@@ -89,7 +89,7 @@ export function discoveryFacts(
     facts.ai = "No AI";
   else if (
     !facts.ai &&
-    /chat with (?:gemini|tavo ai|an? ai)|(?:gemini|tavo ai) (?:chat|assistant)|ai[- ](?:powered )?(?:evaluation|recommendations|summaries)|search\/rag|retrieval.augmented/i.test(
+    /chat with (?:gemini|ta[bv]o ai|an? ai)|(?:gemini|ta[bv]o ai) (?:chat|assistant)|ai[- ](?:powered )?(?:evaluation|recommendations|summaries)|search\/rag|retrieval.augmented/i.test(
       text,
     )
   ) {
