@@ -1,3 +1,4 @@
+import { aiToolLabel } from '../../project/aiToolLabel';
 import React, { useMemo, useState } from 'react';
 import { Server, Route, ShieldCheck, Workflow, PlugZap, AlertTriangle, LockKeyhole, Braces, ArrowRight, ListChecks, TimerReset } from 'lucide-react';
 import type { ApiEndpoint, Project } from '../../types/blueprint';
@@ -18,7 +19,7 @@ export const BackendPlannerScreen:React.FC<{project:Project}>=({project})=>{
   const integrations=useMemo(()=>[
     project.blueprint.overview.recommendedStack.database,
     ...(project.needsLogin?[project.blueprint.overview.recommendedStack.auth]:[]),
-    ...(project.needsAI?project.blueprint.aiTools.map(x=>x.name):[]),
+    ...(project.needsAI?project.blueprint.aiTools.map(x=>aiToolLabel(x.name)):[]),
   ].filter(Boolean),[project]);
 
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">

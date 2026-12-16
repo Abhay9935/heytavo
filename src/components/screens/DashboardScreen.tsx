@@ -15,7 +15,7 @@ const actions = [
   { screen: 'architecture_spec', title: 'Blueprint', caption: 'Review your plan', icon: Layers, color: '#ac84ff' },
   { screen: 'feature_builder', title: 'Feature Builder', caption: 'Scope a change', icon: Blocks, color: '#64b8ff' },
   { screen: 'prompt_generator', title: 'Build prompt', caption: 'Brief your editor', icon: Terminal, color: '#53d9b6' },
-  { screen: 'ai_copilot', title: 'Ask HeyTavo', caption: 'Get project advice', icon: MessageSquare, color: '#ffb083' },
+  { screen: 'ai_copilot', title: 'Ask Tavo AI', caption: 'Get project advice', icon: MessageSquare, color: '#ffb083' },
 ] as const;
 
 interface DashboardScreenProps {

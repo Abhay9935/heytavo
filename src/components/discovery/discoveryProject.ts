@@ -260,8 +260,8 @@ export function discoveryPrompts(draft: DiscoveryDraft): GeneratedPrompt[] {
     ],
     [
       'API Route',
-      'Gemini Integration Prompt',
-      'Gemini / Google AI Studio',
+      'Tavo AI Integration Prompt',
+      'Tavo AI / Google AI Studio',
       d.aiRequired
         ? `Implement ${d.aiCapabilities.join(', ')} through a trusted server. Prototype in Google AI Studio, validate model output, keep keys server-only, bound cost, and handle timeout/unavailability honestly.`
         : 'No AI capability is required for this version. Do not add a model dependency or request model credentials.',
@@ -438,7 +438,7 @@ export function projectFromDiscovery(
             ? ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID']
             : ['DATABASE_URL']
         : []),
-      ...(d.aiRequired ? ['GEMINI_API_KEY (server only)'] : []),
+      ...(d.aiRequired ? ['GOOGLE_API_KEY (server only)'] : []),
     ],
     setupSteps: [
       `Build ${d.title} with ${d.frontend}.`,

@@ -513,7 +513,7 @@ export const marketTools: MarketTool[] = [
   ),
   t(
     "gemini",
-    "Gemini API",
+    "Google AI API",
     "Google",
     "ai",
     "beginner",
@@ -1029,7 +1029,7 @@ export const marketTools: MarketTool[] = [
   ),
   t(
     "gemini-code",
-    "Gemini Code Assist",
+    "Google coding assistant",
     "Google",
     "coding",
     "beginner",
@@ -1210,7 +1210,7 @@ function score(
   if (
     tool.category === "ai" &&
     new RegExp(
-      `(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id === "anthropic" ? "(?:Claude|Anthropic)" : tool.id === "openai" ? "(?:OpenAI|GPT)" : tool.id}`,
+      `(?:with|use|using|via|powered by)\\s+(?:the\\s+)?${tool.id === "anthropic" ? "(?:Claude|Anthropic)" : tool.id === "openai" ? "(?:OpenAI|GPT)" : tool.id === "gemini" ? "(?:gemini|Tavo AI|Google AI)" : tool.id}`,
       "i",
     ).test(explicitAI)
   )

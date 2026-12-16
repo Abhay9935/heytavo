@@ -89,7 +89,7 @@ export function discoveryFacts(
     facts.ai = "No AI";
   else if (
     !facts.ai &&
-    /chat with (?:gemini|an? ai)|gemini (?:chat|assistant)|ai[- ](?:powered )?(?:evaluation|recommendations|summaries)|search\/rag|retrieval.augmented/i.test(
+    /chat with (?:gemini|tavo ai|an? ai)|(?:gemini|tavo ai) (?:chat|assistant)|ai[- ](?:powered )?(?:evaluation|recommendations|summaries)|search\/rag|retrieval.augmented/i.test(
       text,
     )
   ) {
@@ -99,7 +99,7 @@ export function discoveryFacts(
         ? "AI evaluation and feedback"
         : /recommend/i.test(text)
           ? "AI recommendations"
-          : "Gemini assistant";
+          : "AI assistant";
   }
   if (/\b(?:no|without)\s+(?:payments?|checkout|subscriptions?)\b/i.test(text))
     facts.payments = "No payments for now";

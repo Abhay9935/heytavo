@@ -1,4 +1,4 @@
-import { PromptRefiner } from "../ai/GeminiTools";
+import { PromptRefiner } from "../ai/TavoTools";
 import { useEffect, useState } from 'react';
 import type { ScreenId } from '../../types/blueprint';
 import { storage } from '../../utils/browserStorage';

@@ -1,11 +1,13 @@
 import '../../styles/workspace-tools.css';
-import GradientText from '../bits/GradientText';
-import SpotlightCard from '../bits/SpotlightCard';
+import '../../styles/mentor.css';
+import { MentorAnswer, MentorMark, MentorModelPicker, type MentorSource } from '../ai/MentorControls';
+import { planningBlueprint } from '../../project/productPlan';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Send,
+  ArrowUp, Square, ChevronDown, FolderOpen, LayoutTemplate, Database, MessageCircle, Terminal,
+  GraduationCap, MoreHorizontal, LockKeyhole, LoaderCircle,
   Copy,
   Sparkles,
   Bug,
@@ -17,11 +19,9 @@ import {
   Paperclip,
   X,
   ArrowUpRight,
-  ListChecks,
 } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
-import { DevMentorLogoIcon } from '../brand/DevMentorLogo';
 import { recordActivity, recordErrorActivity } from '../../utils/activityStore';
 import {
   getAiConversation,
@@ -29,7 +29,7 @@ import {
   type PersistedAiMessage,
 } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
-import { ChatHandoff, GeminiPicker, geminiError } from '../ai/GeminiTools';
+import { ChatHandoff, tavoError } from '../ai/TavoTools';
 import { defaultMentorModel, mentorBrief, mentorModels, type MentorModel } from '../../project/mentorModels';
 import { copyTextSafely } from '../../utils/copyText';
 import { DeviceMentor } from '../../services/deviceMentor';
@@ -52,13 +52,18 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   });
   const [cloudMessages, setMessages] = useState<ChatMessage[]>([]);
   const [deviceMessages, setDeviceMessages] = useState<ChatMessage[]>([]);
-  const [provider, setProvider] = useState<'gemini' | 'linked' | 'device'>('gemini');
+  const [provider, setProvider] = useState<MentorSource>('gemini');
   const onDevice = provider === 'device';
   const linked = provider === 'linked';
-  const [model, setModel] = useState<MentorModel>(defaultMentorModel);
+  const [model, setModel] = useState<MentorModel>(() => {
+    const saved = storage.getItem('heytavo_mentor_model');
+    return saved && Object.hasOwn(mentorModels, saved) ? saved as MentorModel : defaultMentorModel;
+  });
+  const [moreIdeas, setMoreIdeas] = useState(false);
+  const [readingFile, setReadingFile] = useState(false);
   const [geminiMessages, setGeminiMessages] = useState<ChatMessage[]>([]);
   const [geminiFailure, setGeminiFailure] = useState('');
-  const [copyStatus, setCopyStatus] = useState('');
+  const [feedback, setFeedback] = useState('');
   const [attachmentError, setAttachmentError] = useState('');
   const geminiRequest = useRef<AbortController | null>(null);
   const [deviceStatus, setDeviceStatus] = useState('');
@@ -84,7 +89,10 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   const conversationRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const log = conversationRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    const last = log.lastElementChild;
+    // Show the beginning of a long answer instead of skipping to its end.
+    log.scrollTop = last instanceof HTMLElement && last.clientHeight > log.clientHeight ? last.offsetTop : log.scrollHeight;
   }, [messages, loading, historyLoading]);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -104,7 +112,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         if (active) setMessages(items);
       })
       .catch((error) => {
-        if (active) setHistoryError(userFacingError(error, 'Could not load HeyTavo history.'));
+        if (active) setHistoryError(userFacingError(error, 'Could not load linked chat history.'));
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
@@ -117,7 +125,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   const persistMessages = (next: ChatMessage[]) => {
     if (!user?.uid) return;
     saveAiConversation(user.uid, project.id, next.slice(-40)).catch((error) =>
-      setHistoryError(userFacingError(error, 'HeyTavo history could not be saved.')),
+      setHistoryError(userFacingError(error, 'linked chat history could not be saved.')),
     );
   };
 
@@ -147,7 +155,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     const controller = new AbortController();
     geminiRequest.current = controller;
     setGeminiFailure('');
-    setCopyStatus('');
+    setFeedback('');
     setLoading(true);
     const pending: ChatMessage = { role: 'user', text };
     setGeminiMessages([...geminiMessages, pending]);
@@ -164,7 +172,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       if (screenshot) { setImageDataUrl(undefined); setImageName(''); }
     } catch (error) {
       setGeminiMessages(geminiMessages);
-      setGeminiFailure(controller.signal.aborted ? 'Stopped. Your draft is unchanged.' : geminiError(error));
+      if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
+      else setGeminiFailure(tavoError(error));
     } finally {
       geminiRequest.current = null;
       setLoading(false);
@@ -180,6 +189,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     const controller = new AbortController();
     deviceRequest.current = controller;
     setDeviceError('');
+    setFeedback('');
     setLoading(true);
     const userMessage: ChatMessage = { role: 'user', text: message.trim() };
     setDeviceMessages([...deviceMessages, userMessage]);
@@ -199,8 +209,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       setQuestion(current => current === message ? '' : current);
     } catch {
       setDeviceMessages(deviceMessages);
-      setDeviceError(controller.signal.aborted ? 'Stopped. Your question is still here.' :
-        'The model could not finish. Check your download and available memory, then retry. Your question is still here.');
+      if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');
+      else setDeviceError('The model could not finish. Check your download and available memory, then retry. Your question is still here.');
     } finally {
       deviceRequest.current = null;
       setLoading(false);
@@ -258,7 +268,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       if (user?.uid)
         recordActivity(user.uid, {
           type: 'ai',
-          title: 'HeyTavo guidance received',
+          title: 'Tavo AI guidance received',
           detail: text.slice(0, 180),
           projectId: project.id,
           screen: 'ai_copilot',
@@ -266,7 +276,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         });
     } catch (error: any) {
       setMessages(messages);
-      const message = userFacingError(error, 'HeyTavo could not answer. Please retry.');
+      const message = userFacingError(error, 'Tavo AI could not answer. Please retry.');
       setHistoryError(message);
       setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
       if (user?.uid)
@@ -283,12 +293,19 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
 
   const handleImage = (file?: File) => {
     setAttachmentError('');
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file || loading || readingFile || onDevice) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setAttachmentError('Choose a PNG, JPEG or WebP screenshot.');
+      return;
+    }
     if (file.size > 2.5 * 1024 * 1024) {
       setAttachmentError('Please upload an image smaller than 2.5 MB.');
       return;
     }
     const reader = new FileReader();
+    setReadingFile(true);
+    reader.onloadend = () => setReadingFile(false);
+    reader.onerror = () => setAttachmentError('Could not open this screenshot. Choose another image.');
     reader.onload = () => {
       setImageDataUrl(String(reader.result));
       setImageName(file.name);
@@ -296,7 +313,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     reader.readAsDataURL(file);
   };
 
-  const projectEvidence = buildMentorProjectEvidence(project, user?.uid);
+  const projectEvidence = React.useMemo(() => buildMentorProjectEvidence(project, user?.uid), [project, user?.uid]);
   const contextFacts = [
     `Goal: ${project.appIdea}`,
     `Frontend: ${project.blueprint.overview.recommendedStack.frontend}`,
@@ -306,32 +323,34 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     `AI feature: ${project.needsAI ? 'Required by project brief' : 'Optional / not required'}`,
   ];
 
-  const firstScreen = project.blueprint.pages.find(p => p.path !== '/login');
-  const firstApi = project.blueprint.backend.endpoints[0];
-  const firstTable = project.blueprint.database.tables[0];
+  const blueprint = React.useMemo(() => planningBlueprint(project), [project]);
+  const page = blueprint.productPlan?.pages.find(p => p.route !== '/login');
+  const firstScreen = page ? { name: page.name, path: page.route } : blueprint.pages.find(p => p.path !== '/login');
+  const tables = blueprint.database.tables;
+  const firstTable = tables.find(t => !/^(profiles|users|workspaces|memberships|ai_runs)$/.test(t.name)) || tables[0];
+  const firstApi = blueprint.backend.endpoints.find(e => firstTable && e.path.split('/').includes(firstTable.name)) || blueprint.backend.endpoints[0];
   const workflows = [
     {
-      icon: WandSparkles,
-      label: 'Write a frontend prompt',
+      icon: LayoutTemplate, label: 'Frontend prompt', detail: firstScreen?.name || 'Main screen',
       prompt: `Write a ready-to-paste implementation prompt for ${firstScreen ? firstScreen.name + ' (' + firstScreen.path + ')' : 'the main screen'}. Trace the main action, empty and failure states, mobile layout and keyboard checks.`,
     },
     ...(firstApi ? [{
-      icon: Code2, label: 'Write an API prompt',
+      icon: Code2, label: 'API prompt', detail: firstApi.method + ' ' + firstApi.path,
       prompt: `Write a build prompt for ${firstApi.method} ${firstApi.path}. Include an example contract, input validation, permissions and a test for each important failure.`,
     }] : []),
     ...(firstTable ? [{
-      icon: BookOpen, label: 'Write a database prompt',
+      icon: Database, label: 'Database prompt', detail: firstTable.name,
       prompt: `Write a migration prompt for ${firstTable.name} with field constraints, queries, indexes, access checks, test fixtures and a safe rollback for my database engine.`,
     }] : []),
     {
       icon: WandSparkles,
-      label: 'Plan a feature',
+      label: 'Plan a feature', detail: 'Scope the next change',
       prompt:
         'I want to add a feature to this project. Ask me what feature I want, then guide me one safe step at a time. Do not dump the full implementation until you understand the requirement.',
     },
     {
       icon: Bug,
-      label: 'Debug an error',
+      label: 'Debug an error', detail: 'Find the cause and test a fix',
       prompt:
         'Help me debug an error. Ask me to paste the exact error first, then explain it in beginner language before suggesting changes.',
     },
@@ -361,250 +380,175 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
     },
   ];
 
-  const starters = (
-    <div className="tool-chat-ideas">
-      {workflows.map(({ icon: Icon, label, prompt }) => (
-        <SpotlightCard key={label} spotlightColor="#9876ff">
-          <button
-            disabled={loading || (linked && historyLoading)}
-            onClick={() => {
-              setQuestion((current) => (current.trim() ? current + '\n' + prompt : prompt));
-              inputRef.current?.focus();
-            }}
-          >
-            <Icon size={18} />
-            {label}
-            <ArrowUpRight size={15} />
-          </button>
-        </SpotlightCard>
-      ))}
-    </div>
-  );
+  const pending = loading || readingFile || (linked && historyLoading);
+  const limit = onDevice ? 4000 : linked ? 8000 : 30000;
+  const tooLong = question.length > limit;
+  const hasChat = messages.length > 0;
+  const ready = !pending && !tooLong && (!linked || !!selection) && (!!question.trim() || !!imageDataUrl);
+  const failure = linked ? historyError : onDevice ? deviceError : geminiFailure;
+  const modeOptions = [
+    { id: 'guided', label: 'Guided', icon: GraduationCap, hint: 'Step-by-step explanations with checks' },
+    { id: 'normal', label: 'Standard', icon: MessageCircle, hint: 'Concise answers with examples' },
+    { id: 'expert', label: 'Expert', icon: Terminal, hint: 'Implementation details and tradeoffs' },
+  ] as const;
+  const resetFeedback = () => {
+    setFeedback('');
+    setGeminiFailure('');
+    setDeviceError('');
+    setAttachmentError('');
+  };
+  const insertIdea = (text: string) => {
+    resetFeedback();
+    setQuestion(current => current.trim() ? current + '\n' + text : text);
+    setMoreIdeas(false);
+    requestAnimationFrame(() => {
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+      input?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const starter = ({ icon: Icon, label, detail, prompt }: typeof workflows[number]) =>
+    <button type="button" key={label} disabled={pending} onClick={() => insertIdea(prompt)}>
+      <Icon size={17} aria-hidden="true" />
+      <span>{label}{detail && <small title={detail}>{detail}</small>}</span>
+      <ArrowUpRight size={15} aria-hidden="true" />
+    </button>;
+
   return (
-    <div className="workspace-tool tool-chat">
-      <header className="tool-heading">
-        <h1>
-          <DevMentorLogoIcon className="size-8" />
-          HeyTavo
-        </h1>
-        <div className="tool-options" role="group" aria-label="Response mode">
-          {(['guided', 'normal', 'expert'] as const).map((item) => (
-            <button
-              key={item}
-              onClick={() => changeMode(item)}
-              aria-pressed={mode === item}
-              className="capitalize"
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </header>
-      <details className="tool-chat-context">
-        <summary>
-          <ListChecks size={18} className="shrink-0 text-ui-accent" />
-          Project context <strong className="text-ui-body truncate">{project.title}</strong>
-        </summary>
-        <ul className="grid sm:grid-cols-2 gap-3 mt-4">
-          {contextFacts.map((fact) => (
-            <li key={fact}>{fact}</li>
-          ))}
-          {projectEvidence.repository && (
-            <li>Repository: {projectEvidence.repository.findings.length} prioritized findings</li>
-          )}
-          <li>
-            QA: {projectEvidence.qa.failed} failed and {projectEvidence.qa.passed} passed checks
-          </li>
-          <li>
-            Deployment: {projectEvidence.deployment.verified}/{projectEvidence.deployment.totalChecks}{' '}
-            verified
-          </li>
-        </ul>
-      </details>
-      {linked && historyLoading ? (
-        <p role="status">Loading your conversation…</p>
-      ) : messages.length === 0 ? (
-        <>
-          <div className="tool-chat-welcome">
-            <Sparkles className="text-ui-accent mx-auto" size={32} />
-            <h2>
-              Hi, I’m{' '}
-              <GradientText colors={['var(--ui-accent)', 'var(--ui-accent-secondary)', 'var(--ui-accent)']}>
-                HeyTavo.
-              </GradientText>
-            </h2>
-            <p>What would you like to work on today?</p>
+    <div className={'mentor-page' + (hasChat ? ' has-chat' : '')}>
+      <div className="mentor-head">
+        <details className="mentor-context">
+          <summary aria-label={'Project context for ' + project.title}>
+            <FolderOpen size={17} /><strong>{project.title}</strong><ChevronDown size={15} />
+          </summary>
+          <div>
+            <h2>Project context</h2>
+            <p>{project.title}</p>
+            <ul>{contextFacts.map(fact => <li key={fact}>{fact}</li>)}
+              {projectEvidence.repository && <li>Repository findings · {projectEvidence.repository.findings.length}</li>}
+              <li>Tests · {projectEvidence.qa.failed} failed, {projectEvidence.qa.passed} passed</li>
+              <li>Deployment checks · {projectEvidence.deployment.verified} of {projectEvidence.deployment.totalChecks} verified</li>
+            </ul>
           </div>
-          {starters}
-        </>
-      ) : (
-        <>
-          <div
-            ref={conversationRef}
-            className="tool-chat-log"
-            role="log"
-            aria-label="Conversation"
-            tabIndex={0}
-          >
-            {messages.map((message, index) => (
-              <div key={index} className={message.role === 'user' ? 'tool-chat-user' : ''}>
-                {message.role === 'assistant' && (
-                  <strong className="text-ui-accent text-xs flex items-center gap-2 mb-1">
-                    <Sparkles size={14} /> {onDevice ? 'Qwen · On this device' : linked ? message.model || 'HeyTavo' : mentorModels[message.model as MentorModel] || 'Gemini'}
-                  </strong>
-                )}
-                {message.text}
-                {message.role === 'assistant' && <div className="mt-3">
-                  <button type="button" className="tool-button" onClick={async () =>
-                    setCopyStatus(await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.')}>
-                    <Copy size={14} /> Copy answer
-                  </button>
-                </div>}
-              </div>
-            ))}
-            {loading && (
-              <div className="flex items-start gap-2 text-ui-muted whitespace-pre-wrap">
-                <Sparkles size={16} className="animate-pulse" />
-                {onDevice ? deviceStatus : 'HeyTavo is thinking…'}
-              </div>
-            )}
-          </div>
-          <details>
-            <summary className="text-sm text-ui-muted mb-2">Guided workflows</summary>
-            {starters}
-          </details>
-        </>
-      )}
-      {attachmentError && <p role="alert">{attachmentError}</p>}
-      {copyStatus && <p role="status" className="text-sm text-ui-muted">{copyStatus}</p>}
-      {provider === 'gemini' && geminiFailure && <div className="tool-card text-sm">
-        <p role="alert">{geminiFailure}</p>
-      </div>}
-      {onDevice && deviceError && <p role="status" className="text-sm text-ui-muted">{deviceError}</p>}
-      {linked && historyError && (
-        <div role="alert" className="rounded-xl bg-ui-danger-tint p-3 text-sm text-ui-danger">
-          {historyError}
-          {connectionError && <> Choose another model below or <a className="underline" href="/?screen=models">reconnect in Models</a>.</>}
+        </details>
+        <div className="mentor-modes" role="group" aria-label="Response style">
+          {modeOptions.map(({id, label, icon: Icon, hint}) =>
+            <button key={id} aria-pressed={mode === id} title={hint} onClick={() => changeMode(id)}>
+              <Icon size={15} aria-hidden="true" />{label}
+            </button>)}
         </div>
-      )}
-      <form
-        className="tool-card tool-chat-compose"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (onDevice) {
-            void sendOnDevice(question);
-            return;
-          }
-          if (!linked) {
-            void sendGemini(question, imageDataUrl);
-            return;
-          }
-          if (loading || historyLoading || !selection) return;
-          void sendRequest(question, imageDataUrl);
-        }}
-      >
-        <div role="group" aria-label="Mentor model" className="tool-options mb-2">
-          {(['gemini', 'linked', 'device'] as const).map(id => (
-            <button key={id} type="button" aria-pressed={provider === id}
-              disabled={loading || (id === 'device' && !!imageDataUrl)}
-              onClick={() => {
-                if (id === provider) return;
-                if (onDevice) device.close();
-                if (id === 'linked') { setHistoryLoading(!!user?.uid); setSelection(null); }
-                setCopyStatus('');
-                setGeminiFailure('');
+      </div>
+      <div className="mentor-desk">
+        {linked && historyLoading ? <p role="status">Loading your conversation…</p> :
+          !hasChat ? <div className="mentor-welcome">
+            <MentorMark />
+            <h1>What can I help you <em>build?</em></h1>
+            <p>{modeOptions.find(item => item.id === mode)?.hint} for your project.</p>
+          </div> :
+          <div ref={conversationRef} className="mentor-log" role="log" aria-label="Conversation" tabIndex={0}>
+            <h1 className="sr-only">Tavo AI conversation</h1>
+            {messages.map((message, index) => message.role === 'user'
+              ? <div className="mentor-mine" key={index}>{message.text}</div>
+              : <article key={index} className="mentor-reply">
+                <header><Sparkles size={16} />{onDevice ? 'Qwen · On this device' : linked ? message.model || 'Linked model'
+                  : mentorModels[message.model as MentorModel] || 'Tavo AI'}</header>
+                <MentorAnswer text={message.text} />
+                <button type="button" onClick={async () => setFeedback(
+                  await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.'
+                )}><Copy size={14} /> Copy answer</button>
+              </article>)}
+            {loading && <div className="mentor-thinking" role="status">
+              <LoaderCircle className="motion-safe:animate-spin" size={16} />{onDevice ? deviceStatus || 'Starting the model…' : 'Thinking…'}
+            </div>}
+          </div>}
+        {(failure || attachmentError) && <div role="alert" className="mentor-alert">
+          {attachmentError || failure}
+          {!attachmentError && linked && connectionError && <> <a href="/?screen=models">Reconnect in Models</a></>}
+        </div>}
+        {feedback && <p role="status" className="mentor-feedback">{feedback}</p>}
+        {linked && <div className="mentor-linked">
+          <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading}
+            missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
+        </div>}
+        {onDevice && <p className="mentor-device">Qwen2.5 Coder 0.5B · Text only. Your first message downloads about 670 MB from Hugging Face and HeyTavo unless cached.</p>}
+        <form className="mentor-compose" onSubmit={event => {
+          event.preventDefault();
+          if (!ready) return;
+          if (onDevice) void sendOnDevice(question);
+          else if (linked) void sendRequest(question, imageDataUrl);
+          else void sendGemini(question, imageDataUrl);
+        }}>
+          {imageDataUrl && <div className="mentor-attachment">
+            <img src={imageDataUrl} alt="Attached screenshot" />
+            <span>{imageName}</span>
+            <button type="button" aria-label="Remove screenshot" disabled={loading}
+              onClick={() => { setImageDataUrl(undefined); setImageName(''); setAttachmentError(''); }}><X size={16} /></button>
+          </div>}
+          <textarea ref={inputRef} rows={2} aria-label="Message Tavo AI" aria-describedby="mentor-disclosure"
+            value={question} placeholder="Ask Tavo AI about your project…"
+            onChange={event => { setQuestion(event.target.value); resetFeedback(); }}
+            onPaste={event => {
+              const file = event.clipboardData.files[0];
+              if (file && !onDevice && !loading) { event.preventDefault(); handleImage(file); }
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !event.repeat) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
+            onChange={event => { handleImage(event.target.files?.[0]); event.target.value = ''; }} />
+          <div className="mentor-toolbar">
+            {!onDevice && <button className="mentor-attach" type="button" aria-label="Attach screenshot" title="Attach screenshot · PNG, JPEG or WebP"
+              onClick={() => fileRef.current?.click()} disabled={loading || readingFile}>
+              <Paperclip size={18} />
+            </button>}
+            <MentorModelPicker source={provider} model={model} busy={loading || readingFile} attached={!!imageDataUrl}
+              select={(id, next) => {
+                if (id !== provider && onDevice) device.close();
+                if (id === 'linked' && !linked) { setHistoryLoading(!!user?.uid); setSelection(null); }
+                resetFeedback();
                 setProvider(id);
-              }}>
-              {{ gemini: 'Gemini', linked: 'Linked model', device: 'On-device Mentor' }[id]}
-            </button>
-          ))}
-        </div>
-        {provider === 'gemini' ? (
-          <div className="gemini-actions">
-            <GeminiPicker model={model} change={next => { setModel(next); setGeminiFailure(''); }} disabled={loading} />
-            <span className="text-xs text-ui-muted">No download · Free tier subject to quota</span>
+                setModel(next);
+                storage.setItem('heytavo_mentor_model', next);
+              }} />
+            <span className="mentor-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
+            {loading && !linked
+              ? <button key="stop" className="mentor-send" type="button" title="Stop response" aria-label="Stop response"
+                  onClick={event => {
+                    // A fast abort can restore the submit button during this same click.
+                    event.preventDefault();
+                    (onDevice ? deviceRequest : geminiRequest).current?.abort();
+                  }}><Square size={15} fill="currentColor" /></button>
+              : <button key="send" className="mentor-send" type="submit" title="Send message (Enter)" disabled={!ready} aria-label="Send message">
+                  <ArrowUp size={21} strokeWidth={2.5} />
+                </button>}
           </div>
-        ) : onDevice ? (
-          <p className="text-xs text-ui-muted">
-            Qwen2.5 Coder 0.5B · Text only. Sending starts a download of about 670 MB from Hugging Face and this site unless cached. Use Wi-Fi and a device with enough free memory.
-          </p>
-        ) : <WorkspaceModelPicker key="linked" value={selection} onChange={setSelection} disabled={loading}
-          missingRouteHint="Linked models are offline here. Choose Gemini above to ask without a model download." />}
-        {linked && imageDataUrl && <span className="text-xs text-ui-muted">Remove the screenshot to use the text-only on-device model.</span>}
-        {imageDataUrl && (
-          <div className="flex items-center gap-3 rounded-xl bg-ui-inset p-2">
-            <img src={imageDataUrl} alt="Attached screenshot" className="size-12 rounded-lg object-cover" />
-            <span className="flex-1 text-xs truncate">{imageName}</span>
-            <button
-              type="button"
-              aria-label="Remove screenshot"
-              disabled={loading}
-              onClick={() => {
-                setImageDataUrl(undefined);
-                setImageName('');
-              }}
-              className="p-2"
-            >
-              <X size={16} />
+        </form>
+        {tooLong && <p role="alert" className="mentor-alert">Remove {(question.length - limit).toLocaleString()} characters to send with this model.</p>}
+        <div id="mentor-disclosure" className="mentor-privacy">
+          {provider === 'gemini' ? <details>
+            <summary><LockKeyhole size={13} /><span>Google may use your inputs to improve its models. <strong>Data &amp; limits</strong></span><ChevronDown size={13} /></summary>
+            <p>Tavo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
+          </details> : onDevice
+            ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
+            : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}
+        </div>
+        {provider === 'gemini' && !!question.trim() && !loading &&
+          <ChatHandoff text={mentorBrief(project, question, blueprint)} expanded={!!geminiFailure} />}
+        <div className="mentor-ideas">
+          {!hasChat && <div className="mentor-starters">{workflows.slice(0, 3).map(starter)}</div>}
+          <div className="mentor-quick">
+            {workflows.slice(hasChat ? 0 : 3, moreIdeas ? undefined : hasChat ? 0 : 5).map(starter)}
+            <button type="button" aria-expanded={moreIdeas} onClick={() => setMoreIdeas(!moreIdeas)}>
+              <MoreHorizontal size={16} />{moreIdeas ? 'Show fewer' : hasChat ? 'Prompt ideas' : 'More ideas'}
             </button>
           </div>
-        )}
-        <textarea
-          ref={inputRef}
-          rows={2}
-          aria-label="Message HeyTavo"
-          value={question}
-          onChange={(e) => { setQuestion(e.target.value); setCopyStatus(''); }}
-          placeholder="Tell HeyTavo what you are trying to do…"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            handleImage(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <div className="tool-actions">
-          {provider === 'gemini' && loading && <button type="button" className="tool-button" onClick={() => geminiRequest.current?.abort()}>Stop</button>}
-          {onDevice && loading && <button type="button" className="tool-button" onClick={() => deviceRequest.current?.abort()}>Stop</button>}
-          {!onDevice && <button
-            className="tool-button"
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            aria-label="Attach screenshot"
-            disabled={loading}
-          >
-            <Paperclip size={16} />
-            <span className="hidden sm:inline">Attach screenshot</span>
-          </button>}
-          <span className="ml-auto text-xs text-ui-muted hidden md:inline">Shift + Enter for a new line</span>
-          <button
-            className="tool-button tool-primary ml-auto md:ml-2"
-            disabled={loading || (linked && (historyLoading || !selection)) || (!question.trim() && !imageDataUrl)}
-            aria-label="Send message"
-          >
-            {onDevice ? 'Send on device' : linked ? 'Send' : 'Send to Gemini'} <Send size={16} />
-          </button>
         </div>
-      </form>
-      {provider === 'gemini' && !!question.trim() && !loading &&
-        <ChatHandoff text={mentorBrief(project, question)} expanded={!!geminiFailure} />}
-      <p className="text-center text-xs text-ui-muted">
-        {provider === 'gemini'
-          ? 'Sending shares your message, attachment, project plan and recent Gemini chat with Google. Free-tier data may be used to improve models. Exclude private data. This chat clears when you leave Mentor.'
-          : onDevice
-          ? 'This conversation stays on this device until you leave Mentor. Check suggestions before applying them.'
-          : 'The selected connection receives your message, screenshot, and project context. Conversations are saved to your account.'}
-      </p>
+      </div>
     </div>
   );
 };

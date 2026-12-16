@@ -1,4 +1,4 @@
-import { PromptRefiner } from "../ai/GeminiTools";
+import { PromptRefiner } from "../ai/TavoTools";
 import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, Circle, LayoutDashboard, ListChecks } from "lucide-react";
 import { GuideHeading } from "./GuideHeading";

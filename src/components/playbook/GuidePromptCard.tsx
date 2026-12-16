@@ -1,4 +1,4 @@
-import { PromptRefiner } from "../ai/GeminiTools";
+import { PromptRefiner } from "../ai/TavoTools";
 import React, { useState } from "react";
 import { Copy } from "lucide-react";
 import type { GuidePrompt } from "../../project/implementationGuide";

@@ -1,3 +1,4 @@
+import { aiToolLabel } from '../../project/aiToolLabel';
 import { useEffect, useMemo, useState } from 'react';
 import { TerminalSquare, Copy, Check, Save, Sparkles } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
@@ -7,7 +8,7 @@ import { copyTextSafely } from '../../utils/copyText';
 import { userFacingError } from '../../utils/userFacingError';
 import { getProductPlan } from '../../project/productPlan';
 import { guidedPrompt, projectPrompt, type PromptArea } from '../../project/promptBrief';
-import { PromptRefiner } from '../ai/GeminiTools';
+import { PromptRefiner } from '../ai/TavoTools';
 
 const tasks = {
   coding: 'Code / refactor', frontend: 'Frontend / components', backend: 'Backend / API',
@@ -16,7 +17,7 @@ const tasks = {
   debug: 'Debug / fix', security: 'Security review', testing: 'Tests / QA', deployment: 'Deployment / release',
 } satisfies Partial<Record<PromptArea, string>>;
 type Task = keyof typeof tasks;
-const tools = ['Codex', 'Cursor', 'Claude Code', 'GitHub Copilot', 'Windsurf', 'ChatGPT', 'Gemini', 'Claude', 'HeyTavo', 'Lovable', 'v0'];
+const tools = ['Codex', 'Cursor', 'Claude Code', 'GitHub Copilot', 'Windsurf', 'ChatGPT', 'Tavo AI', 'Claude', 'Lovable', 'v0'];
 type Draft = Omit<SavedPromptContract, 'id'>;
 const field = 'mt-1.5 w-full rounded-xl bg-ui-inset border border-ui-line px-3 py-2.5 text-sm text-ui-ink';
 const button = 'rounded-lg border border-ui-line px-3 py-2 text-xs font-semibold text-ui-body inline-flex items-center gap-2 hover:bg-ui-hover disabled:opacity-50';
@@ -101,7 +102,7 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
   return <div className="min-w-0 w-full max-w-7xl mx-auto pt-4 pb-14 space-y-5">
     <header>
       <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-ui-ink"><TerminalSquare className="size-5 text-ui-accent" /> Prompt Studio</h2>
-      <p className="mt-1 text-sm text-ui-muted">Build a prompt from your blueprint instantly. You can refine the draft with Gemini before saving.</p>
+      <p className="mt-1 text-sm text-ui-muted">Build a prompt from your blueprint instantly. You can refine the draft with Tavo AI before saving.</p>
     </header>
     {error && <div role="alert" className="rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">{error}{' '}
       <button className="underline" onClick={() => { setError(''); setLoadAttempt(value => value + 1); }}>Retry loading prompts</button>
@@ -165,7 +166,7 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
       {historyLoading ? <p role="status" className="mt-3 text-sm text-ui-muted">Loading saved prompts…</p> :
         history.length ? <div className="grid md:grid-cols-2 gap-3 mt-4">{history.map(row =>
           <button key={row.id} disabled={saving} className={button + ' flex-col items-start text-left'} onClick={() => show(row)}>
-            <strong className="[overflow-wrap:anywhere]">{row.title}</strong><span>{row.targetTool} · {row.category}</span>
+            <strong className="[overflow-wrap:anywhere]">{row.title}</strong><span>{aiToolLabel(row.targetTool)} · {row.category}</span>
           </button>)}</div> : <p className="mt-3 text-sm text-ui-muted">Generate a prompt and choose Save to keep it here.</p>}
     </section>
     {!!project.blueprint.promptGenerator?.length && <section className="rounded-2xl border border-ui-line bg-ui-panel p-5">
@@ -177,7 +178,7 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
             title: item.title, category: item.category, targetTool: item.targetTool,
             prompt: linked ? guidedPrompt(project, plan, linked) : item.promptContent,
           })}>
-            <strong>{linked?.title || item.title}</strong><span>{item.category} · {item.targetTool}</span>
+            <strong>{linked?.title || (item.title === 'Gemini Integration Prompt' ? aiToolLabel(item.title) : item.title)}</strong><span>{item.category} · {aiToolLabel(item.targetTool)}</span>
           </button>;
         })}
       </div>

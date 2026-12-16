@@ -71,7 +71,7 @@ export async function runJourneyChecks(page: Page, base: string) {
   await page.evaluate(() => sessionStorage.setItem('__audit_intake_retry', 'once'));
   await click(page, 'WhatsApp');
   await click(page, 'Continue without AI');
-  await page.getByRole('button', { name: 'Try Gemini again' }).waitFor();
+  await page.getByRole('button', { name: 'Try Tavo AI again' }).waitFor();
   await click(page, 'View my blueprint');
   const sheet = page.getByRole('dialog', { name: 'Project Blueprint' });
   await sheet.getByRole('button', { name: 'Book on WhatsApp', exact: true }).click();

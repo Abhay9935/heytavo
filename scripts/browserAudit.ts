@@ -52,8 +52,12 @@ const server = await createServer(mergeConfig(config.config, {
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
       export async function askCloudMentor(request){
+        if(window.__AUDIT_PENDING_MENTOR__) return new Promise((_, reject) => {
+          request.signal.throwIfAborted();
+          request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
+        });
         if(window.__AUDIT_GEMINI_QUOTA__) throw Object.assign(new Error('private fixture error'), { status: 429 });
-        return { text: 'Mentor fixture for ' + request.project.title, model: request.model };
+        return { text: 'Mentor fixture for ' + request.project.title + '\\n\\n**Check the route** with a published case study.\\n' + String.fromCharCode(96).repeat(3) + 'ts\\nconst path = "/work/field-notes";\\n' + String.fromCharCode(96).repeat(3), model: request.model };
       }
       export async function refineWithGemini(draft, model, signal){
         if(window.__AUDIT_GEMINI_QUOTA__) throw Object.assign(new Error('private fixture error'), { status: 429 });
@@ -169,8 +173,8 @@ async function qualityFlows(page: Page) {
   await page.getByText('Engineering tasks', { exact: true }).click();
   await page.getByText('Owner access experiment',{exact:true}).waitFor();
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
-  await page.getByRole('button',{name:'Send to HeyTavo Chat',exact:true}).first().click();await ready(page,'ai_copilot');
-  assert.ok(await page.getByPlaceholder('Tell HeyTavo what you are trying to do…').inputValue().then(value=>value.includes('Audit output A')));
+  await page.getByRole('button',{name:'Send to Tavo AI',exact:true}).first().click();await ready(page,'ai_copilot');
+  assert.ok(await page.getByPlaceholder('Ask Tavo AI about your project…').inputValue().then(value=>value.includes('Audit output A')));
   await page.goto(`${base}/?screen=ai_lab`);await ready(page,'ai_lab');await page.getByRole('tab',{name:'AI experiments',exact:true}).click();
   await page.getByRole('button',{name:'Convert to Feature',exact:true}).first().click();await ready(page,'feature_builder');
   assert.ok((await page.getByLabel('Feature request', { exact: true }).inputValue()).includes('Audit output A'));
@@ -350,7 +354,7 @@ try {
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
       assert.deepEqual((await primaryNav.locator('.rail-row [data-screen-link]').allTextContents()).map(label => label.trim()),
-        ['Dashboard', 'Workspaces', 'Blueprints', 'HeyTavo', 'Roadmap', 'Deploy', 'Models', 'Settings']);
+        ['Dashboard', 'Workspaces', 'Blueprints', 'Tavo AI', 'Roadmap', 'Deploy', 'Models', 'Settings']);
       const links = await page.locator('.rail-row [data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
@@ -435,7 +439,7 @@ try {
       await page.reload(); await ready(page, 'project_overview');
       await page.getByRole('heading', { name: 'Audit Beta', exact: true }).waitFor();
       await page.goto(`${base}/?screen=ai_copilot`); await ready(page, 'ai_copilot');
-      await page.getByText(/Hi, I’m HeyTavo/).waitFor();
+      await page.getByText(/What can I help you build/).waitFor();
       assert.match(await page.title(), /^HeyTavo/);
       // Phone drawer, notification popover and export controls remain reachable.
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');

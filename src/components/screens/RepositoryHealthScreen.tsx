@@ -388,7 +388,7 @@ export const RepositoryHealthScreen: React.FC<{
                         onClick={() => sendFinding(f, 'ai_copilot')}
                         className="px-3 py-2 rounded-xl border border-ui-accent/25 text-[13px] text-ui-accent"
                       >
-                        Ask HeyTavo
+                        Ask Tavo AI
                       </button>
                       <button
                         onClick={() => sendFinding(f, 'feature_builder')}

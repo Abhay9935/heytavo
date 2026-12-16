@@ -64,7 +64,7 @@ export function discoveryRecommendations(draft: DiscoveryDraft): ToolDecision[] 
       ? [
           {
             area: 'AI',
-            name: 'Gemini / Google AI Studio',
+            name: 'Tavo AI / Google AI Studio',
             reason: `Prototype ${d.aiCapabilities.join(', ')} with the content and goals from your brief.`,
             tradeoff: d.aiCapabilities.some((c) => /rag|search/i.test(c))
               ? 'Retrieval needs an ingestion pipeline, citations, access checks and protection against prompt injection.'
@@ -505,7 +505,7 @@ export function discoveryArchitecture(draft: DiscoveryDraft) {
         'Validate inputs and outputs, restrict context to authorized content, bound usage and redact secrets.',
       neverDoThis: 'Never expose a model key in VITE_ or NEXT_PUBLIC_ variables.',
       codeGood: 'await serverModel.generate(validatedInput);',
-      codeBad: 'const key = import.meta.env.VITE_GEMINI_API_KEY;',
+      codeBad: 'const key = import.meta.env.VITE_GOOGLE_API_KEY;',
       explanation: `The ${d.aiCapabilities.join(', ')} feature needs a trusted model boundary and safe error behavior.`,
     });
   const firstFeature = featureList[0];

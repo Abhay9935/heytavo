@@ -35,6 +35,7 @@ import type {
   ToolSelections,
 } from "../types/projectRequirements";
 import { classifyProduct, requirementsFromProject, requirementId } from "./requirements";
+import { aiToolLabel } from "./aiToolLabel";
 import { recommendTools } from "./toolCatalog";
 
 const unique = (items: string[]) => [...new Set(items.filter(Boolean))];
@@ -1441,7 +1442,13 @@ function coreProductPlan(project: Project): ProductPlan {
     }).filter(
       (d) => !saved.decisions.some((old) => old.category === d.category),
     );
-    const decisions = [...saved.decisions, ...additions];
+    const displayTool = (tool: ToolDecision["selected"]) => {
+      const name = aiToolLabel(tool.name);
+      return name === tool.name ? tool : { ...tool, name };
+    };
+    const decisions = [...saved.decisions, ...additions].map(d => ({
+      ...d, selected: displayTool(d.selected), alternatives: d.alternatives.map(displayTool),
+    }));
     const tasks = saved.tasks.some((t) => t.id === "product_design")
       ? saved.tasks
       : [
@@ -1513,7 +1520,7 @@ function coreProductPlan(project: Project): ProductPlan {
     ai: [
       [/openai|gpt/i, "openai"],
       [/anthropic|claude/i, "anthropic"],
-      [/gemini/i, "gemini"],
+      [/gemini|tavo ai|google ai/i, "gemini"],
       [/bedrock/i, "bedrock"],
       [/ollama/i, "ollama"],
       [/azure/i, "azure-ai"],
@@ -1648,7 +1655,7 @@ export function productEnvironment(
           ? "AWS_ROLE_ARN"
           : provider.id === "azure-ai"
             ? "AZURE_AI_ENDPOINT_AND_CREDENTIAL"
-            : `${provider.id.toUpperCase()}_API_KEY`,
+            : provider.id === "gemini" ? "GOOGLE_API_KEY" : `${provider.id.toUpperCase()}_API_KEY`,
       "server_secret",
       `${provider.name} trusted configuration; prefer managed identity where supported`,
     );

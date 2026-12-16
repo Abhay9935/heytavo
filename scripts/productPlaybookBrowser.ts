@@ -138,7 +138,7 @@ export async function runProductPlaybookChecks(page: Page, base: string) {
   await page.getByRole("button", { name: "I’m stuck", exact: true }).click();
   await page.locator('main[data-screen="ai_copilot"]').waitFor();
   const prompt = await page
-    .getByPlaceholder("Tell HeyTavo what you are trying to do…")
+    .getByPlaceholder("Ask Tavo AI about your project…")
     .inputValue();
   for (const part of [
     "CURRENT TASK",

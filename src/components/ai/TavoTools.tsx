@@ -3,32 +3,32 @@ import { Copy, ExternalLink, Sparkles } from 'lucide-react';
 import { defaultMentorModel, mentorModels, rewriteInstruction, type MentorModel } from '../../project/mentorModels';
 import { describeAIFailure } from '../../utils/aiFailure';
 import { copyTextSafely } from '../../utils/copyText';
-import '../../styles/gemini-tools.css';
+import '../../styles/tavo-tools.css';
 
-export function GeminiPicker({ model, change, disabled }: {
+export function TavoPicker({ model, change, disabled }: {
   model: MentorModel;
   change: (model: MentorModel) => void;
   disabled: boolean;
 }) {
-  return <select className="gemini-model" aria-label="Gemini model" value={model} disabled={disabled}
+  return <select className="tavo-model" aria-label="Tavo AI model" value={model} disabled={disabled}
     onChange={event => change(event.target.value as MentorModel)}>
     {Object.entries(mentorModels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
   </select>;
 }
 
-export function geminiError(error: unknown) {
+export function tavoError(error: unknown) {
   const failure = describeAIFailure(error);
   if (failure.kind === 'app-check') return 'Firebase could not verify this site. The owner can check the reCAPTCHA domain settings. Your draft is still available.';
-  if (failure.kind === 'quota') return 'Gemini has reached its request limit. Try again later.';
-  if (failure.kind === 'model') return 'This model is unavailable. Choose another Gemini model and retry.';
-  if (failure.kind === 'response') return 'Gemini did not return a complete answer. Try a narrower request.';
-  if (failure.kind === 'input') return 'Gemini could not read this input. Shorten it and retry.';
-  return failure.message.replace('before tutoring can answer', 'before Gemini can answer');
+  if (failure.kind === 'quota') return 'Tavo AI has reached its request limit. Try again later.';
+  if (failure.kind === 'model') return 'This model is unavailable. Choose another Tavo AI model and retry.';
+  if (failure.kind === 'response') return 'Tavo AI did not return a complete answer. Try a narrower request.';
+  if (failure.kind === 'input') return 'Tavo AI could not read this input. Shorten it and retry.';
+  return failure.message.replace('before tutoring can answer', 'before Tavo AI can answer');
 }
 
 const chatSites = [
   ['ChatGPT', 'https://chatgpt.com/'],
-  ['Gemini', 'https://gemini.google.com/app'],
+  ['Google AI chat', 'https://gemini.google.com/app'],
   ['Claude', 'https://claude.ai/new'],
 ];
 
@@ -47,7 +47,7 @@ export function ChatHandoff({ text, rewrite = false, expanded = false }: {
     {open && <>
       <p>Review the text, copy it, then paste it in your preferred chat. No attachments or messages are sent automatically. Each service has its own limits.</p>
       <textarea aria-label="Text to copy into another chat" readOnly rows={5} value={prompt} onFocus={event => event.target.select()} />
-      <div className="gemini-actions">
+      <div className="tavo-actions">
         <button className="tool-button" type="button" onClick={async () => {
           setNotice(await copyTextSafely(prompt) ? 'Copied. Paste the text in your chosen chat.' : 'Select the text above and copy it manually.');
         }}><Copy size={15} />{rewrite ? 'Copy rewrite request' : 'Copy with project context'}</button>
@@ -89,7 +89,7 @@ function Rewrite({ draft, onApply, disabled }: Props) {
     } catch (error) {
       setFailed(!controller.signal.aborted);
       setNotice(controller.signal.aborted ? 'Stopped. Your draft is unchanged.' :
-        geminiError(error) + ' You can still copy the original prompt.');
+        tavoError(error) + ' You can still copy the original prompt.');
     } finally {
       request.current = null;
       setBusy(false);
@@ -101,7 +101,7 @@ function Rewrite({ draft, onApply, disabled }: Props) {
     {result ? <>
       <strong>{mentorModels[model]} · Review the rewrite</strong>
       <pre tabIndex={0}>{result}</pre>
-      <div className="gemini-actions">
+      <div className="tavo-actions">
         {onApply && <button type="button" disabled={disabled} onClick={() => onApply(result)}>Use rewrite</button>}
         <button type="button" onClick={async () => setNotice(await copyTextSafely(result) ? 'Rewrite copied.' : 'Select and copy the rewrite above.')}>
           <Copy size={15} /> Copy rewrite
@@ -109,14 +109,14 @@ function Rewrite({ draft, onApply, disabled }: Props) {
         <button type="button" onClick={() => { setResult(''); setNotice(''); }}>Keep original</button>
       </div>
     </> : <>
-      <div className="gemini-actions">
-        <GeminiPicker model={model} change={value => { setModel(value); setNotice(''); }} disabled={busy || !!disabled} />
+      <div className="tavo-actions">
+        <TavoPicker model={model} change={value => { setModel(value); setNotice(''); }} disabled={busy || !!disabled} />
         {busy ? <button type="button" onClick={() => request.current?.abort()}>Stop</button> :
-          <button type="button" className="gemini-improve" onClick={refine} disabled={disabled || draft.length > 30000}>
-            <Sparkles size={16} /> Improve with Gemini
+          <button type="button" className="tavo-improve" onClick={refine} disabled={disabled || draft.length > 30000}>
+            <Sparkles size={16} /> Improve with Tavo AI
           </button>}
       </div>
-      <small>{draft.length > 30000 ? 'Shorten this prompt to 30,000 characters to use Gemini.' :
+      <small>{draft.length > 30000 ? 'Shorten this prompt to 30,000 characters to use Tavo AI.' :
         'Improving sends this prompt to Google. Free-tier inputs may be used to improve models. Leave out private data.'}</small>
     </>}
     {(busy || notice) && <div role="status">{busy ? 'Rewriting your prompt…' : notice}</div>}

@@ -292,7 +292,7 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
         name: 'Google AI Studio',
         category: 'ui_scaffolding',
         badge: 'Best for Rapid Prototyping',
-        bestFor: 'Turning a product idea into a working Gemini-powered web prototype and iterating on UI flows quickly.',
+        bestFor: 'Turning a product idea into a working AI-powered web prototype and iterating on UI flows quickly.',
         beginnerFriendliness: 5,
         pricingInfo: 'Free-tier access is available for supported HeyTavo models and quotas.',
         howToStart: [
@@ -321,12 +321,12 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       },
       {
         id: 'tool_gemini',
-        name: 'HeyTavo',
+        name: 'Tavo AI',
         category: 'chat_reasoning',
         badge: 'Best for Planning & Explanations',
         bestFor: 'Product architecture, beginner explanations, debugging analysis, test planning, and security-review reasoning.',
         beginnerFriendliness: 5,
-        pricingInfo: 'Use the HeyTavo surface/model available to your Google account and quota.',
+        pricingInfo: 'Tavo AI cloud models have free usage limits.',
         howToStart: [
           'Describe the project and the exact decision you need help with.',
           'Ask for a structured answer or JSON when another tool will consume the output.',
@@ -364,7 +364,7 @@ CREATE INDEX idx_items_user_status ON items(user_id, status);`
       {
         id: 'gen_p2',
         category: 'Database & Schema',
-        targetTool: 'HeyTavo',
+        targetTool: 'Tavo AI',
         title: 'Design Firebase Data Model & Access Rules',
         contextSummary: 'Plans Cloud Firestore collections, ownership fields, indexes, and authorization rules.',
         promptContent: `Act as a Firebase data architect for ${cleanTitle}. The product idea is: "${idea}". Design the smallest Cloud Firestore data model that supports the required user flows. Include collections, field types, document ownership, required composite indexes, Firebase Authentication assumptions, Security Rules logic, and example documents. Explain each decision for a beginner.`

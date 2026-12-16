@@ -7,8 +7,13 @@ import { implementationProjects } from './implementationFixtures';
 import { implementationGuide } from '../src/project/implementationGuide';
 import { applyProductPlan, getProductPlan } from '../src/project/productPlan';
 import { projectPrompt, guidedPrompt } from '../src/project/promptBrief';
+import { aiToolLabel } from '../src/project/aiToolLabel';
 import { defaultMentorModel, mentorBrief, mentorModels } from '../src/project/mentorModels';
 
+assert.equal(aiToolLabel('Gemini / Google AI Studio'), 'Tavo AI / Google AI Studio');
+assert.equal(aiToolLabel('Gemini API'), 'Google AI API');
+assert.equal(aiToolLabel('Firebase Authentication + Gemini Code Assist'), 'Firebase Authentication + Google coding assistant');
+assert.ok(Object.values(mentorModels).every(name => name.startsWith('Tavo AI ')));
 const [portfolio, learning, shop] = implementationProjects();
 for (const area of ['backend', 'database', 'authentication', 'ai'] as const) {
   const excluded = implementationGuide(portfolio, area);

@@ -1,11 +1,11 @@
-.gemini-actions {
+.tavo-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .6rem;
 }
-.gemini-actions .gemini-model,
-.prompt-refiner .gemini-actions button {
+.tavo-actions .tavo-model,
+.prompt-refiner .tavo-actions button {
   max-width: 100%;
   min-width: 0;
   display: inline-flex;
@@ -34,7 +34,7 @@
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
-.gemini-actions .gemini-model { width: auto; }
+.tavo-actions .tavo-model { width: auto; }
 .implementation-prompt > .product-code { max-height: 28rem; }
 .prompt-refiner small,
 .prompt-refiner [role="status"] {
@@ -42,12 +42,12 @@
   line-height: 1.6;
   font-size: .78rem;
 }
-.prompt-refiner .gemini-actions .gemini-improve {
+.prompt-refiner .tavo-actions .tavo-improve {
   color: var(--ui-accent);
   background: var(--ui-accent-tint);
   font-weight: 650;
 }
-.prompt-refiner .gemini-actions button:hover { border-color: var(--ui-accent); }
+.prompt-refiner .tavo-actions button:hover { border-color: var(--ui-accent); }
 .prompt-refiner pre {
   padding: 1rem;
   background: var(--ui-inset);

@@ -229,7 +229,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         setRetry(answer);
         const issue = describeAIFailure(cause);
         setError(issue.kind === 'app-check'
-          ? 'Firebase could not verify this site for Gemini. Your reply is still here. Continue without AI to build a plan from your answers.'
+          ? 'Firebase could not verify this site for Tavo AI. Your reply is still here. Continue without AI to build a plan from your answers.'
           : 'HeyTavo couldn’t answer this turn. Your reply is still here.');
       }
     } finally {
@@ -457,7 +457,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           {help && <p className="intake-help" role="status">{help}</p>}
           {proposed && <div className="intake-proposal"><strong>Suggested change</strong><p>{proposed.text}</p><button type="button" onClick={acceptProposal}>Accept change</button><button type="button" onClick={() => setProposed(null)}>Keep current plan</button></div>}
           {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => { setLocalDraftId(draft.id); void send(retry, true); }}>Continue without AI</button></div>}</div>}
-          {planningLocally && <p className="intake-help">Planning from your answers. <button type="button" onClick={() => setLocalDraftId('')}>Try Gemini again</button></p>}
+          {planningLocally && <p className="intake-help">Planning from your answers. <button type="button" onClick={() => setLocalDraftId('')}>Try Tavo AI again</button></p>}
           <label htmlFor="discovery-answer">Your reply</label>
           <div className="intake-input-row"><textarea rows={2} ref={composer} value={input} maxLength={4000} id="discovery-answer" placeholder="Tell HeyTavo in your own words…" readOnly={pending}
             onChange={(event) => { setInput(event.target.value); setError(''); setRetry(''); }}
