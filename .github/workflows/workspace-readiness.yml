@@ -43,10 +43,13 @@ jobs:
               'iam.serviceAccounts.actAs', 'iam.serviceAccounts.create', 'serviceusage.services.enable',
               'storage.buckets.create', 'artifactregistry.repositories.create',
               'resourcemanager.projects.setIamPolicy', 'firebasehosting.sites.update',
+              'recaptchaenterprise.keys.get', 'recaptchaenterprise.keys.update',
           ]
           result = session.post(f'https://cloudresourcemanager.googleapis.com/v1/projects/{project}:testIamPermissions',
                                 json={'permissions': permissions},timeout=20)
           result.raise_for_status()
           print('Deployment permissions:', sorted(result.json().get('permissions', [])))
+          billing = session.get(f'https://cloudbilling.googleapis.com/v1/projects/{project}/billingInfo', timeout=15)
+          print('Billing linked:', billing.json().get('billingEnabled', 'unknown') if billing.ok else 'unavailable')
           PYTHON
-          gcloud services list --enabled --project="$PROJECT" --format='value(config.name)' | grep -E '^(compute|run|secretmanager|firestore|artifactregistry|cloudbuild|iam|cloudbilling)\.'
+          gcloud services list --enabled --project="$PROJECT" --format='value(config.name)' | grep -E '^(compute|run|secretmanager|firestore|firebasevertexai|firebaseai|generativelanguage|recaptchaenterprise|artifactregistry|cloudbuild|iam|cloudbilling)\.'
