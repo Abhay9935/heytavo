@@ -25,6 +25,12 @@ export const requirementId = (value: string) =>
     .replace(/^_|_$/g, "")
     .slice(0, 70) || "item";
 export function classifyProduct(text: string): ProductDomain {
+  // A student's role alone says nothing about the product they need.
+  if (
+    /\b(?:equipment|instruments?|microscopes?|labs?|rooms?|desks?|courts?)\b/i.test(text) &&
+    /\b(?:book(?:ings?)?|reserve[ds]?|reserving|reservations?)\b/i.test(text) &&
+    !/\b(?:no|without|exclude)\s+(?:\w+\s+){0,2}(?:bookings?|reservations?)\b/i.test(text)
+  ) return "booking";
   if (/food|restaurant|delivery|takeaway/i.test(text)) return "delivery";
   if (
     /project management|task management|kanban|milestone|team task/i.test(text)
@@ -36,12 +42,12 @@ export function classifyProduct(text: string): ProductDomain {
     )
   )
     return "commerce";
-  if (/research|literature|citation|paper|scientific|rag/i.test(text))
+  if (/research|literature|citation|paper|scientific|\brag\b/i.test(text))
     return "research";
   if (/collaborat|shared whiteboard|team chat|co.edit/i.test(text))
     return "collaboration";
   if (
-    /placement|education|learn|study|student|course|interview|practice/i.test(
+    /placement|education|learn|study|course|interview|practice|quiz|lesson/i.test(
       text,
     )
   )

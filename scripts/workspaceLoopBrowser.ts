@@ -228,6 +228,10 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   await studio.getByRole('button', { name: 'Generate Prompt Contract' }).click();
   const original = await studio.locator('pre').filter({ hasText: title }).innerText();
   const editor = studio.locator('section').filter({ hasText: 'Code / refactor: ' + title }).first();
+  await editor.locator('.chat-handoff summary').click();
+  const rewrite = await editor.getByLabel('Text to copy into another chat').inputValue();
+  assert.ok(rewrite.includes('DRAFT TO IMPROVE') && rewrite.endsWith(original));
+  await editor.getByRole('button', { name: 'Copy rewrite request' }).waitFor();
   await editor.getByLabel('Gemini model').selectOption('gemini-4-hydrogen');
   await editor.getByRole('button', { name: 'Improve with Gemini' }).click();
   await editor.getByRole('button', { name: 'Use rewrite' }).click();
@@ -271,11 +275,18 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   await page.getByRole('alert').filter({ hasText: 'request limit' }).waitFor();
   assert.equal(await composer.inputValue(), draft);
   assert.equal(await page.getByText('private fixture error').count(), 0);
+  const handoff = page.locator('.chat-handoff');
+  await handoff.getByRole('button', { name: 'Copy with project context' }).waitFor();
+  const handoffText = await handoff.getByLabel('Text to copy into another chat').inputValue();
+  assert.ok(handoffText.includes('Studio North') && handoffText.includes(title));
+  assert.deepEqual(await handoff.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+    ['https://chatgpt.com/', 'https://gemini.google.com/app', 'https://claude.ai/new']);
   await page.evaluate(() => Reflect.set(window, '__AUDIT_GEMINI_QUOTA__', false));
   await gemini.selectOption('gemini-4-hydrogen');
   await submit.click();
   await page.getByText(/Mentor fixture for Studio North/).waitFor();
   assert.equal(await composer.inputValue(), '');
+  assert.equal(await handoff.count(), 0);
   assert.equal(workspaceRequests, 1);
   assert.equal(await page.getByText(/670 MB/).count(), 0);
   await composer.fill(draft);

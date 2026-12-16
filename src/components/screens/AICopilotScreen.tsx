@@ -29,7 +29,7 @@ import {
   type PersistedAiMessage,
 } from '../../firebase/aiConversationService';
 import { buildMentorProjectEvidence } from '../../utils/mentorContext';
-import { GeminiPicker, geminiError } from '../ai/GeminiTools';
+import { ChatHandoff, GeminiPicker, geminiError } from '../ai/GeminiTools';
 import { defaultMentorModel, mentorBrief, mentorModels, type MentorModel } from '../../project/mentorModels';
 import { copyTextSafely } from '../../utils/copyText';
 import { DeviceMentor } from '../../services/deviceMentor';
@@ -479,14 +479,6 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       {copyStatus && <p role="status" className="text-sm text-ui-muted">{copyStatus}</p>}
       {provider === 'gemini' && geminiFailure && <div className="tool-card text-sm">
         <p role="alert">{geminiFailure}</p>
-        {question.trim() && <details className="mt-2">
-          <summary>Use the text prompt in another AI chat</summary>
-          <pre className="my-3 whitespace-pre-wrap">{mentorBrief(project, question)}</pre>
-          <button type="button" className="tool-button" onClick={async () => setCopyStatus(
-            await copyTextSafely(mentorBrief(project, question)) ? 'Prompt copied.' : 'Select the text and copy manually.')}>
-            <Copy size={14} /> Copy with project context
-          </button>
-        </details>}
       </div>}
       {onDevice && deviceError && <p role="status" className="text-sm text-ui-muted">{deviceError}</p>}
       {linked && historyError && (
@@ -604,6 +596,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
           </button>
         </div>
       </form>
+      {provider === 'gemini' && !!question.trim() && !loading &&
+        <ChatHandoff text={mentorBrief(project, question)} expanded={!!geminiFailure} />}
       <p className="text-center text-xs text-ui-muted">
         {provider === 'gemini'
           ? 'Sending shares your message, attachment, project plan and recent Gemini chat with Google. Free-tier data may be used to improve models. Exclude private data. This chat clears when you leave Mentor.'

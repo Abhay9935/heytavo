@@ -6,10 +6,10 @@ import {verifyAppForAI} from './appVerification';
 import { getAI, getGenerativeModel, GoogleAIBackend, type Part } from 'firebase/ai';
 import type { Project } from '../types/blueprint';
 import { app } from './config';
-import { mentorBrief, mentorModels, rewriteInstruction, type MentorModel } from '../project/mentorModels';
+import { defaultMentorModel, mentorBrief, mentorModels, rewriteInstruction, type MentorModel } from '../project/mentorModels';
 
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-3.6-flash';
+const FALLBACK_MODEL = defaultMentorModel;
 
 export type MentorRequest = {
   message: string;

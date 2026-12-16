@@ -34,7 +34,7 @@ import type {
   ToolDecision,
   ToolSelections,
 } from "../types/projectRequirements";
-import { requirementsFromProject, requirementId } from "./requirements";
+import { classifyProduct, requirementsFromProject, requirementId } from "./requirements";
 import { recommendTools } from "./toolCatalog";
 
 const unique = (items: string[]) => [...new Set(items.filter(Boolean))];
@@ -48,6 +48,10 @@ const toolId = (decisions: ToolDecision[], category: ToolCategory) =>
 const names = (r: ProjectRequirements) => r.mustHaveFeatures.map((f) => f.name);
 const context = (r: ProjectRequirements) =>
   `${r.idea} ${names(r).join(" ")} ${r.coreUserJourney.map((s) => s.label).join(" ")}`;
+
+const needsReview = (r: ProjectRequirements) =>
+  /\b(?:approv(?:e|es|als?)|review requests?|decline|reject)\b/i.test(context(r)) &&
+  !/\b(?:no|without) (?:staff )?approval/i.test(context(r));
 
 /** Suggested implementation contracts, not claims about an already built application. */
 export function productPages(
@@ -92,6 +96,26 @@ export function productPages(
         ["Background", "Contact links", "Availability note"],
         [],
         ["Open email client", "Open professional profile"],
+      );
+  } else if (r.domain === "booking") {
+    const resource = /equipment|instrument|microscope/i.test(text) ? "Equipment" : /room/i.test(text) ? "Room" : "Resource";
+    const review = needsReview(r);
+    add(
+      resource + " availability", "/availability",
+      "Find an available time and " + (review ? "request approval without promising a confirmed booking" : "reserve it once"),
+      [resource + " list", "Time slot picker", "Local time zone", "Availability conflict"],
+      [resource, "Start time", "End time"],
+      ["Check availability", review ? "Request reservation" : "Reserve slot"],
+    );
+    add(
+      "My reservations", "/reservations", "Show the current user's booking times and latest status",
+      ["Reservation list", "Status", "Time range"], ["Date filter"], ["View reservation"],
+    );
+    if (review)
+      add(
+        "Reservation requests", "/approvals", "Review pending reservations and prevent overlapping approvals",
+        ["Pending requests", "Resource schedule", "Decision feedback"],
+        ["Request filter"], ["Review request", "Approve", "Decline"],
       );
   } else if (r.domain === "education") {
     add(
@@ -282,6 +306,8 @@ export function productPages(
     const login = route === "/login",
       publicPage = r.domain === "portfolio" || route === "/browse" || login;
     const data = r.dataRequirements.map((d) => d.name);
+    const reviewer = r.userRoles.find(u => /staff|manager|admin|owner|approver/i.test(u.name));
+    const pageRole = route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
     return {
       id: `page_${requirementId(name)}`,
       name,
@@ -293,7 +319,7 @@ export function productPages(
             .filter((u) => /admin|owner|seller|vendor|restaurant/i.test(u.name))
             .map((u) => u.name)
             .join(", ") || role
-        : role,
+        : pageRole,
       authRequired: r.authentication.required && !publicPage,
       components,
       fields,
@@ -327,8 +353,10 @@ export function productPages(
         "Phone: one content column with reachable primary actions; tablet: adaptive panels; desktop: navigation and main workspace. Tables scroll within a labeled container.",
       accessibility: r.designPreferences.accessibility,
       acceptanceCriteria: [
-        `${role} can ${actions[0]?.toLowerCase() || "use this view"} using the keyboard.`,
+        `${pageRole} can ${actions[0]?.toLowerCase() || "use this view"} using the keyboard.`,
         `${route} has a meaningful empty state and a recoverable error state.`,
+        ...(route === "/availability" ? ["If the slot becomes unavailable before submit, keep the selections and show fresh alternatives."] : []),
+        ...(route === "/approvals" ? ["Only authorized reviewers may decide. Refresh a stale request before attempting a second decision."] : []),
         ...r.successCriteria.slice(0, 2),
       ],
     };
@@ -617,6 +645,7 @@ export function featureSpecifications(
 }
 
 function retainedDomainContracts(r: ProjectRequirements) {
+  if (r.domain === "booking") return;
   const draft = newDiscovery();
   draft.answers = {
     idea: r.idea,
@@ -704,7 +733,18 @@ export function productTables(r: ProjectRequirements): DbTable[] {
       ["role", "string", "Allowed role; only an owner can grant privileges"],
     ]);
   }
-  if (["commerce", "delivery"].includes(r.domain)) {
+  if (r.domain === "booking") {
+    add("resources", "One individually reservable item or space per record", [
+      ["name", "string", "Display name for this item or space"],
+      ["active", "boolean", "Whether new reservations are allowed"],
+    ]);
+    add("reservations", "Time interval for one resource, with ownership set by the server", [
+      ["resource_id", "string", "Reference to the selected resource"],
+      ["starts_at", "timestamp", "Inclusive start in UTC"],
+      ["ends_at", "timestamp", "Exclusive end in UTC, strictly after the start"],
+      ["status", "string", needsReview(r) ? "Pending until approved or declined" : "Confirmed only after a successful allocation"],
+    ]);
+  } else if (["commerce", "delivery"].includes(r.domain)) {
     add("catalog_items", "Items available for an authorized seller to offer", [
       ["name", "string", "Public item title"],
       ["description", "string", "Plain-text item description"],
@@ -1354,8 +1394,42 @@ export function getProductPlan(
   const base = coreProductPlan(project);
   return includeFeatureTasks ? withApprovedFeatureTasks(project, base) : base;
 }
+// Earlier versions treated the word “students” as a learning product. Only
+// correct that generated template in memory. Leave the stored project alone.
+export function planningBlueprint(project: Project): Blueprint {
+  const b = project.blueprint;
+  const plan = b.productPlan;
+  if (plan?.requirements?.domain !== "education" ||
+      classifyProduct(plan.requirements.idea) !== "booking" || !isProductPlan(plan) ||
+      !plan.pages.some(p => p.id === "page_learning_dashboard" && p.route === "/dashboard")) return b;
+  const requirements: ProjectRequirements = { ...plan.requirements, domain: "booking" };
+  const { decisions } = plan;
+  const generated = productPages(requirements, decisions);
+  const pages = [...generated, ...plan.pages.filter(p =>
+    !["page_learning_dashboard", "page_learning_workspace", "page_practice_feedback", "page_progress"].includes(p.id) &&
+    !generated.some(g => g.route === p.route))];
+  const contracts = productContracts(requirements, decisions);
+  const replacements = buildTasks(requirements, decisions, pages, contracts.tables, plan.tasks);
+  const tasks = plan.tasks.map(t => replacements.find(n => n.id === t.id) || t);
+  const obsolete = new Set(["learning_goals", "learning_sessions", "practice_attempts"]);
+  const keepTables = b.database.tables.filter(t => !obsolete.has(t.name));
+  const tables = [...keepTables, ...contracts.tables.filter(t => !keepTables.some(k => k.name === t.name))];
+  const keepEndpoints = b.backend.endpoints.filter(e => !e.path.split("/").some(part => obsolete.has(part)));
+  const endpoints = [...keepEndpoints, ...contracts.endpoints.filter(e =>
+    !keepEndpoints.some(k => k.path === e.path && k.method === e.method))];
+  const relationships = [
+    ...b.database.relationships.filter(link => !obsolete.has(link.fromTable) && !obsolete.has(link.toTable)),
+    ...contracts.relationships.filter(link => link.fromTable === "reservations"),
+  ];
+  return {
+    ...b,
+    productPlan: { ...plan, requirements, pages, tasks, dashboard: dashboardConfig(requirements) },
+    database: { ...b.database, tables, relationships },
+    backend: { ...b.backend, endpoints },
+  };
+}
 function coreProductPlan(project: Project): ProductPlan {
-  const saved = project.blueprint.productPlan;
+  const saved = planningBlueprint(project).productPlan;
   if (isProductPlan(saved)) {
     // Add newly introduced guidance without rewriting recorded requirements,
     // tool selections or completion. Reading a project never writes to Firestore.
@@ -1723,6 +1797,21 @@ export function productContracts(
           "409 stale version or invalid transition",
         ],
       });
+  }
+  if (r.domain === "booking") {
+    const review = needsReview(r);
+    for (const endpoint of endpoints.filter(e => e.id.endsWith("_reservations"))) {
+      if (endpoint.method === "POST") {
+        endpoint.requestPayload = JSON.stringify({ resource_id: "string", starts_at: "timestamp", ends_at: "timestamp" });
+        endpoint.summary = "Validate the active resource and interval. Derive ownership on the server. " +
+          (review ? "Create a pending request. Never accept approval from the caller." : "Confirm atomically only when the resource is available.");
+      } else if (endpoint.method === "PATCH" && review) {
+        endpoint.requestPayload = '{ decision: "approve" | "decline", expectedVersion: current record version }';
+        endpoint.summary = "Require a scoped reviewer. Decide a pending request once. Recheck overlap atomically on approval and return 409 for a conflict.";
+      } else if (endpoint.method === "GET") {
+        endpoint.summary = "List the caller’s own reservations" + (review ? " or the reviewer’s authorized queue" : "") + ". Share only unavailable intervals with other users.";
+      }
+    }
   }
   return { tables, endpoints, relationships };
 }

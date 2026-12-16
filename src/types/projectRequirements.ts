@@ -2,6 +2,7 @@ import type { BuildGuidancePhaseId, ScreenId } from "./blueprint";
 
 export type SkillLevel = "beginner" | "intermediate" | "advanced";
 export type ProductDomain =
+  | "booking"
   | "education"
   | "commerce"
   | "delivery"

@@ -5,7 +5,7 @@ import type {
   ToolCategory,
   ToolDecision,
 } from "../types/projectRequirements";
-import { getProductPlan, productEnvironment, toolName } from "./productPlan";
+import { getProductPlan, planningBlueprint, productEnvironment, toolName } from "./productPlan";
 import { frontendPagePath, serverLayout } from "./implementationPaths";
 import { projectPrompt } from "./promptBrief";
 import { designWorkflow } from "./designWorkflow";
@@ -185,8 +185,9 @@ export function implementationGuide(
   plan: ProductPlan = getProductPlan(project),
 ): ImplementationGuide {
   const r = plan.requirements,
-    b = project.blueprint,
+    b = planningBlueprint(project),
     info = areaInfo[area];
+  if (b !== project.blueprint) project = { ...project, blueprint: b };
   const tool = (category: ToolCategory, fallback = "Not required") =>
     toolName(plan.decisions, category, fallback);
   const choice = (category: ToolCategory) =>
@@ -199,7 +200,7 @@ export function implementationGuide(
   const entities = b.database.tables.map((t) => t.name).join(", ");
   const primaryEntity =
     b.database.tables.find(
-      (t) => !/(?:profiles|memberships|users|ai_runs)/i.test(t.name),
+      (t) => !/^(?:profiles|workspaces|memberships|users|ai_runs)$/i.test(t.name),
     ) || b.database.tables[0];
   const firstAction =
     primary?.buttons[0]?.label || r.coreUserJourney[0]?.label || r.primaryGoal;

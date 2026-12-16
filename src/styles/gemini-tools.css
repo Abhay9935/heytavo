@@ -60,3 +60,39 @@
   font-size: .8rem;
   line-height: 1.65;
 }
+.chat-handoff {
+  min-width: 0;
+  color: var(--ui-body);
+  font-size: .84rem;
+  line-height: 1.6;
+}
+.chat-handoff summary {
+  color: var(--ui-accent);
+  cursor: pointer;
+  font-weight: 600;
+}
+.chat-handoff p { margin: .6rem 0; color: var(--ui-muted); }
+.chat-handoff textarea {
+  display: block;
+  box-sizing: border-box;
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+  padding: .75rem;
+  color: var(--ui-body);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-inset);
+  border-radius: .65rem;
+  margin-bottom: .7rem;
+  font: .8rem/1.6 var(--font-mono);
+}
+.chat-handoff a {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 40px;
+  padding: 0 .25rem;
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

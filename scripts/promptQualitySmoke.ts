@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { newDiscovery } from '../src/components/discovery/discoveryEngine';
+import { projectFromDiscovery } from '../src/components/discovery/discoveryProject';
+import { classifyProduct } from '../src/project/requirements';
 import { implementationProjects } from './implementationFixtures';
 import { implementationGuide } from '../src/project/implementationGuide';
 import { applyProductPlan, getProductPlan } from '../src/project/productPlan';
@@ -13,6 +16,45 @@ for (const area of ['backend', 'database', 'authentication', 'ai'] as const) {
   assert.match(excluded.prompts[0].text, /outside the approved release/);
   assert.doesNotMatch(excluded.prompts[0].text, /IMPLEMENTATION|Suggested paths/);
 }
+const campus = newDiscovery();
+campus.details.title = 'Campus equipment bookings';
+campus.answers = {
+  idea: 'Build a simple campus equipment booking web app. Students reserve lab equipment and staff approve requests.',
+  features: 'Equipment availability, slot selection, staff approval, booking status',
+  users: 'Students and lab staff', roles: 'Students and lab staff',
+  permissions: 'Students see their own requests. Staff decide requests for their own lab.',
+  journey: 'Choose equipment and time → submit request → staff approve or decline → view status',
+  accounts: 'Email/password', data: 'Equipment, time slots, reservations', constraints: 'Free tier only',
+};
+const equipment = projectFromDiscovery(campus, 'fixture');
+const equipmentPlan = getProductPlan(equipment);
+assert.equal(equipmentPlan.requirements.domain, 'booking');
+assert.equal(classifyProduct('Study and practice quizzes for students'), 'education');
+assert.notEqual(classifyProduct('Students track rent and shared expenses'), 'education');
+assert.notEqual(classifyProduct('Lab equipment inventory only, no bookings'), 'booking');
+assert.equal(classifyProduct('Book a study room for two hours'), 'booking');
+const older = applyProductPlan(equipment, { ...equipmentPlan.requirements, domain: 'education' }, equipmentPlan.selections);
+assert.ok(older.blueprint.productPlan?.pages.some(page => page.name === 'Learning dashboard'));
+older.blueprint.roadmap[0].tasks[0].completed = true;
+for (const target of [equipment, older]) {
+  const before = JSON.stringify(target);
+  const screens = implementationGuide(target, 'frontend').prompts;
+  const api = implementationGuide(target, 'backend').prompts;
+  const tables = implementationGuide(target, 'database').prompts;
+  assert.match(screens.find(p => p.title.includes('/availability'))!.text, /refresh availability/);
+  assert.match(screens.find(p => p.title.includes('/approvals'))!.text, /lab staff · sign-in required/i);
+  const createBooking = api.find(p => p.title === 'POST /api/reservations')!.text;
+  assert.match(createBooking, /pending request/);
+  assert.doesNotMatch(createBooking.split('Input — ')[1].split('\n')[0], /status|owner_id/);
+  assert.match(api.find(p => p.title === 'PATCH /api/reservations/:id')!.text, /Recheck overlap atomically/);
+  const records = tables.find(p => p.title === 'Model reservations')!.text;
+  assert.match(records, /reservations.resource_id → resources.id/);
+  assert.match(records, /two simultaneous reservations/);
+  assert.doesNotMatch([...screens, ...api, ...tables].map(p => p.text).join(' ') + mentorBrief(target, 'What next?'),
+    /Learning dashboard|learning_goals|learning_sessions/);
+  assert.equal(JSON.stringify(target), before);
+}
+assert.equal(getProductPlan(older).tasks[0].completed, true);
 const plan = getProductPlan(shop);
 const page = plan.pages[0];
 const screen = implementationGuide(shop, 'frontend').prompts[1].text;

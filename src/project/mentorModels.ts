@@ -1,4 +1,5 @@
 import type { Project } from '../types/blueprint';
+import { planningBlueprint } from './productPlan';
 
 // Google AI backend only. These models support the Gemini Developer API
 // free tier on Spark. Keep requests explicit, with no paid overflow provider.
@@ -11,7 +12,7 @@ export type MentorModel = keyof typeof mentorModels;
 export const defaultMentorModel: MentorModel = 'gemini-3.8-flash';
 
 export function mentorBrief(project: Project, question: string) {
-  const { overview, productPlan, pages, database, backend } = project.blueprint;
+  const { overview, productPlan, pages, database, backend } = planningBlueprint(project);
   const r = productPlan?.requirements;
   const stack = productPlan?.decisions.map(d => d.selected.name) || Object.values(overview.recommendedStack);
   const context = [
@@ -20,7 +21,7 @@ export function mentorBrief(project: Project, question: string) {
     r && 'Release — ' + r.mustHaveFeatures.map(f => f.name).join(', '),
     r && 'Constraints — ' + r.technicalConstraints.join(' · '),
     r && 'Permissions — ' + r.userRoles.map(u => u.name + ' ' + u.permissions.join(', ')).join(' · '),
-    'Routes — ' + pages.slice(0, 15).map(p => p.name + ' ' + p.path).join(', '),
+    'Routes — ' + (productPlan?.pages?.map(p => p.name + ' ' + p.route) || pages.map(p => p.name + ' ' + p.path)).slice(0, 15).join(', '),
     backend.endpoints.length && 'Operations — ' + backend.endpoints.slice(0, 20).map(e => e.method + ' ' + e.path).join(', '),
     database.tables.length && 'Records — ' + database.tables.slice(0, 12).map(t => t.name + ' (' + t.fields.map(f => f.name).join(', ') + ')').join(', '),
   ].filter(Boolean).join('\n');

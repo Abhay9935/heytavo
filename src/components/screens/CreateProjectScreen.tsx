@@ -12,6 +12,7 @@ import { applyProductPlan } from '../../project/productPlan';
 import { requirementsFromDiscovery } from '../../project/requirements';
 import { milestoneList, projectLink, readJourney, withJourney } from '../../project/projectJourney';
 import { copyTextSafely } from '../../utils/copyText';
+import { describeAIFailure } from '../../utils/aiFailure';
 import { userFacingError } from '../../utils/userFacingError';
 import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
 import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
@@ -65,6 +66,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState('');
+  const [localDraftId, setLocalDraftId] = useState('');
+  const planningLocally = !!localDraftId && localDraftId === draft.id;
   const [help, setHelp] = useState('');
   const [asked, setAsked] = useState<PlanItem | null>(null);
   const [proposed, setProposed] = useState<PlanItem | null>(null);
@@ -201,7 +204,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       applyAnswer('Decide later', undefined, true);
       return;
     }
-    if (!isFirebaseConfigured || offline) {
+    if (!isFirebaseConfigured || offline || planningLocally) {
       applyAnswer(answer);
       return;
     }
@@ -221,10 +224,13 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         }),
       ]);
       if (!request.signal.aborted) applyAnswer(answer, result);
-    } catch {
+    } catch (cause) {
       if (controller.current === request) {
         setRetry(answer);
-        setError('HeyTavo couldn’t answer this turn. Your reply is still here.');
+        const issue = describeAIFailure(cause);
+        setError(issue.kind === 'app-check'
+          ? 'Firebase could not verify this site for Gemini. Your reply is still here. Continue without AI to build a plan from your answers.'
+          : 'HeyTavo couldn’t answer this turn. Your reply is still here.');
       }
     } finally {
       window.clearTimeout(timeout);
@@ -282,9 +288,11 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         const timer = window.setTimeout(() => request.abort(), turnTimeout);
         let raw: Record<string, unknown> | undefined;
         try {
-          const params = discoveryRequest(approved, reference?.dataUrl);
-          const result = await generateBlueprintWithFirebaseAI({ ...params, idea: params.idea || plan.goal, signal: request.signal });
-          if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
+          if (!planningLocally) {
+            const params = discoveryRequest(approved, reference?.dataUrl);
+            const result = await generateBlueprintWithFirebaseAI({ ...params, idea: params.idea || plan.goal, signal: request.signal });
+            if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
+          }
         } catch {
           // The persisted plan remains the source of truth when enrichment is unavailable.
         } finally {
@@ -448,7 +456,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           }}>{answer}</button>)}</div>}
           {help && <p className="intake-help" role="status">{help}</p>}
           {proposed && <div className="intake-proposal"><strong>Suggested change</strong><p>{proposed.text}</p><button type="button" onClick={acceptProposal}>Accept change</button><button type="button" onClick={() => setProposed(null)}>Keep current plan</button></div>}
-          {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => void send(retry, true)}>Continue with this answer</button></div>}</div>}
+          {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => { setLocalDraftId(draft.id); void send(retry, true); }}>Continue without AI</button></div>}</div>}
+          {planningLocally && <p className="intake-help">Planning from your answers. <button type="button" onClick={() => setLocalDraftId('')}>Try Gemini again</button></p>}
           <label htmlFor="discovery-answer">Your reply</label>
           <div className="intake-input-row"><textarea rows={2} ref={composer} value={input} maxLength={4000} id="discovery-answer" placeholder="Tell HeyTavo in your own words…" readOnly={pending}
             onChange={(event) => { setInput(event.target.value); setError(''); setRetry(''); }}

@@ -1,6 +1,7 @@
 import type { ApiEndpoint, DbTable, Project } from '../types/blueprint';
 import type { BuildTask, PageSpecification, ProductPlan } from '../types/projectRequirements';
 import type { ImplementationArea } from './implementationGuide';
+import { planningBlueprint } from './productPlan';
 
 export type PromptArea = ImplementationArea | 'architecture' | 'coding' | 'debug' | 'setup';
 type Focus = { page: PageSpecification } | { endpoint: ApiEndpoint } | { table: DbTable };
@@ -100,7 +101,7 @@ const scopes: Record<PromptArea, [string, string, string]> = {
 // replacing saved edits or duplicating the entire blueprint in every prompt.
 export function projectPrompt(project: Project, plan: ProductPlan, area: PromptArea, options: Options) {
   const r = plan.requirements;
-  const { backend, database } = project.blueprint;
+  const { backend, database } = planningBlueprint(project);
   const { focus, tool } = options;
   const selected = (category: string) => plan.decisions.find(item => item.category === category)?.selected;
   const [role, approach, proof] = scopes[area];
@@ -151,17 +152,27 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
   const tables = table ? [table] : database.tables;
   const operations = endpoint ? [endpoint] : backend.endpoints;
   const reading = endpoint?.method === 'GET';
-  const relevantOps = table ? backend.endpoints.filter(e => e.path.split('/').includes(table.name)) : backend.endpoints;
+  const relevantOps = table ? backend.endpoints.filter(e => e.path.split('/').includes(table.name))
+    : focus && ui && r.domain === 'booking' ? backend.endpoints.filter(e =>
+      e.method === 'GET' && ['/api/reservations', '/api/resources'].includes(e.path) ||
+      page?.route === '/availability' && e.method === 'POST' && e.path === '/api/reservations' ||
+      page?.route === '/approvals' && e.method === 'PATCH' && e.path === '/api/reservations/:id')
+    : backend.endpoints;
   const entity = table || (endpoint ? tables.find(t => endpoint.path.split('/').includes(t.name)) : undefined);
   const mutable = entity?.fields.find(field => !field.isPrimary && !field.isForeign && !/(_id|_at)$/.test(field.name));
   const selectedFields = entity?.fields.filter(f => !f.isNullable && !f.isPrimary && !f.isForeign) || [];
   const firstField = selectedFields.find(field => !/(_id|_at)$/.test(field.name));
   const operationScope = [r.idea, r.primaryGoal, ...r.mustHaveFeatures.map(f => f.name)].join(' ');
-  const capacityCase = /book(ing)?|reserv(e|ation)|appointment/i.test(operationScope) && /slot|reserv|equipment|availability|appointment/i.test(operationScope);
+  const capacityCase = r.domain === 'booking' || /book(ing)?|reserv(e|ation)|appointment/i.test(operationScope) && /slot|reserv|equipment|availability|appointment/i.test(operationScope);
   const orderCase = /checkout|place (an )?order|inventory/i.test(operationScope);
   const relevantEntity = entity?.name || endpoint?.path || '';
   const relevantPage = focus && 'page' in focus ? [page?.name, page?.purpose, ...page.buttons.map(b => b.label)].join(' ') : '';
-  const scenario = capacityCase && (!relevantEntity || /reserv|booking|slot|equipment|appointment/i.test(relevantEntity))
+  const reservation = r.domain === 'booking' && (!relevantEntity || /reservations/.test(relevantEntity));
+  const scenario = reservation && endpoint?.method === 'POST' && endpoint.summary.includes('pending request')
+    ? 'Request resource EQ-07 from 10:00 to 11:00 UTC. Return a pending request. Retry with the same request ID and verify only one request exists. Reject an end before the start and any client-supplied approval, with zero writes.'
+    : reservation && endpoint?.method !== 'DELETE'
+    ? 'For resource EQ-07, race two simultaneous reservations for 10:00–11:00 and 10:30–11:30 UTC on the same day. Check availability and commit the decision atomically. Only one can be confirmed. The loser gets a conflict. A new slot starting at 11:00 after a 10:00–11:00 booking must succeed.'
+    : capacityCase && endpoint?.method !== 'DELETE' && (!relevantEntity || /reserv|booking|slot|equipment|appointment/i.test(relevantEntity))
     ? 'For a time slot, confirm the capacity and time zone before coding. With one place remaining, simulate two simultaneous reservations. Verify the capacity cannot be exceeded and the unsuccessful user sees a recoverable conflict.'
     : orderCase && (!relevantEntity || /cart|order|product|catalog|inventory|payment/i.test(relevantEntity))
       && (!relevantPage || /cart|order|product|checkout|inventory/i.test(relevantPage))
@@ -178,6 +189,9 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     ]),
     db && section('DATA MODEL', [
       ...tables.map(schema),
+      reservation && 'Store times in UTC. Treat starts_at as inclusive and ends_at as exclusive. Reject empty or reversed intervals. An index on resource_id and time accelerates lookups but cannot by itself prevent overlapping bookings.',
+      reservation && engine === 'supabase' && 'Evaluate a partial PostgreSQL exclusion constraint on the resource and time range for confirmed bookings. Check extension support and existing overlaps before migration.',
+      reservation && engine === 'firestore' && 'Design a transaction using shared resource or slot documents so concurrent conflicting writes contend on the same document.',
       ...database.relationships.filter(link => !table || [link.fromTable, link.toTable].includes(table.name))
         .map(link => `${link.fromTable}.${link.fromField} → ${link.toTable}.${link.toField} (${link.type})`),
       ...r.dataRequirements.map(d => `${d.name} — ${d.private ? 'private' : 'public'} · ${d.owner} · ${d.retention}`),
@@ -189,12 +203,15 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     !ui && routes && 'Planned routes — ' + routes,
     !api && hasBackend && relevantOps.length > 0 && 'Service boundaries — ' + relevantOps.map(e => e.method + ' ' + e.path).join(', '),
     api && entity && schema(entity),
+    r.domain === 'booking' && !identity && plan.pages.some(p => p.route === '/approvals') &&
+      'Open decision — confirm how a trusted reviewer is identified. Do not implement a public approval action.',
     !db && data && tables.length > 0 && 'Records — ' + tables.map(t => t.name).join(', '),
     area === 'ai' && section('AI BEHAVIOR', r.aiRequirements.map(a => `${a.capability} — ${a.output}. ${a.validation}. ${a.fallback}`)),
     options.files?.length && 'Suggested paths to verify against the repository — ' + options.files.join(', '),
   ].filter(Boolean).join('\n\n');
   const criteria = section('ACCEPTANCE CHECKS', [
     ui && page && action && `On ${page.route}, as ${page.role}, choose “${action.label}”. Show how the user can tell the action worked. Check the outcome against this goal — ${page.userGoal}`,
+    ui && page?.route === '/availability' && 'Select EQ-07 and a time, then have another user take that slot before submit. Preserve the selection, refresh availability and offer another time without showing a false confirmation.',
     ui && page?.fields[0] && `Enter a valid value for “${page.fields[0]}”. Simulate a temporary failure. On retry the value must remain intact and no duplicate action may occur.`,
     endpoint && (reading
       ? `For GET ${endpoint.path}, test the first page, an empty result and an invalid filter. Assert that the read leaves data unchanged.`
