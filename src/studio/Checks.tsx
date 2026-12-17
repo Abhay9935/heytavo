@@ -1,14 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DraftFile } from './files';
 
+import { auth } from '../firebase/config';
+import { workspaceApiFetch } from '../services/workspaceTransport';
+
+export const hosted = Boolean(import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim());
+
 export async function stageRequest(path: string, body?: unknown, signal?: AbortSignal) {
+  const timeout = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(60000)])
+    : AbortSignal.timeout(15000);
+  if (hosted) {
+    if (!auth?.currentUser) throw new Error('Sign in and save this project to use the workspace.');
+    const token = await auth.currentUser.getIdToken();
+    const response = await workspaceApiFetch('/api/workspace/studio/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: timeout,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Workspace request failed.');
+    return data;
+  }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
+    throw new Error('The workspace server is not connected. You can still edit and export your files.');
   const response = await fetch('/api/staging/' + path, {
     method: body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', 'X-HeyTavo': 'studio' },
     body: body ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
     cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(10000),
+    signal: timeout,
   });
   if (!response.headers.get('content-type')?.includes('application/json'))
     throw new Error(
@@ -66,8 +90,10 @@ export function Checks({
     <details className="tool-card" open>
       <summary className="cursor-pointer font-bold">Staging · files and tests</summary>
       <p className="text-sm text-ui-muted my-2">
-        Send these files to your private staging server. Tests use Node 24 in an isolated container
-        without network access. Add a .test.mjs file to run tests. Keep secrets out of source files.
+        Send these files to{' '}
+        {hosted ? 'the workspace for this saved project' : 'your private staging server'}. Tests use Node
+        24 in an isolated container without network access. Add a .test.mjs file to run tests. Keep
+        secrets out of source files.
       </p>
       <div className="tool-actions">
         <button className="tool-button" disabled={busy} onClick={() => run('test')}>

@@ -1,0 +1,6 @@
+api.example.org {
+    request_body {
+        max_size 3700000
+    }
+    reverse_proxy 127.0.0.1:3001
+}

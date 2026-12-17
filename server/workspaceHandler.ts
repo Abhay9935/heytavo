@@ -1,4 +1,5 @@
-import { workspaceRunnerConfig } from './workspaceSandbox';
+import { handleWorkspaceStudio, studioConfigured } from './workspaceStudio';
+import { workspaceRunnerBlocker } from './workspaceSandbox';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleWorkspaceModelsRequest } from './workspaceModels';
 import { handleWorkspaceRunsRequest } from './workspaceRuns';
@@ -11,6 +12,16 @@ function reply(res: ServerResponse, status: number, code: string, error: string)
   res.end(JSON.stringify({ code, error }));
 }
 
+let runnerProbe: Promise<boolean> | undefined;
+let nextProbe=0;
+function runnerReady(){
+  if (process.env.WORKSPACE_MENTOR_ONLY==='true') return false;
+  if(!runnerProbe || Date.now()>=nextProbe) {
+    nextProbe=Date.now()+30000;
+    runnerProbe=workspaceRunnerBlocker().then(blocker=>!blocker).catch(()=>false);
+  }
+  return runnerProbe;
+}
 export async function handleWorkspaceRequest(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -39,9 +50,10 @@ export async function handleWorkspaceRequest(req: IncomingMessage, res: ServerRe
   const path = (req.url || '').split('?')[0];
   if (path === '/api/workspace/health' && req.method === 'GET') {
     res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify({ service: 'heytavo-workspace', runnerConfigured: !workspaceRunnerConfig().error }));
+    return res.end(JSON.stringify({ service: 'heytavo-workspace', runnerConfigured: await runnerReady(), studioConfigured: studioConfigured() }));
   }
   try {
+    if (path.startsWith('/api/workspace/studio/')) return await handleWorkspaceStudio(req,res);
     if (/^\/api\/workspace\/models(?:\/|$)/.test(path)) {
       return await handleWorkspaceModelsRequest(req, res);
     }

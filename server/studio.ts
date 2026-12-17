@@ -1,11 +1,9 @@
 // Explicit local-only entry point. Never mounted by the public workspace API.
 import express from 'express';
 import { randomBytes, createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { validFiles } from '../src/studio/files';
-import { checkWorkspaceChanges, workspaceRunnerBlocker } from './workspaceSandbox';
+import { checkpoint } from './studioOperations';
+import { workspaceRunnerBlocker } from './workspaceSandbox';
 import { mountDataStudio } from './studioData';
 
 process.umask(0o077);
@@ -71,112 +69,17 @@ app.param('id', (_req, res, next, id) => {
 });
 mountDataStudio(app);
 
-let running = false;
-app.post('/api/staging/:id/:action', async (req, res) => {
-  const { action } = req.params;
-  const { files, version } = req.body || {};
-  const dir = join(res.locals.directory, 'checkpoints');
-  if (action === 'test' || action === 'save') {
-    if (!validFiles(files)) {
-      res.status(400).json({ error: 'Use up to 60 relative paths and 500 KB of source.' });
-      return;
-    }
-    if (action === 'test') {
-      if (running) {
-        res.status(429).json({ error: 'Another check is running. Retry when it finishes.' });
-        return;
-      }
-      running = true;
-      const start = Date.now();
-      const cancel = new AbortController();
-      res.on('close', () => {
-        if (!res.writableEnded) cancel.abort();
-      });
-      try {
-        const blocker = await workspaceRunnerBlocker();
-        if (blocker) {
-          res.status(503).json({ error: blocker });
-          return;
-        }
-        const checks = files
-          .filter((file) => /\.(?:[cm]?js|[cm]?ts)$/.test(file.name))
-          .map((file) => 'node --check ' + JSON.stringify('./' + file.name));
-        const tests = files
-          .filter((file) => /\.test\.[cm]?js$/.test(file.name))
-          .map((file) => JSON.stringify('./' + file.name));
-        if (!checks.length) {
-          res.json({ message: 'Untested. Add a JavaScript or TypeScript file.' });
-          return;
-        }
-        if (tests.length) checks.push('node --test ' + tests.join(' '));
-        const result = await checkWorkspaceChanges(
-          gzipSync(Buffer.alloc(1024)),
-          files.map((f) => ({ path: f.name, content: f.content })),
-          checks.join(' && '),
-          cancel.signal,
-        );
-        res.json({
-          message: [
-            result.status.toUpperCase() + ' · ' + (Date.now() - start) + ' ms',
-            tests.length ? 'Syntax and Node tests' : 'Syntax only. No .test.mjs files found.',
-            result.output,
-          ].join('\n'),
-        });
-      } finally {
-        running = false;
-      }
-      return;
-    }
-  }
-  mkdirSync(dir, { recursive: true });
-  const list = () =>
-    readdirSync(dir)
-      .filter((x) => /^\d{13}$/.test(x))
-      .sort()
-      .reverse();
-  if (action === 'save') {
-    if (list().length >= 50) {
-      res.status(409).json({ error: 'Checkpoint limit reached. Export your files before continuing.' });
-      return;
-    }
-    const target = join(dir, String(Date.now()));
-    mkdirSync(target);
-    for (const file of files) {
-      const dest = join(target, 'source', file.name);
-      mkdirSync(join(dest, '..'), { recursive: true });
-      writeFileSync(dest, file.content, { flag: 'wx' });
-    }
-    writeFileSync(
-      join(target, 'manifest.json'),
-      JSON.stringify(
-        files.map(({ name, language }: { name: string; language: string }) => ({ name, language })),
-      ),
-    );
-  } else if (action === 'restore' && list().includes(version)) {
-    const target = join(dir, version);
-    const manifest = JSON.parse(readFileSync(join(target, 'manifest.json'), 'utf8'));
-    const restored = manifest.map((f: { name: string; language: string }) => ({
-      ...f,
-      content: readFileSync(join(target, 'source', f.name), 'utf8'),
-    }));
-    if (!validFiles(restored)) {
-      res.status(409).json({ error: 'Invalid checkpoint. Kept current files.' });
-      return;
-    }
-    res.json({ files: restored, message: 'Restored checkpoint.' });
-    return;
-  } else if (action !== 'list') {
-    res.status(404).json({ error: 'Unknown checkpoint or action.' });
-    return;
-  }
-  const versions = list();
-  res.json({
-    versions,
-    message:
-      action === 'save'
-        ? 'Checkpoint saved.'
-        : versions.length + ' checkpoints for this browser and project.',
+app.post('/api/staging/:id/:action', async (req, res, next) => {
+  const cancel = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) cancel.abort();
   });
+  try {
+    const result = await checkpoint(res.locals.directory, req.params.action, req.body, cancel.signal);
+    res.status(result.status).json(result.data);
+  } catch (error) {
+    next(error);
+  }
 });
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Unavailable on local staging.' });

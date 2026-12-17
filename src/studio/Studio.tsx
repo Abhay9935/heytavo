@@ -2,7 +2,7 @@ import { PlanReview } from './PlanReview';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Project } from '../types/blueprint';
 import { VibeWorkspaceScreen } from '../components/screens/VibeWorkspaceScreen';
-import { Checks, stageRequest } from './Checks';
+import { Checks, hosted, stageRequest } from './Checks';
 import { downloadSource } from './files';
 import schema from './records/schema.sql?raw';
 import server from './records/server.mjs?raw';
@@ -11,6 +11,9 @@ import tests from './records/records.test.mjs?raw';
 import html from './records/index.html?raw';
 import css from './records/style.css?raw';
 import client from './records/app.js?raw';
+
+import { inboxDocument } from './inboxBridge';
+const embedded = hosted ? inboxDocument(html, css, client) : undefined;
 
 const readme = `Request inbox · private Node 24 starter
 Run node --test records.test.mjs. No packages are needed.
@@ -41,18 +44,49 @@ function DataStudio({ project }: { project: Project }) {
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const preview = useRef<HTMLIFrameElement>(null);
+  const [clientId] = useState(() => crypto.randomUUID());
+  const saved = useRef(config);
+  async function recordsRequest(action: string, body?: unknown) {
+    const response = await stageRequest(project.id + '/records', { action, body, clientId });
+    if (response.status === 401 || action === 'logout') report('');
+    return response;
+  }
+  async function readEndpoint(base: string, action: string) {
+    if (hosted) {
+      const { status, data } = await recordsRequest(action);
+      return Response.json(data, { status });
+    }
+    return fetch(base + 'api/' + action, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+  }
   useEffect(() => {
-    const reset = (event: MessageEvent) => {
+    const receive = async (event: MessageEvent) => {
       if (
-        event.source === preview.current?.contentWindow &&
-        event.origin === location.origin &&
-        event.data === 'studio-locked'
+        !preview.current ||
+        event.source !== preview.current.contentWindow ||
+        event.origin !== (hosted ? 'null' : location.origin)
       )
-        report('');
+        return;
+      if (event.data === 'studio-locked') report('');
+      const port = event.ports[0];
+      if (!hosted || !port) return;
+      const { path, body } = event.data || {};
+      try {
+        if (path === 'config.json') port.postMessage({ status: 200, data: saved.current });
+        else if (
+          typeof path === 'string' &&
+          /^api\/(submit|requests|decide|reviewer|login|logout)$/.test(path)
+        )
+          port.postMessage(await recordsRequest(path.slice(4), body));
+        else port.postMessage({ status: 404, data: { error: 'Unknown operation.' } });
+      } catch {
+        port.postMessage({ status: 503, data: { error: 'Workspace unavailable. Reconnect staging.' } });
+      } finally {
+        port.close();
+      }
     };
-    window.addEventListener('message', reset);
-    return () => window.removeEventListener('message', reset);
-  }, []);
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [project.id, clientId]);
   const [result, report] = useState('');
   const [width, resize] = useState('100%');
   const files = useMemo(() => makeFiles(config), [config]);
@@ -63,7 +97,10 @@ function DataStudio({ project }: { project: Project }) {
       const values = form ? Object.fromEntries(new FormData(form)) : {};
       const data = await stageRequest(project.id + '/data', { operation, config, version, ...values });
       setAvailable(true);
-      if (data.config) change(data.config);
+      if (data.config) {
+        saved.current = data.config;
+        change(data.config);
+      }
       setVersion(data.version);
       setPath(data.path);
       if (!data.path) {
@@ -71,10 +108,7 @@ function DataStudio({ project }: { project: Project }) {
         return;
       }
       setStatus('Checking the staging API…');
-      const response = await fetch(data.path + 'api/health', {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(5000),
-      });
+      const response = await readEndpoint(data.path, 'health');
       const health = await response.json();
       if (!response.ok || health.database !== true || health.schema !== 1)
         throw new Error('Database check failed.');
@@ -94,10 +128,7 @@ function DataStudio({ project }: { project: Project }) {
   async function inspect(action: string) {
     const start = performance.now();
     try {
-      const response = await fetch(path + 'api/' + action, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(5000),
-      });
+      const response = await readEndpoint(path, action);
       report(
         'GET /api/' +
           action +
@@ -192,9 +223,11 @@ function DataStudio({ project }: { project: Project }) {
         {available && path && (
           <>
             <div className="tool-actions">
-              <a className="tool-button" href={path} target="_blank" rel="noreferrer">
-                Open preview
-              </a>
+              {!hosted && (
+                <a className="tool-button" href={path} target="_blank" rel="noreferrer">
+                  Open preview
+                </a>
+              )}
               {version > 1 && (
                 <button
                   className="tool-button"
@@ -223,7 +256,9 @@ function DataStudio({ project }: { project: Project }) {
                 ref={preview}
                 key={version}
                 title="Running request inbox"
-                src={path}
+                src={hosted ? undefined : path}
+                sandbox={hosted ? 'allow-scripts allow-forms' : undefined}
+                srcDoc={embedded}
                 style={{ width, height: 540, border: 0, margin: 'auto', display: 'block' }}
               />
             </div>

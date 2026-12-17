@@ -58,8 +58,8 @@ export async function verifyFirebaseRequest(
     // runtime service-account credentials; enable that stricter check in production only.
     const decoded = await getAuth().verifyIdToken(match[1], isProduction);
     return { uid: decoded.uid, email: decoded.email };
-  } catch (cause) {
-    console.error("[Firebase Auth] ID token verification failed:", cause);
+  } catch {
+    console.error("[Firebase Auth] ID token verification failed.");
     const error = new Error(
       "Invalid or expired authentication token. Please sign in again.",
     );

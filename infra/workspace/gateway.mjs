@@ -3,6 +3,7 @@ import { handleWorkspaceRequest } from '../../server/workspaceHandler';
 import { handlePracticeIntegration } from '../../server/integrations/handler';
 import { workspaceRunnerBlocker } from '../../server/workspaceSandbox';
 
+process.umask(0o077);
 const origins = (process.env.WORKSPACE_ALLOWED_ORIGINS || '').split(',');
 if (!process.env.FIREBASE_PROJECT_ID || Buffer.from(process.env.WORKSPACE_MODEL_ENCRYPTION_KEY || '', 'base64').length !== 32 ||
     !origins.every(origin => new URL(origin).origin === origin && origin.startsWith('https://')) ||
@@ -29,7 +30,7 @@ createServer({ maxHeaderSize: 16384, requestTimeout: 30_000, headersTimeout: 15_
   if (build) builds++;
   try {
     if (path === '/health' && req.method === 'GET') return reply(200, { service: 'HeyTavo workspace' });
-    if (mentorOnly && path !== '/api/workspace/mentor' && !/^\/api\/workspace\/models(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(path)) {
+    if (mentorOnly && path !== '/api/workspace/health' && path !== '/api/workspace/mentor' && !/^\/api\/workspace\/models(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(path)) {
       return reply(404, { error: 'Only linked models and project Mentor are enabled.' });
     }
     if (path === '/api/integrations/github/callback') return await handlePracticeIntegration(req, res);

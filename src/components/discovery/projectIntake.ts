@@ -320,19 +320,22 @@ export interface IntakeSuggestion {
 
 export function validateSuggestion(value: unknown): IntakeSuggestion | null {
   if (!record(value) || !Array.isArray(value.changes) || value.changes.length > 4) return null;
-  if (value.question !== null && !isQuestion(value.question)) return null;
+  // AI Logic may serialize absent optional text as null or an empty string.
+  const optionalText = (field: unknown) => field === null || (typeof field === 'string' && !field.trim()) ? undefined : field;
+  const question = record(value.question) ? { ...value.question, help: optionalText(value.question.help) } : value.question;
+  if (question !== null && !isQuestion(question)) return null;
   if (value.replacement !== null && !boundedText(value.replacement, 400)) return null;
-  if (value.note !== undefined && !boundedText(value.note, 450)) return null;
+  const note = optionalText(value.note);
+  if (note !== undefined && !boundedText(note, 450)) return null;
   const changes: IntakeSuggestion['changes'] = [];
   for (const change of value.changes) {
     if (!record(change) || !boundedText(change.text, 240) || (change.section !== 'first' && change.section !== 'later' && change.section !== 'open')) return null;
     changes.push({ text: change.text.trim(), section: change.section });
   }
-  const question = value.question;
   const facts = record(value.facts) ? Object.fromEntries(Object.entries(value.facts)
     .filter(([id, text]) => Object.hasOwn(discoveryTopics, id) && boundedText(text, 800))) as InterviewFacts : undefined;
   return {
-    facts, changes, replacement: value.replacement, note: value.note,
+    facts, changes, replacement: value.replacement, note,
     question: question && {
       ...question, text: question.text.trim(),
       replies: [...new Set(question.replies.map((reply) => reply.trim()))],

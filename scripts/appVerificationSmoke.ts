@@ -207,3 +207,8 @@ delete (globalThis as any).__VERIFICATION_FIXTURE__;
 console.log(
   "App verification checks passed: same app, public getToken gate, no dummy-token generation, force refresh, safe acquisition stage/status, cancellation/deadline, and deployment rejection for missing/mismatched Firebase config. Provider responses are controlled fixtures, not live attestation.",
 );
+
+for (const origin of ["http://api.example.org", "https://api.example.org/path", "https://name@api.example.org"]) {
+  assert.ok(checkProductionFirebase({...env,VITE_WORKSPACE_API_ORIGIN:origin}).problems.length);
+}
+assert.deepEqual(checkProductionFirebase({...env,VITE_WORKSPACE_API_ORIGIN:"https://api.example.org"}).problems,[]);
