@@ -1,3 +1,6 @@
+import { newDiscovery } from '../discovery/discoveryEngine';
+import { parkDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
+import { useAuth } from '../../firebase/authContext';
 import { projectLink } from '../../project/projectJourney';
 import { isIntakePlan } from '../discovery/projectIntake';
 import { Modal } from '../ui/Modal';
@@ -20,6 +23,17 @@ interface ProjectsScreenProps {
 type View = 'all' | 'active' | 'completed' | 'archived';
 
 export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, activeProject, onSelectProject, onUpdateProject, onDeleteProject, onNavigate }) => {
+  const { user } = useAuth();
+  function copyPlan(project:Project) {
+    if (!user || !parkDiscovery(user.uid)) return setNotice('Could not preserve the current draft. Check browser storage.');
+    const source = project.blueprint.geminiData?.discovery;
+    const draft = newDiscovery();
+    draft.details = {...draft.details,...source?.details,title:('Copy of '+project.title).slice(0,120)};
+    draft.answers = {...source?.answers,idea:project.appIdea};
+    if (isIntakePlan(source?.intake)) draft.intake = {...source.intake, stage:'review',reviewed:false,question:null};
+    if (!saveDiscovery(draft,user.uid)) return setNotice('Draft storage unavailable. The original project is unchanged.');
+    location.assign('?screen=create_project');
+  }
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
   const [layout, setLayout] = useState(() => storage.getItem('heytavo_workspace_layout') === 'list' ? 'list' : 'grid');
@@ -137,6 +151,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
                   <button disabled={project.archived || Boolean(busyId)} onClick={() => askAboutProject(project)} className="app-control"><Sparkles size={14} aria-hidden="true" />Ask AI</button>
                 </div>
                 <div className="workspace-entry-manage">
+                  <button disabled={Boolean(busyId)} onClick={() => copyPlan(project)}>Duplicate as draft</button>
                   <button disabled={Boolean(busyId)} onClick={() => startEdit(project)}><Pencil size={14} aria-hidden="true" />Edit</button>
                   {!project.archived && project.status !== 'completed' && <button disabled={Boolean(busyId)} onClick={() => runUpdate({...project, status:'completed'}, 'Project marked completed.')}>Complete</button>}
                   {!project.archived && <button disabled={Boolean(busyId)} onClick={() => runUpdate({...project, archived:true, archivedAt:new Date().toISOString(), status:'paused'}, 'Project archived.')}><Archive size={14} aria-hidden="true" />Archive</button>}

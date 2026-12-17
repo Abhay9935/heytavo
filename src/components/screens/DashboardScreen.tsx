@@ -1,3 +1,4 @@
+import { WorkspaceHealth } from '../WorkspaceHealth';
 import { WorkflowChart } from '../WorkflowChart';
 import { ProjectPulse } from '../playbook/ProjectPulse';
 import GradientText from '../bits/GradientText';
@@ -77,6 +78,7 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
         </div>
         {nextAction && activeProject.blueprintStatus !== 'missing' && <ProjectHandoff key={activeProject.id} project={activeProject} next={nextAction}/>}
       </header>
+      <WorkspaceHealth />
       {hasProject && activeProject.blueprintStatus !== 'missing' && <ProjectPulse project={activeProject} view="dashboard"/>}
       {!hasProject && <WorkflowChart/>}
       <div className="dashboard-summary">

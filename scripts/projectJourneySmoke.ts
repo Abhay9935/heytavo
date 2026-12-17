@@ -146,3 +146,10 @@ const design = notesTasks.find(t => t.id === 'product_design')!;
 const upload = notesTasks.find(t => t.title === 'Implement upload notes')!;
 assert.ok(upload.prompt.includes('CURRENT FEATURE TASK'));
 assert.ok(!upload.prompt.includes(design.prompt));
+
+const optional = {question: {id:'goal',text:'What should happen first?',replies:[],help:null}, changes:[], replacement:null, note:null};
+assert.ok(validateSuggestion(optional));
+assert.ok(validateSuggestion({...optional,note:'  '}));
+assert.equal(validateSuggestion({...optional,note:42}),null);
+assert.equal(validateSuggestion({...optional,question:{...optional.question,help:[]}}),null);
+assert.equal(validateSuggestion({...optional,changes:null}),null);

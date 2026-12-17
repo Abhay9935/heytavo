@@ -33,6 +33,16 @@ export function checkProductionFirebase(env) {
     domain !== "devblueprint-ai-abk-1022.firebaseapp.com"
   )
     problems.push("Firebase authentication domain identifies another project");
+  const workspace = env.VITE_WORKSPACE_API_ORIGIN?.trim();
+  if (workspace) {
+    try {
+      const url = new URL(workspace);
+      if (url.protocol !== "https:" || url.origin !== workspace)
+        throw new Error();
+    } catch {
+      problems.push("VITE_WORKSPACE_API_ORIGIN must be a bare HTTPS origin");
+    }
+  }
   return { status, problems };
 }
 if (

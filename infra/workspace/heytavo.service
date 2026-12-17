@@ -1,0 +1,24 @@
+[Unit]
+Description=HeyTavo workspace
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=heytavo
+Group=heytavo
+WorkingDirectory=/opt/heytavo
+EnvironmentFile=/etc/heytavo/host.env
+ExecStart=/usr/bin/node start.mjs
+StateDirectory=heytavo
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

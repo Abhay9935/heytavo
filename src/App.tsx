@@ -1,3 +1,4 @@
+import { parkDiscovery } from './components/discovery/discoveryStorage';
 import { ClientJourney } from './components/playbook/ClientJourney';
 import type {ImplementationArea} from './project/implementationGuide';
 /**
@@ -394,9 +395,22 @@ function AppContent() {
     recordActivity(user.uid, { type:'project', title:'Project deleted', detail:`Deleted ${project.title}.`, screen:'projects', severity:'info' });
   };
 
+  const [newDraft, changeDraft] = useState(0);
   const navigateTo = (screen: ScreenId) => {
     const target = resolveScreenId(screen);
     if (!target) return;
+    if (target === 'create_project') {
+      if (!parkDiscovery(user?.uid)) {
+        window.alert('Could not save the current draft. Check browser storage before starting another project.');
+        return;
+      }
+      if (currentScreen === target) {
+        const url = new URL(location.href);
+        url.searchParams.delete('project');
+        history.replaceState(history.state, '', url);
+      }
+      changeDraft(n => n + 1);
+    }
     if (!user && target === 'login' && currentScreen === 'create_project') {
       // Public discovery can begin before sign-in. Explicit sign-in hands this
       // tab's guest draft to the authenticated account, then restores the route.
@@ -461,7 +475,7 @@ function AppContent() {
         );
       case 'create_project':
         return (
-          <CreateProjectScreen
+          <CreateProjectScreen key={newDraft}
             onNavigate={navigateTo}
             savedProject={requiresScopedProject ? requestedProject : undefined}
             onUpdateProject={handleUpdateActiveProject}

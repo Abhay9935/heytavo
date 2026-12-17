@@ -25,6 +25,10 @@ export const requirementId = (value: string) =>
     .replace(/^_|_$/g, "")
     .slice(0, 70) || "item";
 export function classifyProduct(text: string): ProductDomain {
+  if (/\b(?:clinic|clinics|medical practice|doctor.s office)\b/i.test(text)) return "healthcare";
+  if (/\brestaurant\b/i.test(text) && /reserv|book/i.test(text)) return "reservations";
+  if (/student (?:records?|management|attendance)|school management/i.test(text)) return "student_records";
+  if (/feedback (platform|portal|dashboard|system|app)|customer feedback/i.test(text)) return "feedback";
   // A student's role alone says nothing about the product they need.
   if (
     /\b(?:equipment|instruments?|microscopes?|labs?|rooms?|desks?|courts?)\b/i.test(text) &&
@@ -50,7 +54,7 @@ export function classifyProduct(text: string): ProductDomain {
       /\b(?:upload|share|organize|review|summarize|save)\s+(?:(?:my|class|lecture|study|their)\s+)?notes\b/i.test(text))
     return "education";
   if (
-    /placement|education|learn|study|course|interview|practice|quiz|lesson/i.test(
+    /placement|education|learn|study|course|interview|practice (?:tests?|questions?|exams?)|quiz|lesson/i.test(
       text,
     )
   )
@@ -77,10 +81,18 @@ function rolesFrom(
         ],
       },
     ];
+  // A permission sentence stays whole even if the actions contain commas.
+  const rule = text.match(/^(?:only )?(.{1,55}?)\s+(?:can|may|must|should|will|are allowed to|have access|need to|manage|approve|review|confirm|create|view|submit|edit|delete|request)\b/i);
+  if (rule || /[.!?]|\b(?:only|except|access|allowed|permission)\b/i.test(text)) {
+    const name = rule?.[1].trim() || users[0] || "Primary user";
+    return [{id: requirementId(name), name, goal: "Follow the agreed access rules",
+      permissions: [...new Set([text, permissions].filter(Boolean))]}];
+  }
   const names = text
     .split(/[,;]|\s+and\s+|\s*&\s*/)
     .map((s) => s.trim())
     .filter(Boolean);
+  if (!names.length) return rolesFrom("", users, permissions);
   return names.map((name) => ({
     id: requirementId(name),
     name,
@@ -130,7 +142,7 @@ export function requirementsFromDiscovery(
       : "flexible";
   const data = d.savesData
     ? splitRequirements(
-        d.dataRequirements || d.workflow || features.join(", "),
+        d.dataRequirements || d.workflow || features.join(", ") || a.idea,
       ).map((name) => ({
         name,
         purpose: `Persist ${name} so the user can return to the workflow.`,

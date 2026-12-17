@@ -1,3 +1,4 @@
+import { WorkspaceHealth } from '../WorkspaceHealth';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { KeyRound } from 'lucide-react';
 import { useAuth } from '../../firebase/authContext';
@@ -153,6 +154,7 @@ function ModelConnections() {
           Connect the API accounts you want to use for build tasks and Mentor. Provider usage is billed to the API account you select.
         </p>
       </header>
+      <WorkspaceHealth />
       <div className={pending || error ? 'grid gap-5' : 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'}>
         {!pending && !error && <form onSubmit={connect} className="grid gap-4 rounded-2xl border border-ui-line bg-ui-panel p-5">
           <h2 className="flex items-center gap-2 font-semibold text-ui-ink">

@@ -1,3 +1,4 @@
+import { describesBusiness } from "./discoveryFacts";
 import { newDiscovery, type DiscoveryDraft } from './discoveryEngine';
 import { isBuildTool, type BuildTool } from '../../project/buildTool';
 import { classBooking, answerFields, discoveryTopics, extractIntakeFacts, nextIntakeQuestion, requiredDiscoveryTurns, type InterviewFacts, type IntakeTopic } from './intakeQuestions';
@@ -135,7 +136,8 @@ function readIdea(text: string, plan: IntakePlan): IntakePlan {
   }
   if (classBooking(text) && /\bdemo\b/i.test(text) && !/\binstant book/i.test(text) && !items.some((item) => item.approved && /\b(?:book|request)\b.*\bdemo\b/i.test(item.text))) items = putItem(items, { id: 'demo', text: 'Let students request a demo class', section: 'first', approved: true });
   const goal = plan.facts?.goal || text.split(/[.!\n]/)[0] || text;
-  return { ...plan, goal: subject(goal), audience: subject(plan.facts?.audience || audience || plan.audience), items };
+  return { ...plan, goal: subject(goal), audience: subject(plan.facts?.audience ||
+    (describesBusiness(audience) ? '' : audience) || plan.audience), items };
 }
 
 export function discoveryCount(plan: IntakePlan) {
@@ -318,19 +320,22 @@ export interface IntakeSuggestion {
 
 export function validateSuggestion(value: unknown): IntakeSuggestion | null {
   if (!record(value) || !Array.isArray(value.changes) || value.changes.length > 4) return null;
-  if (value.question !== null && !isQuestion(value.question)) return null;
+  // AI Logic may serialize absent optional text as null or an empty string.
+  const optionalText = (field: unknown) => field === null || (typeof field === 'string' && !field.trim()) ? undefined : field;
+  const question = record(value.question) ? { ...value.question, help: optionalText(value.question.help) } : value.question;
+  if (question !== null && !isQuestion(question)) return null;
   if (value.replacement !== null && !boundedText(value.replacement, 400)) return null;
-  if (value.note !== undefined && !boundedText(value.note, 450)) return null;
+  const note = optionalText(value.note);
+  if (note !== undefined && !boundedText(note, 450)) return null;
   const changes: IntakeSuggestion['changes'] = [];
   for (const change of value.changes) {
     if (!record(change) || !boundedText(change.text, 240) || (change.section !== 'first' && change.section !== 'later' && change.section !== 'open')) return null;
     changes.push({ text: change.text.trim(), section: change.section });
   }
-  const question = value.question;
   const facts = record(value.facts) ? Object.fromEntries(Object.entries(value.facts)
     .filter(([id, text]) => Object.hasOwn(discoveryTopics, id) && boundedText(text, 800))) as InterviewFacts : undefined;
   return {
-    facts, changes, replacement: value.replacement, note: value.note,
+    facts, changes, replacement: value.replacement, note,
     question: question && {
       ...question, text: question.text.trim(),
       replies: [...new Set(question.replies.map((reply) => reply.trim()))],
@@ -350,7 +355,7 @@ export function mergeSuggestion(local: IntakePlan, suggestion: IntakeSuggestion,
     if (answer.toLowerCase().includes(evidence.toLowerCase()) && !facts[id as IntakeTopic]) facts[id as IntakeTopic] = evidence;
   }
   const updated = {
-    ...local, items, facts, audience: local.audience || facts.audience || '',
+    ...local, items, facts, audience: local.audience || (facts.audience && !describesBusiness(facts.audience) ? facts.audience : ''),
     goal: local.facts?.goal ? local.goal : facts.goal || local.goal,
   };
   const ready = local.stage === 'chat' && canReview(updated);

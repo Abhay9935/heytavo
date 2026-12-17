@@ -89,7 +89,7 @@ export function nextIntakeQuestion(plan: IntakePlan): IntakeQuestion | null {
   const all = [plan.goal, plan.facts?.booking, ...plan.history.map((entry) => entry.answer)].join(' ');
   const booking = classBooking(all);
   const equipment = /\b(equipment|lab gear|camera)\b/i.test(all) && /book|reserv/i.test(all);
-  const appointment = !booking && !equipment && /\b(salon|appointment|barber|spa)\b/i.test(all);
+  const appointment = !booking && !equipment && /\b(salon|appointments?|barber|spa|table reservations?|restaurant bookings?)\b/i.test(all);
   const shop = /\b(online store|shop|checkout|cart)\b/i.test(all);
   const edge = equipment ? 'Two requests overlap for the same equipment. Who decides which one gets approved?'
     : appointment ? 'If two clients choose the same time, how many can be confirmed and who decides?'
@@ -109,6 +109,8 @@ export function nextIntakeQuestion(plan: IntakePlan): IntakeQuestion | null {
     : shop ? ['Browse → add to cart → check out']
     : portfolio ? ['View work → read case study → contact me'] : [];
   const questions: Array<[IntakeTopic, string, string[]?, string?]> = [
+    ...(/\b(?:clinic|salon|restaurant|studio|agency|shop|store)\b/i.test(all) && !booking
+      ? [['audience', 'Who will use this site, and who will manage it?', ['Visitors and staff', 'Customers and managers']] as [IntakeTopic, string, string[]]] : []),
     ['booking', 'How do students book with you today?', ['WhatsApp', 'Phone or email', 'Online calendar'], 'With WhatsApp, your team confirms each booking. A calendar lets students choose a time themselves.'],
     ['bookingFields', 'What information does your staff need before they can confirm a seat?', ['Name and contact details', 'Name, class and preferred time']],
     ...(edge ? [['exceptions', edge, recoveryChoices] as [IntakeTopic, string, string[]]] : []),

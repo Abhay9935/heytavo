@@ -229,6 +229,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
     // Firebase's request timeout ends when the stream opens. Bound idle
     // time as well, while allowing long answers that are making progress.
     const expire = () => controller.abort(new DOMException('Response timed out', 'TimeoutError'));
+    let partialText = "";
     let idleTimer = setTimeout(expire, 60_000);
     try {
       const { askCloudMentor } = await import('../../firebase/aiLogicService');
@@ -240,13 +241,16 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           if (controller.signal.aborted || geminiRequest.current !== controller) return;
           clearTimeout(idleTimer);
           idleTimer = setTimeout(expire, 60_000);
+          partialText = partial;
           setPreview(partial);
         },
       });
       controller.signal.throwIfAborted();
       setGeminiMessages([...geminiMessages, pending, { role: 'assistant', text: reply.text, model: reply.model }]);
     } catch (error) {
-      setGeminiMessages(geminiMessages);
+      setGeminiMessages(partialText && (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError') ? [...geminiMessages, pending, {
+        role: 'assistant', text: 'Incomplete answer · review before using\n\n' + partialText,
+      }] : geminiMessages);
       restoreDraft();
       if (controller.signal.reason?.name === 'TimeoutError') setGeminiFailure('Tavo AI took too long to respond. Please try again.');
       else if (controller.signal.aborted) setFeedback('Stopped. Your draft is unchanged.');

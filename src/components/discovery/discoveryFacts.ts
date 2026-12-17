@@ -1,5 +1,8 @@
 import type { DiscoveryDraft, QuestionId } from "./discoveryEngine";
 
+export const describesBusiness = (text: string) =>
+  /^(?:my|our|a|an|the)\b.*\b(?:clinic|business|salon|studio|restaurant|store|shop|practice|portfolio|company|school|agency)$/i.test(text.trim());
+
 /** Extract only concrete statements. Recommendations belong in the architecture
  * proposal; they must never be presented as things the user already confirmed. */
 export function discoveryFacts(
@@ -59,7 +62,7 @@ export function discoveryFacts(
   const audience = (a.idea || "").match(
     /\bfor\s+(.+?)(?=\s+(?:to|who|that|with|where|using)\b|[,.;\n]|$)/i,
   )?.[1];
-  if (audience) facts.users = audience.trim();
+  if (audience && !describesBusiness(audience)) facts.users = audience.trim();
   if (/\b(?:website|web app|web application)\b/i.test(text))
     facts.platform = "Web application";
   if (/\b(?:mobile app|android|ios)\b/i.test(text))

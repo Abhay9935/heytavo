@@ -39,7 +39,7 @@ if (result.status == null || result.status === 126 || result.status === 127) pro
 process.exit(result.status === 0 ? 0 : 1);
 `;
 
-function workspaceRunnerConfig() {
+export function workspaceRunnerConfig() {
   const image = process.env.WORKSPACE_SANDBOX_IMAGE;
   if (!image || !/^[a-zA-Z0-9][\w./:@-]{0,200}$/.test(image))
     return { error: 'The isolated check runner is not configured.' } as const;
@@ -70,8 +70,9 @@ export async function workspaceRunnerBlocker(): Promise<string | undefined> {
   return 'The isolated check runner is unavailable. Check that Docker, gVisor, and the configured image are ready.';
 }
 
-export async function checkWorkspaceChanges(archive: Buffer, edits: {path: string; content: string}[], command: string): Promise<RunCheck> {
+export async function checkWorkspaceChanges(archive: Buffer, edits: {path: string; content: string}[], command: string, signal?: AbortSignal): Promise<RunCheck> {
   const name = 'Repository check';
+  if (signal?.aborted) return { name, status: 'unavailable', output: 'Check cancelled.' };
   const config = workspaceRunnerConfig();
   if (config.error) return { name, status: 'unavailable', output: config.error };
   const { image, runtime } = config;
@@ -91,18 +92,22 @@ export async function checkWorkspaceChanges(archive: Buffer, edits: {path: strin
     child.stdout.on('data', log);
     child.stderr.on('data', log);
     child.stdin.on('error', () => {});
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const stop = () => {
       execFile('docker', ['rm', '-f', container], { timeout: 5000 }, () => child.kill('SIGKILL'));
-    }, 45_000);
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+    const timer = setTimeout(() => { timedOut = true; stop(); }, 45_000);
     child.on('error', () => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
       resolve({ name, status: 'unavailable', output: 'The isolated check runner could not start.' });
     });
     child.on('close', code => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
       const clean = output.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').trim();
-      if (timedOut) resolve({ name, status: 'unavailable', output: 'The isolated check exceeded the 45 second limit.' });
+      if (signal?.aborted) resolve({ name, status: 'unavailable', output: 'Check cancelled.' });
+      else if (timedOut) resolve({ name, status: 'unavailable', output: 'The isolated check exceeded the 45 second limit.' });
       else if (code === 0) resolve({ name, status: 'passed', output: clean || 'The command exited successfully.' });
       else if (code === 1) resolve({ name, status: 'failed', output: clean || 'The check command exited with a failure.' });
       else resolve({ name, status: 'unavailable', output: 'The isolated check could not run. Verify runtime, image, dependencies, and command setup.' });

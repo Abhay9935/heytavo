@@ -161,3 +161,37 @@ export function saveDiscovery(draft: DiscoveryDraft, uid?: string, projectId?: s
 export function clearDiscovery(uid?: string, projectId?: string) {
   (uid ? storage : session).removeItem(draftKey(uid, projectId));
 }
+
+// Keep the legacy active slot for reload and sign-in. Park each draft together
+// with its unsent reply before explicitly opening another project.
+const shelfPrefix = (uid?: string) => draftKey(uid) + ':parked:';
+export function parkedDrafts(uid?: string) {
+  const store = uid ? storage : session;
+  return store.keys().filter(key => key.startsWith(shelfPrefix(uid))).flatMap(key => {
+    try {
+      const value = JSON.parse(store.getItem(key) || 'null');
+      const draft = parseDiscovery(JSON.stringify(value?.draft));
+      return draft && key === shelfPrefix(uid) + draft.id && typeof value.reply === 'string'
+        ? [{draft, reply: value.reply}] : [];
+    } catch { return []; }
+  });
+}
+
+export function parkDiscovery(uid?: string) {
+  const store = uid ? storage : session;
+  const key = draftKey(uid);
+  const raw = store.getItem(key);
+  if (!raw) return true;
+  const draft = parseDiscovery(raw);
+  if (!draft) return false;
+  const reply = store.getItem(key + ':reply') || '';
+  if ((draft.intake || draft.answers.idea || reply || draft.details.title) &&
+      !store.setItem(shelfPrefix(uid) + draft.id, JSON.stringify({draft, reply}))) return false;
+  store.removeItem(key);
+  store.removeItem(key + ':reply');
+  return true;
+}
+
+export function forgetParked(id: string, uid?: string) {
+  (uid ? storage : session).removeItem(shelfPrefix(uid) + id);
+}
