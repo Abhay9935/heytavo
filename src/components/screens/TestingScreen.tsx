@@ -1,3 +1,4 @@
+import { planningBlueprint } from '../../project/productPlan';
 import { projectTests } from '../../project/projectEvidence';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
@@ -54,14 +55,15 @@ export const TestingScreen:React.FC<{project:Project;onNavigate:(screen:ScreenId
   const active=tests.find(t=>t.id===selectedId)||tests[0];
   const counts=useMemo(()=>({passed:tests.filter(t=>status[t.id]==='passed').length,failed:tests.filter(t=>status[t.id]==='failed').length,todo:tests.filter(t=>!status[t.id]||status[t.id]==='todo').length}),[tests,status]);
   const coverage=tests.length?Math.round((counts.passed/tests.length)*100):0;
+  const blueprint=useMemo(()=>planningBlueprint(project),[project]);
   const recommended=[
-    ...project.blueprint.pages.slice(0,4).map(p=>`Route smoke: ${p.path} loads, handles empty/loading/error state, and supports its primary action.`),
-    ...project.blueprint.backend.endpoints.slice(0,3).map(e=>`API contract: ${e.method} ${e.path} validates bad input and returns the documented success/error shape.`),
+    ...blueprint.pages.slice(0,4).map(p=>`Route smoke: ${p.path} loads, handles empty/loading/error state, and supports its primary action.`),
+    ...blueprint.backend.endpoints.slice(0,3).map(e=>`API contract: ${e.method} ${e.path} validates bad input and returns the documented success/error shape.`),
     ...(project.needsLogin?['Authorization: user B cannot read/update data owned by user A.','Session: expired/revoked session returns to a safe sign-in state.']:[]),
     'Responsive: core flow works at narrow mobile width without horizontal overflow.',
     'Accessibility: keyboard-only user can reach and activate every core action.',
   ].slice(0,10);
-  const coverageAreas=[['User flows',project.blueprint.pages.length,'Route/page behavior'],['API contracts',project.blueprint.backend.endpoints.length,'Validation + success/failure responses'],['Security',project.blueprint.security.length,'Unauthorized/unsafe behavior'],['Responsive',1,'Mobile + desktop core flow'],['Recovery',1,'Offline/network/server failure handling']];
+  const coverageAreas=[['User flows',blueprint.pages.length,'Route/page behavior'],['API contracts',blueprint.backend.endpoints.length,'Validation + success/failure responses'],['Security',project.blueprint.security.length,'Unauthorized/unsafe behavior'],['Responsive',1,'Mobile + desktop core flow'],['Recovery',1,'Offline/network/server failure handling']];
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">
     {(stateLoading||saving)&&<p role="status" className="text-xs text-ui-muted">{saving?'Saving QA status…':'Loading QA status…'}</p>}
     {stateError&&<div role="alert" className="rounded-xl border border-ui-danger/25 bg-ui-danger-tint p-3 text-[10px] text-ui-danger">{stateError} <button onClick={()=>setLoadAttempt(value=>value+1)} className="underline">Retry connection</button></div>}

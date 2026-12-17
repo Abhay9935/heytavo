@@ -306,6 +306,8 @@ export function productPages(
   return seeds.map(([name, route, purpose, components, fields, actions]) => {
     const login = route === "/login",
       publicPage = r.domain === "portfolio" || route === "/browse" || login;
+    const privateBooking = r.domain === "booking" && (route === "/approvals" || route === "/reservations");
+    const authRequired = privateBooking || (r.authentication.required && !publicPage);
     const data = r.dataRequirements.map((d) => d.name);
     const reviewer = r.userRoles.find(u => /staff|manager|admin|owner|approver/i.test(u.name));
     const pageRole = route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
@@ -321,7 +323,7 @@ export function productPages(
             .map((u) => u.name)
             .join(", ") || role
         : pageRole,
-      authRequired: r.authentication.required && !publicPage,
+      authRequired,
       components,
       fields,
       buttons: actions.map((label) => ({
@@ -329,7 +331,11 @@ export function productPages(
         action: `Validate the current ${name.toLowerCase()} input and perform only the authorized ${label.toLowerCase()} operation.`,
         result: `Show the confirmed ${label.toLowerCase()} result; preserve input on failure.`,
       })),
-      dataRead: data,
+      dataRead: r.domain !== "booking" ? data
+        : route === "/availability" ? [fields[0], "Available time slots", "Unavailable times without other users’ details"]
+        : route === "/reservations" ? ["Reserved resource", "Start and end times", "Reservation status"]
+        : route === "/approvals" ? ["Pending requests", "Requested time range", "Conflicting reservations"]
+        : data,
       dataWritten: login
         ? ["Session identity"]
         : r.dataRequirements.length
@@ -346,7 +352,7 @@ export function productPages(
         empty: `No ${name.toLowerCase()} information yet. Explain how to ${actions[0]?.toLowerCase() || "start"}.`,
         success: `Show the confirmed result and the next permitted action.`,
         error: `Explain what failed, preserve ${fields[0] || "the current context"}, and offer a safe retry.`,
-        permission: r.authentication.required
+        permission: authRequired
           ? "Explain missing access without revealing private records; offer sign-in or return to an allowed view."
           : "Public content stays accessible; reject unauthorized administrative mutations.",
       },
@@ -357,6 +363,7 @@ export function productPages(
         `${pageRole} can ${actions[0]?.toLowerCase() || "use this view"} using the keyboard.`,
         `${route} has a meaningful empty state and a recoverable error state.`,
         ...(route === "/availability" ? ["If the slot becomes unavailable before submit, keep the selections and show fresh alternatives."] : []),
+        ...(route === "/reservations" ? ["Only the reservation owner can view their booking details. Verify ownership before loading records."] : []),
         ...(route === "/approvals" ? ["Only authorized reviewers may decide. Refresh a stale request before attempting a second decision."] : []),
         ...r.successCriteria.slice(0, 2),
       ],
@@ -1398,11 +1405,53 @@ export function getProductPlan(
   const base = coreProductPlan(project);
   return includeFeatureTasks ? withApprovedFeatureTasks(project, base) : base;
 }
+function routePage(p: PageSpecification): Blueprint["pages"][number] {
+  return {
+    id: p.id,
+    name: p.name,
+    path: p.route,
+    type: p.authRequired ? "protected" : "public",
+    purpose: p.purpose,
+    userGoal: p.userGoal,
+    whoUsesIt: p.role,
+    keyComponents: p.components,
+    dataNeeded: p.dataRead,
+    actionsAvailable: p.buttons.map(b => b.label),
+    beginnerTrap: p.route === "/availability"
+      ? "A slot can fill up while someone is choosing it. Recheck availability when they submit and offer another time if it has filled up."
+      : p.route === "/approvals"
+        ? "Two staff members may review the same request. Recheck its status and availability before saving a decision."
+        : "Check what happens when an action fails. Keep the user's input available for a retry.",
+    wireframeHints: [p.responsive, ...p.accessibility],
+  };
+}
+
+// Match generated routes by ID and path so custom routes survive the correction.
+const learningPaths = new Map([
+  ["page_learning_dashboard", "/dashboard"], ["page_learning_workspace", "/learn"],
+  ["page_practice_feedback", "/practice"], ["page_progress", "/progress"],
+]);
+
+function bookingRoutes(blueprint: Blueprint, generated: PageSpecification[]) {
+  const retained = blueprint.pages.filter(p => learningPaths.get(p.id) !== p.path);
+  return [
+    ...generated.filter(g => !retained.some(p => p.path === g.route || p.id === g.id)).map(routePage),
+    ...retained,
+  ];
+}
+
 // Earlier versions treated the word “students” as a learning product. Only
 // correct that generated template in memory. Leave the stored project alone.
 export function planningBlueprint(project: Project): Blueprint {
   const b = project.blueprint;
   const plan = b.productPlan;
+  const staleRoutes = b.pages.some(p => p.id === "page_learning_dashboard" && p.path === "/dashboard");
+  if (!plan && staleRoutes && classifyProduct(project.appIdea) === "booking") {
+    const requirements = { ...requirementsFromProject(project), domain: "booking" as const };
+    return { ...b, pages: bookingRoutes(b, productPages(requirements, [])) };
+  }
+  if (plan?.requirements?.domain === "booking" && staleRoutes && isProductPlan(plan))
+    return { ...b, pages: bookingRoutes(b, plan.pages) };
   if (plan?.requirements?.domain !== "education" ||
       classifyProduct(plan.requirements.idea) !== "booking" || !isProductPlan(plan) ||
       !plan.pages.some(p => p.id === "page_learning_dashboard" && p.route === "/dashboard")) return b;
@@ -1410,8 +1459,7 @@ export function planningBlueprint(project: Project): Blueprint {
   const { decisions } = plan;
   const generated = productPages(requirements, decisions);
   const pages = [...generated, ...plan.pages.filter(p =>
-    !["page_learning_dashboard", "page_learning_workspace", "page_practice_feedback", "page_progress"].includes(p.id) &&
-    !generated.some(g => g.route === p.route))];
+    learningPaths.get(p.id) !== p.route && !generated.some(g => g.route === p.route || g.id === p.id))];
   const contracts = productContracts(requirements, decisions);
   const replacements = buildTasks(requirements, decisions, pages, contracts.tables, plan.tasks);
   const tasks = plan.tasks.map(t => replacements.find(n => n.id === t.id) || t);
@@ -1427,6 +1475,7 @@ export function planningBlueprint(project: Project): Blueprint {
   ];
   return {
     ...b,
+    pages: bookingRoutes(b, pages),
     productPlan: { ...plan, requirements, pages, tasks, dashboard: dashboardConfig(requirements) },
     database: { ...b.database, tables, relationships },
     backend: { ...b.backend, endpoints },
@@ -2007,21 +2056,7 @@ export function applyProductPlan(
             .map((d) => `${d.category}: ${d.selected.name}`),
         ],
       },
-      pages: plan.pages.map((p) => ({
-        id: p.id,
-        name: p.name,
-        path: p.route,
-        type: p.authRequired ? "protected" : "public",
-        purpose: p.purpose,
-        userGoal: p.userGoal,
-        whoUsesIt: p.role,
-        keyComponents: p.components,
-        dataNeeded: p.dataRead,
-        actionsAvailable: p.buttons.map((b) => b.label),
-        beginnerTrap:
-          "Implement the action and failure states, not just its visual appearance.",
-        wireframeHints: [p.responsive, ...p.accessibility],
-      })),
+      pages: plan.pages.map(routePage),
       frontend: {
         ...b.frontend,
         recommendedFramework: tool("frontend"),

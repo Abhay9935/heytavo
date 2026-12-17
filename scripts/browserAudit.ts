@@ -1,3 +1,4 @@
+import { checkPagesPlanner } from './pagesPlannerBrowser';
 import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
 import {runImplementationGuideChecks} from './implementationGuideBrowser';
 import {runProductPlaybookChecks} from './productPlaybookBrowser';
@@ -261,8 +262,20 @@ async function qualityFlows(page: Page) {
   assert.equal(await page.getByText('Missing or insufficient permissions.',{exact:true}).count(),0,'Cloud errors must be translated');
 }
 
+async function auditPagesPlanner() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  try {
+    const page = await context.newPage();
+    watch(page);
+    await checkPagesPlanner(page, base);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+}
+
 try {
-  if (process.env.AUDIT_WORKSPACE_LOOP_ONLY === '1') {
+  if (process.env.AUDIT_PAGES_ONLY === '1') {
+    await auditPagesPlanner();
+  } else if (process.env.AUDIT_WORKSPACE_LOOP_ONLY === '1') {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     const crashes: string[] = [];
@@ -280,6 +293,7 @@ try {
   } else {
   const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
+  if (!onlyFlows) await auditPagesPlanner();
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
   for (const mode of onlyFlows ? ['populated'] : ['empty', 'malformed', 'populated']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });

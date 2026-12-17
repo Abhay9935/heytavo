@@ -483,7 +483,7 @@ function AppContent() {
       case 'specification':
         return <SpecificationScreen project={activeProject} />;
       case 'pages_planner':
-        return <PagesPlannerScreen project={activeProject} />;
+        return <PagesPlannerScreen key={activeProject.id} project={activeProject} />;
       case 'frontend_planner':
         return implementation('frontend', <FrontendPlannerScreen project={activeProject} />);
       case 'backend_planner':

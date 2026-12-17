@@ -13,6 +13,7 @@ import {
   CheckSquare2,
   Layers3,
 } from 'lucide-react';
+import { planningBlueprint } from '../../project/productPlan';
 import type { Project, RoutePage } from '../../types/blueprint';
 
 const typeStyle: Record<RoutePage['type'], string> = {
@@ -31,7 +32,8 @@ const typeIcon = (type: RoutePage['type']) =>
         : LockKeyhole;
 
 export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) => {
-  const pages = project.blueprint.pages || [];
+  const blueprint = useMemo(() => planningBlueprint(project), [project]);
+  const pages = blueprint.pages;
   const [selectedId, setSelectedId] = useState(pages[0]?.id || '');
   const [filter, setFilter] = useState<RoutePage['type'] | 'all'>('all');
   const visible = filter === 'all' ? pages : pages.filter((page) => page.type === filter);
@@ -50,16 +52,25 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
         (pages.filter((p) => p.purpose && p.userGoal && p.keyComponents?.length).length / pages.length) * 100,
       )
     : 0;
-  const acceptance = active
+  const spec = blueprint.productPlan?.pages.find(page => page.route === active?.path);
+  const acceptance = spec?.acceptanceCriteria.length ? spec.acceptanceCriteria : active
     ? [
         `Route ${active.path} renders without console/runtime errors.`,
-        `A ${active.type} visitor sees the correct access state before private data is requested.`,
+        active.type === 'admin' || active.type === 'protected'
+          ? 'Check access before requesting private data. Show an explanation when access is denied.'
+          : 'Only information meant for this audience is visible.',
         `The primary user goal is obvious: ${active.userGoal}`,
         `Loading, empty, validation, success and failure states are visually distinct.`,
         `Every action has feedback and does not silently lose user input.`,
       ]
     : [];
-  const pageStates = active
+  const pageStates = spec ? [
+    'Loading — ' + spec.states.loading,
+    'Empty — ' + spec.states.empty,
+    'Success — ' + spec.states.success,
+    'Failure — ' + spec.states.error,
+    'Access — ' + spec.states.permission,
+  ] : active
     ? [
         `Loading — show progress while required data is resolving.`,
         `Empty — explain why no data exists and provide the next useful action.`,
@@ -84,7 +95,7 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
     );
 
   return (
-    <div className="workspace-tool">
+    <div className="workspace-tool route-planner">
       <header className="tool-heading">
         <div>
           <span className="tool-tag">
@@ -116,10 +127,10 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
           ))}
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(12rem,25%)_1fr] items-start">
+      <div className="route-layout">
         <select
           aria-label="Selected route"
-          className="tool-field min-w-0 truncate md:hidden"
+          className="tool-field min-w-0 truncate"
           value={active?.id}
           onChange={(event) => setSelectedId(event.target.value)}
         >
@@ -131,7 +142,7 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
         </select>
         <nav
           aria-label="Project routes"
-          className="hidden md:grid md:sticky top-[calc(var(--app-bar-height)+1rem)] gap-2 max-h-[70dvh] overflow-y-auto p-1"
+          className="route-list"
         >
           {visible.map((page) => {
             const Icon = typeIcon(page.type);
@@ -152,60 +163,62 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
           })}
         </nav>
         {active && (
-          <section className="grid 2xl:grid-cols-[1.05fr_.95fr] items-start gap-4">
-            <div className="rounded-3xl border border-ui-line bg-ui-panel overflow-hidden">
-              <div className="p-5 border-b border-ui-line flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs uppercase tracking-wider text-ui-accent-secondary">
-                    SELECTED ROUTE
+          <section className="route-details" aria-label="Route details">
+            <div className="space-y-4">
+              <div className="rounded-3xl border border-ui-line bg-ui-panel overflow-hidden">
+                <div className="route-title p-5 border-b border-ui-line">
+                  <div>
+                    <div className="text-xs uppercase tracking-wider text-ui-accent-secondary">
+                      SELECTED ROUTE
+                    </div>
+                    <h2 className="text-xl font-bold text-ui-ink mt-1">{active.name}</h2>
+                    <code className="text-[13px] text-ui-muted">{active.path}</code>
                   </div>
-                  <h2 className="text-xl font-bold text-ui-ink mt-1">{active.name}</h2>
-                  <code className="text-[13px] text-ui-muted">{active.path}</code>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg border text-xs uppercase shrink-0 ${typeStyle[active.type]}`}
+                  >
+                    {active.type}
+                  </span>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-lg border text-xs uppercase shrink-0 ${typeStyle[active.type]}`}
-                >
-                  {active.type}
-                </span>
-              </div>
-              <div className="p-5 space-y-5">
-                <Info title="Purpose" text={active.purpose} />
-                <Info title="User goal" text={active.userGoal} />
-                <Info title="Who uses it" text={active.whoUsesIt || 'Not specified in blueprint.'} />
-                <div>
-                  <Label icon={LayoutPanelTop} text="Components" />
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {active.keyComponents?.length ? (
-                      active.keyComponents.map((x) => (
-                        <span
-                          key={x}
-                          className="px-2 py-1 rounded-lg border border-ui-line bg-ui-inset text-[13px] text-ui-body"
-                        >
-                          {x}
-                        </span>
-                      ))
-                    ) : (
-                      <Missing />
-                    )}
-                  </div>
-                </div>
-                {active.beginnerTrap && (
-                  <div className="rounded-xl border border-ui-warning/25 bg-ui-warning-tint p-3 flex gap-2">
-                    <AlertTriangle className="w-4 h-4 text-ui-warning shrink-0" />
-                    <div>
-                      <div className="text-xs font-semibold text-ui-warning">BEGINNER TRAP</div>
-                      <p className="text-[13px] text-ui-muted mt-1">{active.beginnerTrap}</p>
+                <div className="p-5 space-y-5">
+                  <Info title="Purpose" text={active.purpose} />
+                  {active.userGoal !== active.purpose && <Info title="User goal" text={active.userGoal} />}
+                  <Info title="Who uses it" text={active.whoUsesIt || 'Not specified in blueprint.'} />
+                  <div>
+                    <Label icon={LayoutPanelTop} text="Components" />
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {active.keyComponents?.length ? (
+                        active.keyComponents.map((x) => (
+                          <span
+                            key={x}
+                            className="px-2 py-1 rounded-lg border border-ui-line bg-ui-inset text-[13px] text-ui-body"
+                          >
+                            {x}
+                          </span>
+                        ))
+                      ) : (
+                        <Missing />
+                      )}
                     </div>
                   </div>
-                )}
+                  {active.beginnerTrap && (
+                    <div className="rounded-xl border border-ui-warning/25 bg-ui-warning-tint p-3 flex gap-2">
+                      <AlertTriangle className="w-4 h-4 text-ui-warning shrink-0" />
+                      <div>
+                        <div className="text-xs font-semibold text-ui-warning">WHAT TO WATCH FOR</div>
+                        <p className="text-[13px] text-ui-muted mt-1">{active.beginnerTrap}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
+              <SpecList icon={CheckSquare2} title="Acceptance criteria" items={acceptance} />
             </div>
             <div className="space-y-4">
               <SpecList icon={Database} title="Data required" items={active.dataNeeded} />
               <SpecList icon={MousePointer2} title="User actions" items={active.actionsAvailable} />
               <SpecList icon={ArrowRight} title="Wireframe flow" items={active.wireframeHints} />
               <SpecList icon={Layers3} title="Required UI states" items={pageStates} />
-              <SpecList icon={CheckSquare2} title="Acceptance criteria" items={acceptance} />
             </div>
           </section>
         )}

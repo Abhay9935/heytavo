@@ -1,21 +1,33 @@
+import { planningBlueprint } from '../../project/productPlan';
 import React, { useMemo } from 'react';
 import { LockKeyhole, KeyRound, ShieldCheck, Route, Users, AlertTriangle, Workflow, ListChecks, LogOut } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 
 export const AuthPlannerScreen:React.FC<{project:Project}>=({project})=>{
+  const pages=useMemo(()=>planningBlueprint(project).pages,[project]);
   const raw=project.blueprint.authentication||{};
   const needed=Boolean(raw.needed ?? project.needsLogin);
   const methods:string[]=Array.isArray(raw.methods)?raw.methods:[];
   const roles:string[]=Array.isArray(raw.userRoles)?raw.userRoles:[];
   const explicitlyProtected:string[]=Array.isArray(raw.protectedPages)?raw.protectedPages:[];
-  const protectedRoutes=useMemo(()=>project.blueprint.pages.filter(p=>p.type==='protected'||p.type==='admin'),[project]);
+  const protectedRoutes=pages.filter(p=>p.type==='protected'||p.type==='admin');
   const routePaths=protectedRoutes.map(p=>p.path);
-  const accessRows=project.blueprint.pages.map(p=>({page:p.name,path:p.path,type:p.type,access:p.type==='public'?'Anyone':p.type==='admin'?'Admin role':p.type==='protected'?'Authenticated user':'Contextual / modal'}));
+  const accessRows=pages.map(p=>({page:p.name,path:p.path,type:p.type,access:p.type==='public'?'Anyone':p.type==='admin'?'Admin role':p.type==='protected'?'Authenticated user':'Contextual / modal'}));
   const lifecycle=['User chooses a configured sign-in method','Provider verifies identity and returns a trusted session/token','Client restores session state without treating it as authorization','Protected request sends/verifies identity at the trusted backend/data boundary','Resource ownership or role is checked before read/write','Logout/revocation clears local session state and blocks subsequent private requests'];
   const authChecklist=['Do not store plain-text passwords yourself when using a managed identity provider','Frontend route guards improve UX but never replace server/database authorization','Verify ownership/role on every sensitive read and mutation','Handle expired/revoked sessions with a clear re-authentication path','Prevent account enumeration through overly specific public auth errors','Require confirmation/re-authentication for destructive account/security changes'];
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">
     <header className="rounded-3xl border border-ui-warning/25 ui-page-banner p-6"><div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div><div className="text-[10px] tracking-[.24em] text-ui-warning uppercase">IDENTITY & ACCESS CONTROL</div><h1 className="text-3xl font-bold text-ui-ink mt-2">Authentication</h1><p className="text-xs text-ui-muted mt-2 max-w-2xl">Identity providers, protected routes, roles, and authorization boundaries. This screen no longer invents Firebase or Google sign-in when the blueprint does not specify them.</p></div><span className={`px-4 py-2 rounded-xl border text-xs font-semibold ${needed?'border-ui-success/25 bg-ui-success-tint text-ui-success':'border-ui-line bg-ui-inset text-ui-muted'}`}>{needed?'Authentication required':'Public application'}</span></div></header>
-    {!needed?<section className="rounded-3xl border border-ui-line bg-ui-inset p-8 text-center"><LockKeyhole className="w-7 h-7 text-ui-muted mx-auto"/><div className="text-lg font-bold text-ui-ink mt-3">No sign-in flow required</div><p className="text-xs text-ui-muted mt-2">The current project input marks authentication as unnecessary. Add identity only if product requirements change.</p></section>:<>
+    {!needed && routePaths.length > 0 ? (
+      <section className="rounded-3xl border border-ui-warning/25 bg-ui-inset p-6">
+        <h2 className="text-lg font-bold text-ui-ink">Decide how to verify access</h2>
+        <p className="mt-2 text-sm text-ui-body">
+          Your plan has no sign-in flow. Before building these pages, choose how to verify who can see each record and who can approve changes.
+        </p>
+        <ul className="mt-3 space-y-2 text-sm">
+          {protectedRoutes.map(page => <li key={page.id}><code>{page.path}</code> · {page.whoUsesIt || page.name}</li>)}
+        </ul>
+      </section>
+    ) : !needed?<section className="rounded-3xl border border-ui-line bg-ui-inset p-8 text-center"><LockKeyhole className="w-7 h-7 text-ui-muted mx-auto"/><div className="text-lg font-bold text-ui-ink mt-3">No sign-in flow required</div><p className="text-xs text-ui-muted mt-2">The current project input marks authentication as unnecessary. Add identity only if product requirements change.</p></section>:<>
       <section className="grid md:grid-cols-3 gap-4"><Card icon={KeyRound} title="Login methods" rows={methods} empty="No provider/method was specified."/><Card icon={Users} title="Roles" rows={roles} empty="No role model was specified."/><Card icon={ShieldCheck} title="Server auth strategy" rows={[project.blueprint.backend.authStrategy].filter(Boolean)} empty="No backend auth strategy was specified."/></section>
       <section className="rounded-3xl border border-ui-line bg-ui-inset overflow-hidden"><div className="p-4 border-b border-ui-line flex items-center gap-2"><Route className="w-4 h-4 text-ui-warning"/><div><div className="text-xs font-bold text-ui-ink">Route access matrix</div><div className="text-[9px] text-ui-muted">Derived from each page's actual type</div></div></div><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-xs"><thead className="bg-ui-panel text-[9px] uppercase text-ui-muted"><tr><th className="p-3 text-left">Page</th><th className="p-3 text-left">Path</th><th className="p-3 text-left">Blueprint type</th><th className="p-3 text-left">Expected access</th></tr></thead><tbody className="divide-y divide-ui-line">{accessRows.map(r=><tr key={r.path}><td className="p-3 text-ui-ink font-semibold">{r.page}</td><td className="p-3 font-mono text-ui-accent-secondary">{r.path}</td><td className="p-3 text-ui-muted">{r.type}</td><td className="p-3 text-ui-body">{r.access}</td></tr>)}</tbody></table></div></section>
       <section className="grid lg:grid-cols-[1.1fr_.9fr] gap-4"><div className="rounded-3xl border border-ui-warning/25 bg-amber-500/[.025] p-5"><div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><Workflow className="w-4 h-4 text-ui-warning"/> Identity lifecycle</div><div className="space-y-2 mt-4">{lifecycle.map((x,i)=><div key={x} className="rounded-xl border border-ui-line bg-ui-inset p-3 text-[10px] text-ui-muted"><span className="text-ui-warning mr-2">{String(i+1).padStart(2,'0')}</span>{x}</div>)}</div></div><div className="rounded-3xl border border-ui-success/25 bg-emerald-500/[.025] p-5"><div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><ListChecks className="w-4 h-4 text-ui-success"/> Auth implementation checklist</div><div className="space-y-2 mt-4">{authChecklist.map(x=><div key={x} className="text-[10px] text-ui-muted leading-5">• {x}</div>)}</div></div></section>

@@ -319,7 +319,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             title: project.title,
             goal: project.appIdea.slice(0, 4000),
             stack: project.blueprint.overview.recommendedStack,
-            pages: project.blueprint.pages.slice(0, 12).map(({ path, name }) => ({ path, name })),
+            pages: blueprint.pages.slice(0, 12).map(({ path, name }) => ({ path, name })),
           },
           evidence: {
             source: projectEvidence.source,

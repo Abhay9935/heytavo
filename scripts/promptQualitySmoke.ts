@@ -5,7 +5,7 @@ import { projectFromDiscovery } from '../src/components/discovery/discoveryProje
 import { classifyProduct } from '../src/project/requirements';
 import { implementationProjects } from './implementationFixtures';
 import { implementationGuide } from '../src/project/implementationGuide';
-import { applyProductPlan, getProductPlan } from '../src/project/productPlan';
+import { applyProductPlan, getProductPlan, planningBlueprint } from '../src/project/productPlan';
 import { projectPrompt, guidedPrompt } from '../src/project/promptBrief';
 import { aiToolLabel } from '../src/project/aiToolLabel';
 import { defaultMentorModel, mentorBrief, mentorModels } from '../src/project/mentorModels';
@@ -50,6 +50,11 @@ assert.ok(older.blueprint.productPlan?.pages.some(page => page.name === 'Learnin
 older.blueprint.roadmap[0].tasks[0].completed = true;
 for (const target of [equipment, older]) {
   const before = JSON.stringify(target);
+  const routes = planningBlueprint(target).pages;
+  assert.ok(routes.some(page => page.path === '/availability' && page.name === 'Equipment availability'));
+  assert.ok(routes.some(page => page.path === '/reservations' && page.type === 'protected'));
+  assert.ok(routes.some(page => page.path === '/approvals' && page.actionsAvailable?.includes('Approve')));
+  assert.ok(!routes.some(page => ['/dashboard', '/progress'].includes(page.path)));
   const screens = implementationGuide(target, 'frontend').prompts;
   const api = implementationGuide(target, 'backend').prompts;
   const tables = implementationGuide(target, 'database').prompts;
@@ -67,6 +72,13 @@ for (const target of [equipment, older]) {
   assert.equal(JSON.stringify(target), before);
 }
 assert.equal(getProductPlan(older).tasks[0].completed, true);
+const customized = structuredClone(older);
+const customRoute = { ...older.blueprint.pages[0], id: 'page_local', name: 'Lab hours', path: '/hours' };
+customized.blueprint.pages.push(customRoute);
+assert.deepEqual(planningBlueprint(customized).pages.find(p => p.path === '/hours'), customRoute);
+delete customized.blueprint.productPlan;
+assert.ok(planningBlueprint(customized).pages.some(p => p.path === '/availability'));
+assert.equal(planningBlueprint(learning), learning.blueprint);
 const plan = getProductPlan(shop);
 const page = plan.pages[0];
 const screen = implementationGuide(shop, 'frontend').prompts[1].text;

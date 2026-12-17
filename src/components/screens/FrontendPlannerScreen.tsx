@@ -1,3 +1,4 @@
+import { planningBlueprint } from '../../project/productPlan';
 import React, { useMemo, useState } from 'react';
 import { Layers3, FolderTree, Boxes, GitBranch, Route, Braces, Smartphone, AlertTriangle, Loader2, ShieldCheck, MousePointer2 } from 'lucide-react';
 import type { ComponentNode, Project } from '../../types/blueprint';
@@ -9,7 +10,7 @@ export const FrontendPlannerScreen:React.FC<{project:Project}>=({project})=>{
   const fe=project.blueprint.frontend;
   const [view,setView]=useState<View>('canvas');
   const components=useMemo(()=>flatten(fe.componentTree||[]),[fe.componentTree]);
-  const routes=project.blueprint.pages||[];
+  const routes=useMemo(()=>planningBlueprint(project).pages,[project]);
   const hooks=fe.starterHooks||[];
   const uiStates=['Loading state for every async route or panel','Empty state with a direct next action','Validation state beside the exact field/control','Success feedback after mutations','Recoverable error state with retry','Disabled state while duplicate submissions are unsafe'];
   const frontendChecklist=[`Route ownership is explicit for ${routes.length} planned routes.`,`Keep server data fetching separate from purely visual component state.`,`Do not put privileged secrets or authorization decisions in client code.`,`Use stable reusable primitives for buttons, inputs, dialogs and feedback states.`,`Lazy-load large secondary workspaces so the first route remains fast.`,`Test keyboard navigation and narrow mobile widths before visual polish.`];
