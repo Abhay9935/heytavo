@@ -38,12 +38,12 @@ interface SearchItem {
   designTarget?: string;
 }
 
-const commandItems: SearchItem[] = workspaceModules.flatMap(({ id, screens }) =>
+const commandItems: SearchItem[] = workspaceModules.flatMap(({ label, id, screens }) =>
   [id, ...screens].map((screen) => ({
     id: `screen:${screen}`,
     screen,
     label: screenTitleMap[screen],
-    group: screenTitleMap[id],
+    group: label,
     icon: Layers,
   })),
 );

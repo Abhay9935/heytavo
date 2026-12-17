@@ -234,7 +234,21 @@
   .intake-page-title .intake-paper-button { padding-inline: 10px; font-size: .76rem; }
   .intake-layout { grid-template-columns: minmax(0, 1fr); }
   .intake-layout > .intake-paper { display: none; }
-  .intake-chat { height: max(250px, calc(var(--intake-viewport, 100dvh) - 136px)); min-height: 0; }
+  .intake-screen:has(> .intake-layout) {
+    display:flex; flex-direction:column; height:max(360px,calc(var(--intake-viewport, 100dvh) - 88px));
+  }
+  .intake-page-title {flex:none;}
+  .intake-layout {flex:1; min-height:0; grid-template-rows:minmax(0,1fr);}
+  .intake-chat { height:100%; min-height:0; }
+  .intake-chat .intake-panel-heading {min-height:52px; padding:7px 14px;}
+  .intake-composer {gap:7px; max-height:60%; overflow-y:auto; padding-top:6px;}
+  .intake-composer .intake-help {padding:6px;}
+  .intake-composer .intake-help button {min-height:34px;}
+  .intake-composer .intake-replies {max-height:114px; overflow-y:auto;}
+  .intake-question .intake-hint {margin-bottom:0;}
+  .intake-transcript {gap:12px;}
+  .intake-screen[data-keyboard="true"] .intake-layout {flex:auto;}
+
   .intake-screen { width: calc(100% - 20px); margin-block: 9px; }
   .intake-input-row textarea { max-height: 62px; }
   .intake-composer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
@@ -276,3 +290,15 @@
   .intake-intro button:nth-child(3) { display: none; }
 }
 @media (max-height: 690px) { .intake-intro { display: none; } }
+
+.intake-hint {font-size:.87rem; line-height:1.5; color:var(--ui-muted); margin:6px 0 10px;}
+.intake-route {margin-top:10px; padding:16px; border-radius:12px; background:var(--ui-inset); overflow-wrap:anywhere; border:1px solid var(--ui-line);}
+.intake-route h3 {font-size:.95rem; font-weight:750; color:var(--ui-ink);}
+.intake-route ol {list-style:none; margin-block:12px; counter-reset:step;}
+.intake-route li {counter-increment:step; position:relative; padding:0 0 14px 36px; line-height:1.45;}
+.intake-route li:last-child {padding-bottom:0;}
+.intake-route li:not(:last-child)::after {content:""; position:absolute; left:12px; width:1px; background:var(--ui-line); top:25px; bottom:0;}
+.intake-route li::before {content:counter(step); position:absolute; left:0; border:1px dashed var(--ui-line); width:25px; height:25px; display:grid; place-items:center; border-radius:50%; font-size:.75rem; font-weight:700;}
+.intake-route [data-known=true]::before {background:var(--ui-accent-tint); border:1px solid var(--ui-accent); color:var(--ui-accent);}
+.intake-route strong,.intake-route span {display:block; font-size:.84rem;}
+.intake-route p,.intake-route [data-known=false] span {font-size:.8rem; color:var(--ui-muted);}

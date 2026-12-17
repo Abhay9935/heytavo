@@ -1,4 +1,6 @@
 import '../../styles/workspace-tools.css';
+import { ProjectPulse } from '../playbook/ProjectPulse';
+import { projectTests } from '../../project/projectEvidence';
 import React, { useMemo } from 'react';
 import {
   ArrowUpRight,
@@ -81,14 +83,15 @@ export const ProjectDoctorScreen: React.FC<{ project: Project; onNavigate: (scre
       ].filter(Boolean).length,
       4,
     );
-    const qaValues = Object.values(qa);
+    const tests = projectTests(project);
+    const qaValues = tests.map(test => qa[test.id]);
     const passed = qaValues.filter((v) => v === 'passed').length;
     const failed = qaValues.filter((v) => v === 'failed').length;
-    const testingScore = qaValues.length
-      ? clamp(pct(passed, Math.max(1, passed + failed)) * 0.75 + Math.min(25, bp.testing.length * 3))
+    const testingScore = passed + failed > 0
+      ? pct(passed, tests.length)
       : null;
     const deploymentTotal = bp.deployment.preLaunchChecklist.length;
-    const deploymentDone = Object.values(deploy).filter(Boolean).length;
+    const deploymentDone = bp.deployment.preLaunchChecklist.filter((_, i) => deploy[i] === true).length;
     const dimensions: Dimension[] = [
       {
         name: 'Architecture',
@@ -170,7 +173,7 @@ export const ProjectDoctorScreen: React.FC<{ project: Project; onNavigate: (scre
         score: testingScore,
         screen: 'testing',
         icon: TestTube2,
-        evidence: [`${bp.testing.length} documented scenarios`, `${passed} passed`, `${failed} failed`],
+        evidence: [`${tests.length} documented scenarios`, `${passed} passed`, `${failed} failed`],
       },
       {
         name: 'Accessibility',
@@ -247,13 +250,14 @@ export const ProjectDoctorScreen: React.FC<{ project: Project; onNavigate: (scre
         <div className="tool-score">
           <strong style={{ '--score': (overall ?? 0) + '%' } as React.CSSProperties}>{overall ?? '—'}</strong>
           <span>
-            Score out of 100
+            Coverage score
             <small>
               {scored.length} of {dimensions.length} areas scored
             </small>
           </span>
         </div>
       </header>
+      <ProjectPulse project={project} view="doctor" />
       <div className="tool-actions">
         <div className="tool-options" role="group" aria-label="Filter project checks">
           {(Object.keys(groups) as (keyof typeof groups)[]).map((label) => (

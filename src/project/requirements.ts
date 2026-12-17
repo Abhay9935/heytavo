@@ -46,6 +46,9 @@ export function classifyProduct(text: string): ProductDomain {
     return "research";
   if (/collaborat|shared whiteboard|team chat|co.edit/i.test(text))
     return "collaboration";
+  if (/\b(?:students?|college|university)\b/i.test(text) &&
+      /\b(?:upload|share|organize|review|summarize|save)\s+(?:(?:my|class|lecture|study|their)\s+)?notes\b/i.test(text))
+    return "education";
   if (
     /placement|education|learn|study|course|interview|practice|quiz|lesson/i.test(
       text,

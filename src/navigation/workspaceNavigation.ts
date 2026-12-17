@@ -1,10 +1,10 @@
 import type { CanonicalScreenId } from './screenRegistry';
 
 export const workspaceModules = [
-  { id: 'dashboard', screens: [] },
-  { id: 'projects', screens: ['project_overview', 'build_guide', 'vibe_workspace', 'feature_builder', 'project_doctor', 'error_center'] },
-  { id: 'architecture_spec', screens: ['specification', 'pages_planner', 'frontend_planner', 'backend_planner', 'database_planner', 'auth_planner', 'uiux_planner', 'ai_tools'] },
-  { id: 'ai_copilot', screens: ['ai_lab', 'prompt_generator'] },
-  { id: 'roadmap', screens: ['testing'] },
-  { id: 'deployment', screens: ['security', 'repository_health'] },
-] satisfies { id: CanonicalScreenId; screens: CanonicalScreenId[] }[];
+  { id: 'dashboard', label: 'Overview', screens: ['projects', 'project_overview'] },
+  { id: 'architecture_spec', label: 'Blueprint', screens: ['specification', 'pages_planner', 'frontend_planner', 'backend_planner', 'database_planner', 'auth_planner', 'uiux_planner', 'ai_tools'] },
+  { id: 'build_guide', label: 'Build', screens: ['roadmap', 'feature_builder', 'vibe_workspace', 'prompt_generator'] },
+  { id: 'ai_copilot', label: 'Tavo AI', screens: ['ai_lab'] },
+  { id: 'testing', label: 'Verify', screens: ['project_doctor', 'error_center', 'security', 'repository_health'] },
+  { id: 'deployment', label: 'Launch', screens: ['maintenance'] },
+] satisfies { id: CanonicalScreenId; label: string; screens: CanonicalScreenId[] }[];

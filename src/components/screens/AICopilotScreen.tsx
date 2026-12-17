@@ -2,6 +2,8 @@ import '../../styles/workspace-tools.css';
 import '../../styles/mentor.css';
 import { MentorAnswer, MentorMark, MentorModelPicker, type MentorSource } from '../ai/MentorControls';
 import { aiToolLabel } from '../../project/aiToolLabel';
+import { projectMemory } from '../../project/mentorModels';
+import { readJourney, withJourney } from '../../project/projectJourney';
 import { planningBlueprint } from '../../project/productPlan';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
@@ -47,9 +49,29 @@ const greeting = /^(?:hi|hey|hello|hiya|good (?:morning|afternoon|evening))(?:[ 
 
 interface AICopilotScreenProps {
   project: Project;
+  onSave: (project: Project) => Promise<void>;
 }
 
-export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => {
+export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSave }) => {
+  const milestoneId = new URLSearchParams(location.search).get('item') || undefined;
+  const memory = React.useMemo(() => projectMemory(project, milestoneId), [project, milestoneId]);
+  const [includeMemory, setIncludeMemory] = useState(true);
+  const [note, setNote] = useState(() => readJourney(project).mentorNote || '');
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteStatus, setNoteStatus] = useState('');
+  const contextRef = useRef<HTMLDetailsElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  async function saveNote() {
+    if (savingNote) return;
+    setSavingNote(true);
+    setNoteStatus('');
+    try {
+      await onSave(withJourney(project, { ...readJourney(project), mentorNote: note.trim() }));
+      setNoteStatus(note.trim() ? 'Saved for this project.' : 'Project note removed.');
+    } catch (error) {
+      setNoteStatus(userFacingError(error, 'Could not save. Your note is still here.'));
+    } finally { setSavingNote(false); }
+  }
   const { user } = useAuth();
   const [mode, setMode] = useState<CopilotMode>(() => {
     const saved = storage.getItem('devmentor_copilot_mode');
@@ -212,7 +234,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       const { askCloudMentor } = await import('../../firebase/aiLogicService');
       controller.signal.throwIfAborted();
       const reply = await askCloudMentor({
-        project, model, message: text, imageDataUrl: screenshot,
+        project, model, message: text, imageDataUrl: screenshot, milestoneId, includeMemory,
         copilotMode: mode, conversation: geminiMessages.filter(item => !item.quickReply), signal: controller.signal,
         onPartial: partial => {
           if (controller.signal.aborted || geminiRequest.current !== controller) return;
@@ -258,7 +280,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
       };
       const answer = await device.ask({
         instructions: instructions[mode],
-        context: [project.title, project.appIdea.slice(0, 400), JSON.stringify(project.blueprint.overview.recommendedStack)].join(' · '),
+        context: [project.title, includeMemory && memory.summary.slice(0, 900), project.appIdea.slice(0, 400), JSON.stringify(project.blueprint.overview.recommendedStack)].filter(Boolean).join(' · '),
         history: deviceMessages.slice(-4).map(item => ({ role: item.role, content: item.text.slice(0, 450) })),
         question: userMessage.text,
       }, controller.signal, setDeviceStatus);
@@ -293,6 +315,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         prompt: JSON.stringify({
           question: text.slice(0, 8000),
           projectContext: {
+            savedContext: includeMemory ? memory.summary : undefined,
             title: project.title,
             goal: project.appIdea.slice(0, 4000),
             stack: project.blueprint.overview.recommendedStack,
@@ -471,13 +494,23 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
   return (
     <div className={'mentor-page' + (hasChat ? ' has-chat' : '')}>
       <div className="mentor-head">
-        <details className="mentor-context">
+        <details ref={contextRef} className="mentor-context">
           <summary aria-label={'Project context for ' + project.title}>
             <FolderOpen size={17} /><strong>{project.title}</strong><ChevronDown size={15} />
           </summary>
           <div>
             <h2>Project context</h2>
             <p>{project.title}</p>
+            <label className="mt-3 block font-semibold">Project memory
+              <textarea aria-label="Project memory" ref={noteRef} className="tool-field block w-full mt-2" value={note} disabled={savingNote}
+                onChange={event => { setNote(event.target.value); setNoteStatus(''); }} maxLength={1200} rows={3}
+                placeholder="Save a decision, useful answer or approach to avoid repeating."/>
+            </label>
+            <p className="text-xs text-ui-muted">Only save details you want in future prompts. Leave out private data and keys. Clear the note and save to remove it.</p>
+            <button className="tool-button my-2" type="button" onClick={() => void saveNote()} disabled={savingNote || pending}>{savingNote ? 'Saving…' : 'Save project note'}</button>
+            <p role="status">{noteStatus}</p>
+            <label><input type="checkbox" checked={includeMemory} disabled={pending} onChange={event => setIncludeMemory(event.target.checked)}/> Include project memory with the next message</label>
+            {includeMemory && <p className="whitespace-pre-line my-2">{memory.summary}</p>}
             <ul>{contextFacts.map(fact => <li key={fact}>{fact}</li>)}
               {projectEvidence.repository && <li>Repository findings · {projectEvidence.repository.findings.length}</li>}
               <li>Tests · {projectEvidence.qa.failed} failed, {projectEvidence.qa.passed} passed</li>
@@ -498,6 +531,11 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
             <MentorMark />
             <h1>What can I help you <em>build?</em></h1>
             <p>{modeOptions.find(item => item.id === mode)?.hint} for your project.</p>
+            {includeMemory && memory.milestone && <button type="button" className="tool-button mt-3" onClick={() => insertIdea(
+              memory.attempts.at(-1)?.status === 'attempted'
+                ? 'Help me fix the last reported failure on “' + memory.milestone!.title + '”. Compare my attempts and show me how to retest.'
+                : 'Walk me through the next check for “' + memory.milestone!.title + '”.'
+            )}><Sparkles size={15}/> Continue · {memory.milestone.title}</button>}
           </div> :
           <div ref={conversationRef} className="mentor-log" role="log" aria-label="Conversation" tabIndex={0}>
             <h1 className="sr-only">Tavo AI conversation</h1>
@@ -510,6 +548,13 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
                 <button type="button" onClick={async () => setFeedback(
                   await copyTextSafely(message.text) ? 'Answer copied.' : 'Select the answer and copy it manually.'
                 )}><Copy size={14} /> Copy answer</button>
+                {!message.quickReply && <button type="button" disabled={pending || savingNote} onClick={() => {
+                  if (contextRef.current) contextRef.current.open = true;
+                  const next = [note.trim(), message.text].filter(Boolean).join('\n\n');
+                  setNote(next.slice(0, 1200));
+                  setNoteStatus(next.length > 1200 ? 'Only the first 1,200 characters fit. Edit before saving.' : 'Review this excerpt and save it to remember it.');
+                  noteRef.current?.focus();
+                }}>Add to project note</button>}
               </article>)}
             {preview && <article className="mentor-reply" aria-busy="true">
               <header><Sparkles size={16} />{mentorModels[model]}</header>
@@ -600,13 +645,13 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project }) => 
         <div id="mentor-disclosure" className="mentor-privacy">
           {provider === 'gemini' ? <details>
             <summary><LockKeyhole size={13} /><span>Google may use your inputs to improve its models. <strong>Data &amp; limits</strong></span><ChevronDown size={13} /></summary>
-            <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
+            <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan, enabled project memory and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
           </details> : onDevice
             ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
             : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}
         </div>
         {provider === 'gemini' && !!question.trim() && !loading &&
-          <ChatHandoff text={mentorBrief(project, question, blueprint)} expanded={!!geminiFailure} />}
+          <ChatHandoff text={mentorBrief(project, question, blueprint, milestoneId, includeMemory)} expanded={!!geminiFailure} />}
         <div className="mentor-ideas">
           {!hasChat && <div className="mentor-starters">{workflows.slice(0, 3).map(starter)}</div>}
           <div className="mentor-quick">

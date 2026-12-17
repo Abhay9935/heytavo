@@ -1,17 +1,36 @@
 import type { Project } from '../types/blueprint';
 import { aiToolLabel, mentorModels } from './aiToolLabel';
+import { readJourney, currentMilestone, milestoneList } from './projectJourney';
 import { planningBlueprint } from './productPlan';
 
 export { mentorModels };
 export type MentorModel = keyof typeof mentorModels;
 export const defaultMentorModel: MentorModel = 'gemini-3.8-flash';
 
-export function mentorBrief(project: Project, question: string, blueprint = planningBlueprint(project)) {
+export function projectMemory(project: Project, milestoneId?: string) {
+  const state = readJourney(project);
+  const milestone = (milestoneId && milestoneList(project).find(item => item.id === milestoneId)) || currentMilestone(project);
+  const attempts = milestone ? state.attempts[milestone.id] || [] : [];
+  return {
+    milestone, attempts,
+    summary: [
+      state.mentorNote && 'Saved project note — ' + state.mentorNote,
+      state.buildTool && 'Coding tool — ' + state.buildTool.name,
+      state.checkpoint?.lastCompleted && 'Last completed by user — ' + state.checkpoint.lastCompleted,
+      milestone && 'Selected milestone — ' + milestone.title,
+      ...attempts.slice(-3).reverse().map(item => 'User report (' + item.status + ') — ' + item.outcome.slice(0, 600)),
+      ...(milestone?.checks || []).slice(0, 3).map(check => 'Expected check — ' + check),
+    ].filter(Boolean).join('\n').slice(0, 4000),
+  };
+}
+
+export function mentorBrief(project: Project, question: string, blueprint = planningBlueprint(project), milestoneId?: string, includeMemory = true) {
   const { overview, productPlan, pages, database, backend } = blueprint;
   const r = productPlan?.requirements;
   const stack = productPlan?.decisions.map(d => aiToolLabel(d.selected.name)) || Object.values(overview.recommendedStack);
   const context = [
     project.title, project.appIdea.slice(0, 2500),
+    includeMemory && projectMemory(project, milestoneId).summary,
     'Stack — ' + stack.filter(Boolean).join(' · '),
     r && 'Release — ' + r.mustHaveFeatures.map(f => f.name).join(', '),
     r && 'Constraints — ' + r.technicalConstraints.join(' · '),

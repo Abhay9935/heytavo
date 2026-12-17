@@ -78,6 +78,12 @@ try {
   await page.locator('.engineer-tour-nav').getByRole('link', { name: 'Build', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => location.hash === '#build');
+  const chart = page.getByRole('region', { name: 'How to use HeyTavo' });
+  await chart.getByRole('button', { name: '4. Test' }).click();
+  await chart.getByRole('button', { name: 'Failed → Fix' }).click();
+  await chart.getByRole('button', { name: '↩ Test again' }).click();
+  await chart.getByRole('button', { name: 'Passed → Launch' }).click();
+  await chart.getByRole('heading', { name: 'Release when the checks pass' }).waitFor();
   const loop = page.locator('.engineer-loop');
   await loop.getByRole('button', { name: 'Run acceptance checks' }).click();
   await loop.getByRole('heading', { name: 'The unpublished case study check failed' }).waitFor();

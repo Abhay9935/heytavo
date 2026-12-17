@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FolderKanban, Layers, LayoutDashboard, MapPin, Pin, PinOff, Plug, Rocket, Settings, WandSparkles, X } from 'lucide-react';
+import { ChevronRight, Hammer, Layers, LayoutDashboard, ListChecks, Pin, PinOff, Plug, Rocket, Settings, WandSparkles, X } from 'lucide-react';
 import { storage } from '../utils/browserStorage';
 import { useAuth } from '../firebase/authContext';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -17,10 +17,10 @@ interface SidebarProps {
 
 const moduleIcons = {
   dashboard: LayoutDashboard,
-  projects: FolderKanban,
+  build_guide: Hammer,
   architecture_spec: Layers,
   ai_copilot: DevMentorLogoIcon,
-  roadmap: MapPin,
+  testing: ListChecks,
   deployment: Rocket,
 };
 
@@ -88,7 +88,7 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
         </div>
         <nav aria-label="Workspace sections">
           <div className="rail-caption">Workspace</div>
-          {workspaceModules.map(({ id, screens }) => {
+          {workspaceModules.map(({ id, label, screens }) => {
             const Icon = moduleIcons[id];
             const hasChildren = screens.length > 0;
             const open = expanded[id] ?? currentModule === id;
@@ -100,10 +100,10 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
                     navigate(id);
                   }} aria-current={currentScreen === id ? 'page' : undefined} className="rail-link">
                     <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                    {screenLabels[id]}
+                    {label}
                   </button>
                   {hasChildren && (
-                    <button type="button" className="rail-toggle" aria-label={`${screenLabels[id]} pages`}
+                    <button type="button" className="rail-toggle" aria-label={`${label} pages`}
                       aria-expanded={open} aria-controls={`workspace-module-${id}`}
                       onClick={() => setExpanded((previous) => ({ ...previous, [id]: !open }))}
                     >
@@ -116,7 +116,7 @@ export function Sidebar({ currentScreen, onNavigate, isOpenMobile, onCloseMobile
                     {screens.map((screen) => (
                       <li key={screen}>
                         <button data-screen-link={screen} onClick={() => navigate(screen)} aria-current={currentScreen === screen ? 'page' : undefined} className="rail-link">
-                          {screenLabels[screen]}
+                          {screen === 'project_overview' ? 'My workflow' : screenLabels[screen]}
                         </button>
                       </li>
                     ))}

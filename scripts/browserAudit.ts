@@ -163,6 +163,7 @@ async function qualityFlows(page: Page) {
   await page.getByText('Saved to the project’s Prompt Studio for review.').waitFor();
   await page.getByRole('button',{name:'Convert to Roadmap Task',exact:true}).first().click();
   await page.getByText('Added to Development Roadmap for review.').waitFor();
+  await page.locator('[aria-controls="workspace-module-build_guide"][aria-expanded=false]').click();
   await page.locator('[data-screen-link="prompt_generator"]').click();await ready(page,'prompt_generator');
   await page.getByRole('button').filter({hasText:'Owner access experiment · A'}).click();
   await page.getByText('Reviewed experiment result:',{exact:false}).waitFor();
@@ -358,14 +359,14 @@ try {
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
       const primaryNav = page.getByRole('navigation', { name: 'Workspace sections' });
       assert.deepEqual((await primaryNav.locator('.rail-row [data-screen-link]').allTextContents()).map(label => label.trim()),
-        ['Dashboard', 'Workspaces', 'Blueprints', 'Tavo AI', 'Roadmap', 'Deploy', 'Models', 'Settings']);
+        ['Overview', 'Blueprint', 'Build', 'Tavo AI', 'Verify', 'Launch', 'Models', 'Settings']);
       const links = await page.locator('.rail-row [data-screen-link]').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-screen-link')!));
       for (const id of links) {
         const link = page.locator(`[data-screen-link="${id}"]`);
         await link.click(); await ready(page, id);
         assert.equal(new URL(page.url()).searchParams.get('screen'), id);
       }
-      const blueprintToggle = primaryNav.getByRole('button', { name: 'Blueprints pages' });
+      const blueprintToggle = primaryNav.getByRole('button', { name: 'Blueprint pages' });
       await blueprintToggle.click();
       await primaryNav.getByRole('button', { name: 'Authentication', exact: true }).click();
       await ready(page, 'auth_planner');

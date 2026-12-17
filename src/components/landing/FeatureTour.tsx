@@ -4,6 +4,7 @@ import { screenRegistry } from '../../navigation/screenRegistry';
 import type { ScreenId } from '../../types/blueprint';
 import { milestones, portfolio, screenDemos, tourGroups, utilityDemos, type TourFeature } from './tourContent';
 import SpotlightCard from '../bits/SpotlightCard';
+import { WorkflowChart } from '../WorkflowChart';
 import { BuildLoopDemo } from './BuildLoopDemo';
 import { WorkspacePreview } from './WorkspacePreview';
 
@@ -86,10 +87,11 @@ export function FeatureTour({ onNavigate }: { onNavigate: (screen: ScreenId) => 
     return () => observer.disconnect();
   }, []);
   return <div className="engineer-tour" id="workflow" tabIndex={-1}>
+    <div className="engineer-wrap" id="workflow-chart"><WorkflowChart /></div>
     <section className="engineer-tour-intro engineer-wrap" aria-labelledby="tour-title">
       <div>
         <h2 id="tour-title">From idea to <em>launch.</em></h2>
-        <p>Follow Studio North through one development loop. Loop engineering uses the results of each check to guide the next change.</p>
+        <p>Explore Studio North, a sample portfolio project. See how a failed check guides the next change.</p>
       </div>
       <div className="engineer-static-summary">
         <ol>{milestones.map((step) => <li key={step.title}><strong>{step.title}</strong><span>{step.detail}</span></li>)}</ol>

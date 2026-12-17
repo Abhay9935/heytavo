@@ -19,6 +19,13 @@ interface BlueprintProps {
 
 export function IntakeBlueprint({ plan, changedId, disabled, onEdit, onAsk, onApprove, onAdd, onClose }: BlueprintProps) {
   const [previewId, setPreviewId] = useState('');
+  const first = plan.items.find(item => item.approved && item.section === 'first');
+  const route = [
+    ['Build first', first?.text],
+    ['Try the main path', plan.facts?.journey],
+    ['Handle exceptions', plan.facts?.exceptions],
+    ['Check the result', plan.facts?.success],
+  ];
   const actions = (item: PlanItem) => <div className="intake-item-actions">
     <button type="button" disabled={disabled} onClick={() => onEdit(item)} aria-label={`Edit ${item.id === 'goal' ? 'project goal' : item.text}`}><Pencil size={14} aria-hidden="true" />Edit</button>
     <button type="button" disabled={disabled} onClick={() => onAsk(item)} aria-label={`Ask about this: ${item.id === 'goal' ? 'project goal' : item.text}`}><MessageCircle size={14} aria-hidden="true" />Ask about this</button>
@@ -40,6 +47,13 @@ export function IntakeBlueprint({ plan, changedId, disabled, onEdit, onAsk, onAp
           <h3>Project goal</h3>
           <p>{plan.goal || 'Still to decide'}</p>
           {actions(goalItem(plan.goal))}
+        </section>
+        <section className="intake-route" aria-label="Draft workflow">
+          <h3>Draft workflow</h3>
+          <ol>{route.map(([label, value]) => <li key={label} data-known={Boolean(value)}>
+            <strong>{label}</strong><span>{value || 'Still to decide'}</span>
+          </li>)}</ol>
+          <p>Based on your answers. Edit the details here to update the steps.</p>
         </section>
         {plan.audience && <section className="intake-goal intake-fact" data-highlight={changedId === 'audience'}>
           <h3>Intended users</h3><p>{plan.audience}</p>

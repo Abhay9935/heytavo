@@ -41,6 +41,7 @@ const BuildGuideScreen = lazyRoute(() => import('../components/screens/BuildGuid
 const RoadmapScreen = lazyRoute(() => import('../components/screens/RoadmapScreen').then((m) => ({ default: m.RoadmapScreen })));
 const SecurityScreen = lazyRoute(() => import('../components/screens/SecurityScreen').then((m) => ({ default: m.SecurityScreen })));
 const TestingScreen = lazyRoute(() => import('../components/screens/TestingScreen').then((m) => ({ default: m.TestingScreen })));
+const MaintenanceScreen = lazyRoute(() => import('../components/screens/MaintenanceScreen').then((m) => ({ default: m.MaintenanceScreen })));
 const DeploymentScreen = lazyRoute(() => import('../components/screens/DeploymentScreen').then((m) => ({ default: m.DeploymentScreen })));
 const RepositoryHealthScreen = lazyRoute(() => import('../components/screens/RepositoryHealthScreen').then((m) => ({ default: m.RepositoryHealthScreen })));
 const ProjectDoctorScreen = lazyRoute(() => import('../components/screens/ProjectDoctorScreen').then((m) => ({ default: m.ProjectDoctorScreen })));
@@ -88,6 +89,7 @@ export const screenRegistry = {
   roadmap: { component: RoadmapScreen, title: 'Roadmap', parent: 'dashboard', requiresProject: true, public: false },
   security: { component: SecurityScreen, title: 'Security', parent: 'deployment', requiresProject: true, public: false },
   testing: { component: TestingScreen, title: 'Testing', parent: 'roadmap', requiresProject: true, public: false },
+  maintenance: { component: MaintenanceScreen, title: 'Maintenance', parent: 'deployment', requiresProject: true, public: false },
   deployment: { component: DeploymentScreen, title: 'Deploy', parent: 'dashboard', requiresProject: true, public: false },
   repository_health: { component: RepositoryHealthScreen, title: 'Repository Health', parent: 'deployment', requiresProject: true, public: false },
   project_doctor: { component: ProjectDoctorScreen, title: 'Project Doctor', parent: 'projects', requiresProject: true, public: false },

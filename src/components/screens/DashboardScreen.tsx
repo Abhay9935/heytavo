@@ -1,3 +1,5 @@
+import { WorkflowChart } from '../WorkflowChart';
+import { ProjectPulse } from '../playbook/ProjectPulse';
 import GradientText from '../bits/GradientText';
 import SpotlightCard from '../bits/SpotlightCard';
 import { ProjectHandoff } from '../ProjectHandoff';
@@ -75,6 +77,8 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
         </div>
         {nextAction && activeProject.blueprintStatus !== 'missing' && <ProjectHandoff key={activeProject.id} project={activeProject} next={nextAction}/>}
       </header>
+      {hasProject && activeProject.blueprintStatus !== 'missing' && <ProjectPulse project={activeProject} view="dashboard"/>}
+      {!hasProject && <WorkflowChart/>}
       <div className="dashboard-summary">
         <section className="dashboard-panel dashboard-current" aria-labelledby="current-workspace">
           <div className="dashboard-panel-title"><FolderKanban size={17} /> Active workspace</div>
@@ -86,7 +90,7 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
         </section>
         <section className="dashboard-panel flex flex-col" aria-labelledby="roadmap-progress">
           <div className="flex justify-between items-center">
-            <h2 id="roadmap-progress" className="dashboard-panel-title"><MapIcon size={17} /> Roadmap progress</h2>
+            <h2 id="roadmap-progress" className="dashboard-panel-title"><MapIcon size={17} /> Engineering tasks</h2>
             {hasProject && <button aria-label="View roadmap" className="p-1 text-ui-muted hover:text-ui-ink" onClick={() => onNavigate('roadmap')}><ArrowUpRight size={18} /></button>}
           </div>
           <div className="dashboard-progress">
@@ -97,7 +101,7 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
             </div>
           </div>
           {nextAction && <button onClick={() => onNavigate(nextAction.screen)} className="dashboard-next">
-            <CircleCheck className="shrink-0" size={16}/><span>Next · {nextAction.title}</span><ArrowRight size={16} className="shrink-0 ml-auto"/>
+            <CircleCheck className="shrink-0" size={16}/><span>Recommendation · {nextAction.title}</span><ArrowRight size={16} className="shrink-0 ml-auto"/>
           </button>}
         </section>
       </div>

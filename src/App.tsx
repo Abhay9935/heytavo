@@ -52,6 +52,7 @@ const BuildGuideScreen = screenRegistry.build_guide.component;
 const RoadmapScreen = screenRegistry.roadmap.component;
 const SecurityScreen = screenRegistry.security.component;
 const TestingScreen = screenRegistry.testing.component;
+const MaintenanceScreen = screenRegistry.maintenance.component;
 const DeploymentScreen = screenRegistry.deployment.component;
 const RepositoryHealthScreen = screenRegistry.repository_health.component;
 const ProjectDoctorScreen = screenRegistry.project_doctor.component;
@@ -504,7 +505,7 @@ function AppContent() {
       case 'ai_tools':
         return <ProjectTools project={activeProject} onUpdateProject={handleUpdateActiveProject} />;
       case 'ai_copilot':
-        return <AICopilotScreen key={activeProject.id} project={activeProject} />;
+        return <AICopilotScreen key={activeProject.id} project={activeProject} onSave={handleUpdateActiveProject} />;
       case 'ai_lab':
         return implementation('ai', <AIInnovationLabScreen project={activeProject} onNavigate={navigateTo} onUpdateProject={handleUpdateActiveProject} />);
       case 'prompt_generator':
@@ -523,6 +524,8 @@ function AppContent() {
         return implementation('security', <SecurityScreen project={activeProject} onNavigate={navigateTo} />);
       case 'testing':
         return implementation('testing', <TestingScreen project={activeProject} onNavigate={navigateTo} />);
+      case 'maintenance':
+        return <MaintenanceScreen project={activeProject} onSave={handleUpdateActiveProject} />;
       case 'deployment':
         return implementation('deployment', <DeploymentScreen project={activeProject} />);
       case 'repository_health':

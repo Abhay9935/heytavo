@@ -362,6 +362,7 @@ export type ScreenId =
   | 'security'
   | 'testing'
   | 'deployment'
+  | 'maintenance'
   | 'repository_health'
   | 'project_doctor'
   | 'error_center'

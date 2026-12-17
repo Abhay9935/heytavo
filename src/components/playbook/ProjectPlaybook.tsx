@@ -1,4 +1,5 @@
 import { PromptRefiner } from "../ai/TavoTools";
+import { ProjectPulse } from "./ProjectPulse";
 import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, Circle, LayoutDashboard, ListChecks } from "lucide-react";
 import { GuideHeading } from "./GuideHeading";
@@ -101,6 +102,7 @@ function GuidedBuild({
   const key = `devmentor_guided_task:${project.ownerId || "local"}:${project.id}`;
   const [taskId, setTaskId] = useState(
     () =>
+      plan.tasks.find(t => t.id === new URLSearchParams(location.search).get('item'))?.id ||
       storage.getItem(key) ||
       plan.tasks.find((t) => !t.completed)?.id ||
       plan.tasks[0]?.id,
@@ -356,6 +358,7 @@ export function ProjectPlaybook({
       return sections.includes(requested || "") ? requested! : "Overview";
     }),
     [mode, setMode] = useState<"playbook" | "guided">(() =>
+      plan.tasks.some(t => t.id === new URLSearchParams(location.search).get('item')) ||
       new URLSearchParams(location.search).get('build') === 'run' || storage.getItem(
         `devmentor_build_mode:${project.ownerId || "local"}:${project.id}`,
       ) === "guided"
@@ -706,6 +709,7 @@ export function ProjectPlaybook({
             : "Your approved requirements shape the plan and coding prompts."}
         </p>
       </GuideHeading>
+      <ProjectPulse project={project} view="build" />
       <div className="product-mode-tabs">
         <button
           type="button"

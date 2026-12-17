@@ -1244,12 +1244,15 @@ export function buildTasks(
     "security",
     "deployment",
   ];
+  // Share just the requirements and selected tools. The design task also has
+  // a frontend phase and contains a full design brief unrelated to most tasks.
+  const taskContext = `Work in the existing project. Inspect its structure first and preserve unrelated functionality.\n\nAPPROVED REQUIREMENTS\n${JSON.stringify(r)}\n\nSELECTED TOOLS (these override earlier vendor hints in the original idea)\n${decisions.map((d) => `${d.category}: ${d.selected.name} (${d.selected.responsibility})`).join("\n")}`;
   const foundation = phases.map((phase, index) => {
     const c = scopeFor(phase, r, decisions, pages, tables),
       id = `product_${phase}`;
     const done = [c.goal, ...c.tests];
     const dataFlow = r.coreUserJourney.map((s) => s.label);
-    const prompt = `Work in the existing project. Inspect its structure first and preserve unrelated functionality.\n\nAPPROVED REQUIREMENTS\n${JSON.stringify(r)}\n\nSELECTED TOOLS (these override earlier vendor hints in the original idea)\n${decisions.map((d) => `${d.category}: ${d.selected.name} (${d.selected.responsibility})`).join("\n")}\n\nCURRENT TASK\n${c.title}\nGoal: ${c.goal}\nSuggested files (adapt to the repository): ${c.files.join(", ")}\n${c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nCONTRACTS\n${phase === "database" ? JSON.stringify(tables) : phase === "frontend" ? JSON.stringify(pages) : dataFlow.join(" → ")}\n\nVERIFICATION / DONE\n${c.tests.join("\n")}\nExplain at ${r.userSkillLevel} level. Label assumptions and show verification evidence. Never fabricate secrets, live metrics or completed integrations.`;
+    const prompt = `${taskContext}\n\nCURRENT TASK\n${c.title}\nGoal: ${c.goal}\nSuggested files (adapt to the repository): ${c.files.join(", ")}\n${c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nCONTRACTS\n${phase === "database" ? JSON.stringify(tables) : phase === "frontend" ? JSON.stringify(pages) : dataFlow.join(" → ")}\n\nVERIFICATION / DONE\n${c.tests.join("\n")}\nExplain at ${r.userSkillLevel} level. Label assumptions and show verification evidence. Never fabricate secrets, live metrics or completed integrations.`;
     return {
       id,
       phase,
@@ -1309,7 +1312,7 @@ export function buildTasks(
   const featureTasks: BuildTask[] = featureSpecifications(r, decisions).map(
     (feature) => {
       const id = `product_${feature.id}`,
-        base = foundation.find((t) => t.phase === "frontend")!;
+        base = foundation.find((t) => t.id === "product_frontend")!;
       const steps = [
         feature.frontend,
         feature.backend,
@@ -1318,7 +1321,7 @@ export function buildTasks(
         `User flow: ${feature.userExperience.join(" → ")}.`,
         `Handle ${feature.edgeCases.join("; ")}.`,
       ];
-      const prompt = `${base.prompt.split("CURRENT TASK")[0]}CURRENT FEATURE TASK\n${feature.name}: ${feature.what}\n${steps.join("\n")}\nRelevant page contracts: ${JSON.stringify(pages.filter((p) => p.purpose.toLowerCase().includes(feature.name.toLowerCase()) || p.components.some((c) => c.toLowerCase().includes(feature.name.toLowerCase()))))}\nData contracts: ${JSON.stringify(tables)}\nVERIFICATION\n${feature.testing.join("\n")}\nDONE WHEN\n${feature.doneWhen.join("\n")}\nInspect actual repository paths, preserve existing functionality, and show evidence.`;
+      const prompt = `${taskContext}\n\nCURRENT FEATURE TASK\n${feature.name}: ${feature.what}\n${steps.join("\n")}\nRelevant page contracts: ${JSON.stringify(pages.filter((p) => p.purpose.toLowerCase().includes(feature.name.toLowerCase()) || p.components.some((c) => c.toLowerCase().includes(feature.name.toLowerCase()))))}\nData contracts: ${JSON.stringify(tables)}\nVERIFICATION\n${feature.testing.join("\n")}\nDONE WHEN\n${feature.doneWhen.join("\n")}\nInspect actual repository paths, preserve existing functionality, and show evidence.`;
       return {
         ...base,
         id,

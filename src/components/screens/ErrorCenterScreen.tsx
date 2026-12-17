@@ -151,7 +151,7 @@ export const ErrorCenterScreen: React.FC<{ project: Project; onNavigate: (screen
   };
   const askMentor = (detail: string) => {
     storage.setItem(
-      `devmentor_copilot_prefill:${user?.uid || 'anonymous'}`,
+      `devmentor_copilot_prefill:${user?.uid || 'anonymous'}${scopedProjectId ? ':' + scopedProjectId : ''}`,
       `Help me debug this exact error. Explain meaning, likely cause, where to inspect, smallest safe fix, and verification steps:\n\n${detail}`,
     );
     onNavigate('ai_copilot');

@@ -17,7 +17,7 @@ import { userFacingError } from '../../utils/userFacingError';
 import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
 import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
 import { discoveryRequest, projectFromDiscovery, validGeneratedBlueprint } from '../discovery/discoveryProject';
-import { discoveryTopics, requiredDiscoveryTurns, type IntakeTopic } from '../discovery/intakeQuestions';
+import { discoveryTopics, interviewHints, requiredDiscoveryTurns, type IntakeTopic } from '../discovery/intakeQuestions';
 import { IntakeBlueprint, IntakeBrief } from '../discovery/IntakeBlueprint';
 import {
   alternateItem, appendIntakeMessage, approveItem, briefText, canReview, discoveryCount, draftWithIntake, editPlanItem, localTurn, mergeSuggestion, startIntake,
@@ -66,8 +66,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState('');
-  const [localDraftId, setLocalDraftId] = useState('');
-  const planningLocally = !!localDraftId && localDraftId === draft.id;
+  const planningLocally = plan.withoutAI === true;
   const [help, setHelp] = useState('');
   const [asked, setAsked] = useState<PlanItem | null>(null);
   const [proposed, setProposed] = useState<PlanItem | null>(null);
@@ -102,7 +101,12 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
-    if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
+    const log = transcript.current;
+    if (!log) return;
+    log.scrollTop = log.scrollHeight;
+    const resize = new ResizeObserver(() => { log.scrollTop = log.scrollHeight; });
+    resize.observe(log);
+    return () => resize.disconnect();
   }, [draft.intake?.history.length, draft.intake?.question?.id, draft.intake?.stage, asked]);
   useEffect(() => {
     if (!changed) return;
@@ -164,14 +168,14 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
   }
 
-  function applyAnswer(value: string, suggestion?: IntakeSuggestion, defer = false) {
-    const local = localTurn(plan, value, defer);
+  function applyAnswer(value: string, suggestion?: IntakeSuggestion, defer = false, planForTurn = plan) {
+    const local = localTurn(planForTurn, value, defer);
     if (asked) {
       const replacement = asked.id === 'booking-method' ? alternateItem(asked, suggestion?.replacement || value)
         : suggestion?.replacement ? { ...asked, text: suggestion.replacement, approved: false } : alternateItem(asked, value);
       const note = suggestion?.note || (replacement ? 'Review this alternative before changing your plan.' : 'Tell me the outcome you want, or use Edit on this item to enter your change.');
       setProposed(replacement);
-      update(appendIntakeMessage(plan, { question: `About ${asked.text}`, answer: value, note }));
+      update(appendIntakeMessage(planForTurn, { question: `About ${asked.text}`, answer: value, note }));
     } else {
       const next = suggestion ? mergeSuggestion(local, suggestion, value) : local;
       update(next);
@@ -205,7 +209,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       return;
     }
     if (!isFirebaseConfigured || offline || planningLocally) {
-      applyAnswer(answer);
+      applyAnswer(answer, undefined, false, offline ? { ...plan, withoutAI: true } : plan);
       return;
     }
     busy.current = true;
@@ -366,6 +370,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   };
   const showInput = !created && (Boolean(asked) || plan.stage === 'chat');
   const questionTopic = plan.question?.id as IntakeTopic | undefined;
+  const firstAction = plan.items.find(item => item.section === 'first' && item.approved);
+  const hint = !asked && questionTopic ? interviewHints[questionTopic] : undefined;
   const currentQuestion = asked ? `What would you like to change about “${asked.text}”?` : plan.question?.text;
 
   return <div className="intake-screen" ref={root}>
@@ -418,8 +424,8 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         <header className="intake-panel-heading">
           <span className="intake-avatar"><Sparkles size={21} aria-hidden="true" /></span>
           <h2>HeyTavo</h2>
-          <progress aria-label="Project questions answered" value={progress} max={requiredDiscoveryTurns} />
-          <span className="intake-progress-count">{progress}/{requiredDiscoveryTurns}</span>
+          {!readyToReview && <progress aria-label="Project questions answered" value={progress} max={requiredDiscoveryTurns} />}
+          <span className="intake-progress-count">{readyToReview ? 'Ready for review' : progress + '/' + requiredDiscoveryTurns}</span>
         </header>
         <div className="intake-transcript" ref={transcript} role="log" aria-label="Project messages" aria-live="polite">
           {plan.history.map((entry, index) => <div className="intake-exchange" key={index}>
@@ -429,7 +435,15 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           </div>)}
           {showInput && <div className="intake-question">
             {!asked && questionTopic && discoveryTopics[questionTopic] && <p className="intake-progress">Question {Math.min(progress + 1, requiredDiscoveryTurns)} of {requiredDiscoveryTurns} · {discoveryTopics[questionTopic]}</p>}
+            {firstAction && !asked && progress <= 3 && <div className="mb-3 rounded-xl border border-ui-line bg-ui-inset p-3 text-sm">
+              <div className="flex items-center justify-between gap-3"><strong className="text-ui-accent">First action</strong>
+                <button type="button" className="underline" disabled={pending} onClick={() => editItem(firstAction)}>Edit action</button></div>
+              <p>{firstAction.text}</p>
+            </div>}
             <p className="intake-message">{currentQuestion}</p>
+            {hint && <p className="intake-hint">{hint[0]}{questionTopic === 'idea' && ' We’ll ask up to 10 questions and skip what you’ve already covered.'}</p>}
+            {!plan.history.length && isFirebaseConfigured && !planningLocally && !asked &&
+              <button type="button" className="intake-text-button" disabled={pending} onClick={() => update({ ...plan, withoutAI: true })}>Plan without AI</button>}
             {!plan.history.length && !asked && !plan.goal && <div className="intake-intro">
               {[
                 { icon: CalendarDays, label: 'Booking app', idea: 'A booking app where clients can choose a service and reserve a time with ' },
@@ -443,6 +457,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           </div>}
           {!showInput && !created && <p className="intake-message">Your blueprint is ready to review. You can refine any item before saving the project.</p>}
           {created && <div className="intake-message">Your project is saved. <div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
+            <a className="intake-text-button" href={projectLink(created, 'project_overview')}>Open my workflow</a>
             <a className="intake-text-button" href={projectLink(created, 'prompt_generator')}>Open build prompt</a>
             <a className="intake-text-button" href={projectLink(created, 'roadmap')}>View roadmap</a></div>
             {!savedProject && <button type="button" className="intake-text-button" onClick={() => { setDraft(newDiscovery()); setCreated(null); }}>Plan another project</button>}
@@ -456,10 +471,10 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
           }}>{answer}</button>)}</div>}
           {help && <p className="intake-help" role="status">{help}</p>}
           {proposed && <div className="intake-proposal"><strong>Suggested change</strong><p>{proposed.text}</p><button type="button" onClick={acceptProposal}>Accept change</button><button type="button" onClick={() => setProposed(null)}>Keep current plan</button></div>}
-          {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => { setLocalDraftId(draft.id); void send(retry, true); }}>Continue without AI</button></div>}</div>}
-          {planningLocally && <p className="intake-help">Planning from your answers. <button type="button" onClick={() => setLocalDraftId('')}>Try Tavo AI again</button></p>}
+          {error && <div role="alert" className="intake-help">{error}{retry && <div><button type="button" onClick={() => void send(retry)}>Retry</button> <button type="button" onClick={() => { void send(retry, true); }}>Continue without AI</button></div>}</div>}
+          {planningLocally && <p className="intake-help">Planning from your answers. <button type="button" onClick={() => update({ ...plan, withoutAI: false })}>Try Tavo AI again</button></p>}
           <label htmlFor="discovery-answer">Your reply</label>
-          <div className="intake-input-row"><textarea rows={2} ref={composer} value={input} maxLength={4000} id="discovery-answer" placeholder="Tell HeyTavo in your own words…" readOnly={pending}
+          <div className="intake-input-row"><textarea rows={2} ref={composer} value={input} maxLength={4000} id="discovery-answer" placeholder={hint?.[1] || "Tell HeyTavo in your own words…"} readOnly={pending}
             onChange={(event) => { setInput(event.target.value); setError(''); setRetry(''); }}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
             <button className="intake-primary" type="submit" disabled={pending || !input.trim()} aria-label="Send reply"><ArrowUp size={20} /></button>

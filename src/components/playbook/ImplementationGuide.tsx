@@ -1,3 +1,4 @@
+import { ProjectPulse } from "./ProjectPulse";
 import React, { useId, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, Boxes, CircleHelp, ClipboardList, FileCode2, FlaskConical,
@@ -96,6 +97,7 @@ export function ImplementationGuide({
         typeof window === "undefined"
           ? null
           : new URLSearchParams(window.location.search);
+      if (children && (area === "testing" || area === "deployment") && params?.has("item")) return "Workspace";
       return children &&
         area === "uiux" &&
         ["design", "designLesson", "designChallenge", "dq", "dimension"].some(
@@ -240,6 +242,7 @@ export function ImplementationGuide({
           <p className="product-note">Outside the approved first version. Revisit this if the requirements change.</p>
         )}
       </GuideHeading>
+      {!embedded && area === "deployment" && tab === "Overview" && <ProjectPulse project={project} view="launch" />}
       {buildOpen && activeTask && project.ownerId && (
         <WorkspaceBuild
           key={activeTask.id}

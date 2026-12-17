@@ -43,6 +43,7 @@ export const screenDemos = {
   prompt_generator: demo('Coding contract · build the Field Notes route', 'Preview the generated prompt', 'Implementation prompt', 'Reuse ProjectCard and preserve the existing route structure.', 'Add tests for valid, missing, and unpublished slugs.'),
   testing: demo('QA suite · contact form', 'Inspect example test evidence', 'Contact validation check', 'Invalid email is rejected before sending.', 'A successful request shows a confirmation message.'),
   security: demo('Firestore · draft and published work', 'Inspect the security check', 'Draft owner authorization', 'Check that unauthenticated reads of drafts are denied.', 'Allow edits only when the current user owns the document.'),
+  maintenance: demo('Portfolio · release log', 'Review a check-in', 'Draft links stayed private after release', 'Record the version and repeat the check after the next update.'),
   deployment: demo('Firebase Hosting · release checklist', 'Review the release gates', 'Portfolio release plan', 'Build the client and verify deep links in the preview.', 'Check contact delivery and keep the prior deployment available.'),
   repository_health: demo('Sample repository report · medium findings', 'Inspect a finding', 'Missing empty state in CaseStudy', 'src/routes/CaseStudy.tsx · gate on missing published data', 'Evidence: the missing slug currently renders a blank page.'),
   project_doctor: demo('Studio North · project readiness', 'Inspect the testing score', 'Testing evidence needed', 'Access-control checks are planned.', 'Add verification evidence for draft URLs before release.'),
@@ -79,7 +80,7 @@ export const tourGroups = [
   {
     id: 'ship', label: 'Ship', heading: 'Know what’s ready to release.',
     description: 'Review the evidence for the portfolio’s security, test coverage, and deployment. Trace findings back to a specific change.',
-    features: ['testing', 'security', 'deployment', 'repository_health', 'project_doctor', 'error_center'],
+    features: ['testing', 'security', 'deployment', 'maintenance', 'repository_health', 'project_doctor', 'error_center'],
   },
   {
     id: 'workspace', label: 'Workspace', heading: 'Keep your work together.',

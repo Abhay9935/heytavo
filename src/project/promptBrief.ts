@@ -1,6 +1,7 @@
 import type { ApiEndpoint, DbTable, Project } from '../types/blueprint';
 import type { BuildTask, PageSpecification, ProductPlan } from '../types/projectRequirements';
 import type { ImplementationArea } from './implementationGuide';
+import { currentMilestone, milestoneBrief } from './projectJourney';
 import { planningBlueprint } from './productPlan';
 
 export type PromptArea = ImplementationArea | 'architecture' | 'coding' | 'debug' | 'setup';
@@ -209,6 +210,8 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     area === 'ai' && section('AI BEHAVIOR', r.aiRequirements.map(a => `${a.capability} — ${a.output}. ${a.validation}. ${a.fallback}`)),
     options.files?.length && 'Suggested paths to verify against the repository — ' + options.files.join(', '),
   ].filter(Boolean).join('\n\n');
+  const active = !focus && (ui || api || db || ['coding', 'debug', 'testing', 'deployment'].includes(area))
+    ? currentMilestone(project) : undefined;
   const criteria = section('ACCEPTANCE CHECKS', [
     ui && page && action && `On ${page.route}, as ${page.role}, choose “${action.label}”. Show how the user can tell the action worked. Check the outcome against this goal — ${page.userGoal}`,
     ui && page?.route === '/availability' && 'Select EQ-07 and a time, then have another user take that slot before submit. Preserve the selection, refresh availability and offer another time without showing a false confirmation.',
@@ -228,6 +231,7 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     `Act as ${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role} working in ${tool}.\n\nTASK\n${task}`, context, stack,
     'Treat these plans as proposed contracts. Check them against the available source. Flag conflicts and missing decisions before implementing dependent changes.',
     contracts,
+    active && 'Current workflow context · apply only the checks relevant to this task\n' + milestoneBrief(project, active),
     section('IMPLEMENTATION', [
       area === 'uiux' || /^(v0|Lovable|Bolt|Figma|Framer)$/i.test(tool)
         ? 'Work from the user flow and design tokens. Label sample data and show what still needs connection to real services.'

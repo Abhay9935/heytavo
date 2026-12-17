@@ -1,3 +1,4 @@
+import { projectTests } from '../../project/projectEvidence';
 import { userFacingError } from '../../utils/userFacingError';
 import { storage } from '../../utils/browserStorage';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -11,8 +12,8 @@ import { getProjectWorkspaceState, saveProjectWorkspaceState } from '../../fireb
 type Status='todo'|'passed'|'failed';
 export const TestingScreen:React.FC<{project:Project;onNavigate:(screen:ScreenId)=>void}>=({project,onNavigate})=>{
   const { user } = useAuth();
-  const tests=project.blueprint.testing||[];
-  const [selectedId,setSelectedId]=useState(tests[0]?.id||'');
+  const tests=useMemo(()=>projectTests(project),[project]);
+  const [selectedId,setSelectedId]=useState(()=>new URLSearchParams(location.search).get('item')||tests[0]?.id||'');
   const [status,setStatus]=useState<Record<string,Status>>(()=>user?.uid?readStatusMap<Status>(qaStatusKey(user.uid,project.id)):{});
   const [stateLoading,setStateLoading]=useState(Boolean(user?.uid));
   const [stateError,setStateError]=useState('');

@@ -1,6 +1,6 @@
 import { newDiscovery, type DiscoveryDraft } from './discoveryEngine';
 import { isBuildTool, type BuildTool } from '../../project/buildTool';
-import { answerFields, discoveryTopics, extractIntakeFacts, nextIntakeQuestion, requiredDiscoveryTurns, type InterviewFacts, type IntakeTopic } from './intakeQuestions';
+import { classBooking, answerFields, discoveryTopics, extractIntakeFacts, nextIntakeQuestion, requiredDiscoveryTurns, type InterviewFacts, type IntakeTopic } from './intakeQuestions';
 
 export type PlanSection = 'first' | 'later' | 'open';
 export type BookingPreview = 'whatsapp' | 'calendar' | 'form';
@@ -36,6 +36,7 @@ export interface IntakePlan {
   facts?: InterviewFacts;
   tool?: BuildTool;
   reviewed?: boolean;
+  withoutAI?: boolean;
   bookingMethod?: string;
 }
 
@@ -93,7 +94,7 @@ export function startIntake(draft: DiscoveryDraft = newDiscovery(), saved = fals
   return saved ? { ...plan, question: null, stage: 'review' } : { ...plan, question: nextIntakeQuestion(plan) };
 }
 
-const isBooking = (text: string) => /\b(book|booking|schedule|reserve)\b/i.test(text) && /\b(demo|class|lesson|coaching|students)\b/i.test(text);
+
 
 function previewFor(text: string): BookingPreview | undefined {
   if (/\bwhats\s*app\b/i.test(text)) return 'whatsapp';
@@ -112,20 +113,27 @@ function scopedStatements(text: string) {
 function readIdea(text: string, plan: IntakePlan): IntakePlan {
   const audience = text.match(/\b(?:audience\s*(?::|is)\s*|(?:website|site|app|tool|portal|dashboard|platform)\s+for\s+)([^;,.\n]+?)(?=\s+(?:to|who|with|that)\s|[;,.\n]|$)/i)?.[1]
     || text.match(/\b(?:want|help|let) ([\w -]{2,60}?) (?:to |)(?:book|browse|track|manage|find|see)\b/i)?.[1]
+    || text.match(/\b(?:where|so that)\s+([\w -]{2,55}?)\s+can\b/i)?.[1]
     || (/\bstudents\b/i.test(text) ? 'Students' : '');
   const { explicitScope, later } = scopedStatements(text);
   const opening = text.split(/[.!\n]/)[0];
   const actions = opening.match(/\b(?:website|site|app|tool|portal|dashboard|platform)\s+for\s+[^.;]+?\s+to\s+([^.;]+)/i)?.[1];
   const description = opening.match(/\b(?:website|site|app|tool|portal|dashboard|platform)\b.{0,80}?(?<!build )\b(?:with|needs)\s+([^.;]+)/i)?.[1];
-  const first = explicitScope || actions || description;
-  let items = [...listItems(first || '', 'first'), ...listItems(later || '', 'later')]
+  // In “where clients can … with my salon”, the suffix names the business.
+  const actionClause = opening.match(/\b(?:where|so that)\s+[^.;]+?\s+can\s+(.+?)(?=\s+with\s+(?:my|our|the)\s+|$)/i)?.[1];
+  const first = explicitScope || actions || actionClause ||
+    (description && !/^(?:my|our|the)\s/i.test(description) ? description : '');
+  const scoped = actionClause && first === actionClause
+    ? [{ id: 'feature', text: actionClause, approved: true, section: 'first' as const }]
+    : listItems(first, 'first');
+  let items = [...scoped, ...listItems(later || '', 'later')]
     .reduce(putItem, plan.items);
   if (/\binstant book/i.test(text)) {
     const exclusive = /one (?:customer|student|person|booking)(?: allowed)? (?:per|for each) (?:time )?slot|only one booking/i.test(text);
     items = items.filter((item) => !/instant book|one .* per slot/i.test(item.text));
     items = putItem(items, { id: 'booking-method', text: exclusive ? 'Confirm bookings instantly, with one customer per slot' : 'Confirm bookings instantly', section: 'first', approved: true, preview: 'calendar' });
   }
-  if (isBooking(text) && !/\binstant book/i.test(text) && !items.some((item) => item.approved && /\b(?:book|request)\b.*\bdemo\b/i.test(item.text))) items = putItem(items, { id: 'demo', text: 'Let students request a demo class', section: 'first', approved: true });
+  if (classBooking(text) && /\bdemo\b/i.test(text) && !/\binstant book/i.test(text) && !items.some((item) => item.approved && /\b(?:book|request)\b.*\bdemo\b/i.test(item.text))) items = putItem(items, { id: 'demo', text: 'Let students request a demo class', section: 'first', approved: true });
   const goal = plan.facts?.goal || text.split(/[.!\n]/)[0] || text;
   return { ...plan, goal: subject(goal), audience: subject(plan.facts?.audience || audience || plan.audience), items };
 }
@@ -135,7 +143,11 @@ export function discoveryCount(plan: IntakePlan) {
 }
 
 export function canReview(plan: IntakePlan, saved = false) {
-  return saved || discoveryCount(plan) >= requiredDiscoveryTurns;
+  const facts = plan.facts;
+  const complete = plan.goal && plan.audience && plan.items.some(item => item.approved && item.section === 'first')
+    && facts?.journey && facts.success && facts.constraints && facts.exceptions
+    && (facts.roles || facts.permissions) && (facts.information || facts.bookingFields);
+  return saved || Boolean(complete) || discoveryCount(plan) >= requiredDiscoveryTurns;
 }
 
 export function localTurn(plan: IntakePlan, answer: string, defer = false): IntakePlan {
@@ -166,7 +178,7 @@ export function localTurn(plan: IntakePlan, answer: string, defer = false): Inta
     const { explicitScope, later } = scopedStatements(value);
     next.items = [...listItems(explicitScope || '', 'first'), ...listItems(later || '', 'later')].reduce(putItem, next.items);
   }
-  if (!defer && (id === 'booking' || facts.booking) && !next.bookingMethod) {
+  if (!defer && (id === 'booking' || (facts.booking && classBooking(next.goal))) && !next.bookingMethod) {
     const method = id === 'booking' ? value : facts.booking || '';
     const preview = previewFor(method);
     next.bookingMethod = method;
@@ -286,6 +298,7 @@ export function isIntakePlan(value: unknown): value is IntakePlan {
     && value.history.every((entry) => record(entry) && boundedText(entry.question, 4000) && boundedText(entry.answer)
       && (entry.note === undefined || boundedText(entry.note, 600)))
     && (value.question === null || isQuestion(value.question))
+    && (value.withoutAI === undefined || typeof value.withoutAI === 'boolean')
     && Array.isArray(value.seen) && value.seen.length <= 60 && value.seen.every((id) => boundedText(id, 90))
     && (value.stage === 'chat' || value.stage === 'review' || value.stage === 'brief' || value.stage === 'tool')
     && (value.facts === undefined || (record(value.facts)
@@ -340,12 +353,14 @@ export function mergeSuggestion(local: IntakePlan, suggestion: IntakeSuggestion,
     ...local, items, facts, audience: local.audience || facts.audience || '',
     goal: local.facts?.goal ? local.goal : facts.goal || local.goal,
   };
-  const next = local.stage === 'chat' ? nextIntakeQuestion(updated) : local.question;
+  const ready = local.stage === 'chat' && canReview(updated);
+  const next = ready ? null : local.stage === 'chat' ? nextIntakeQuestion(updated) : local.question;
   const question = suggestion.question;
   const repeated = question && local.history.some((entry) => itemKey(entry.question) === itemKey(question.text));
   return {
     ...updated,
-    question: next && question && question.id === next.id && !repeated
+    stage: ready ? 'review' : updated.stage,
+    question: next && !next.replies.length && question && question.id === next.id && !repeated
       ? { ...next, text: question.text, replies: question.replies, help: question.help || next.help }
       : next,
   };

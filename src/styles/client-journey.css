@@ -188,3 +188,6 @@
 .intake-tool .journey-tool-options label[data-selected="true"] { color: #1747c7; background: #eaf0ff; border-color: #1747c7; }
 .intake-tool .journey-tip { color: #162538; background: #e9f5f7; }
 .intake-tool .journey-actions button { min-height: 44px; }
+.journey-card .journey-actions button[aria-pressed=true] { border-color:var(--ui-accent); color:var(--ui-accent); background:var(--ui-accent-tint); }
+.journey-mentor summary {cursor:pointer;color:var(--ui-accent);padding:8px 0;}
+.journey-mentor small {font-size:.8rem;color:var(--ui-muted);}

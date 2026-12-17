@@ -1,3 +1,4 @@
+import { projectTests } from '../project/projectEvidence';
 import { storage } from './browserStorage';
 import type { Project, ScreenId } from '../types/blueprint';
 import { readActivities } from './activityStore';
@@ -107,9 +108,8 @@ export function deriveNextAction(params: {
 
   if (userId) {
     const qa = readStatusMap<'todo' | 'passed' | 'failed'>(qaStatusKey(userId, project.id));
-    const failedId = Object.keys(qa).find((id) => qa[id] === 'failed');
-    if (failedId) {
-      const test = project.blueprint.testing.find((item) => item.id === failedId);
+    const test = Object.values(qa).includes('failed') && projectTests(project).find(item => qa[item.id] === 'failed');
+    if (test) {
       return {
         title: `Fix failed QA scenario${test ? `: ${test.title}` : ''}`,
         why: 'A recorded QA scenario is failing, so shipping new work before fixing it would increase regression risk.',

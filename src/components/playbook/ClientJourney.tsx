@@ -1,8 +1,9 @@
+import { ProjectPulse } from './ProjectPulse';
 import { PromptRefiner } from "../ai/TavoTools";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, FileStack, Flag,
-  Layers, LayoutDashboard, Link2, ListChecks, Map as RoadmapIcon, MessageCircle, Pencil, Sparkles, Terminal, Users,
+  Wrench, Layers, LayoutDashboard, Link2, ListChecks, Map as RoadmapIcon, MessageCircle, Pencil, Sparkles, Terminal, Users,
 } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 import { getProductPlan } from '../../project/productPlan';
@@ -133,14 +134,15 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
             <p>{current?.title || (milestones.length ? 'All milestones completed' : 'Plan your first release')}</p>
           </div>
           <div className="journey-actions">
-            <a className="journey-primary" href={`${projectLink(project, 'build_guide')}&build=run`}>Run a blueprint task <ArrowRight size={16} aria-hidden="true" /></a>
-            {current ? <a href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
+            <a href={`${projectLink(project, 'build_guide')}&build=run`}>Run a blueprint task <ArrowRight size={16} aria-hidden="true" /></a>
+            {current ? <a className="journey-primary" href={projectLink(project, 'roadmap', current.id)}>Continue building</a>
               : <a href={projectLink(project, 'roadmap')}>Review milestones</a>}
             {open[0] && <a href={projectLink(project, 'architecture_spec', open[0].id)}>Review an open decision</a>}
           </div>
         </div>
         {state.checkpoint?.issue && <p className="journey-error">Last issue: {state.checkpoint.issue}</p>}
       </header>
+      <ProjectPulse project={project} view="overview"/>
       <div className="journey-shortcuts">
         <a className="journey-card" href={projectLink(project, 'architecture_spec')}>
           <Layers size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
@@ -358,7 +360,7 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
 
   return <div className="journey-prompt">
     <h3>{milestone ? `Milestone prompt for ${state.buildTool?.name || 'Codex'}` : `Your build prompt for ${state.buildTool?.name || 'Codex'}`}</h3>
-    {stale && <p className="journey-error">Out of date. The blueprint or build tool has changed.</p>}
+    {stale && <p className="journey-error">Out of date. Refresh to include the latest plan, tool or test result. Your edits are kept for review.</p>}
     <label><span className="journey-text-label">Prompt text<span>{text.length.toLocaleString()} characters</span></span><textarea aria-label="Prompt text" rows={10} value={text} readOnly={!editing} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
     {current.previousEdits && <details><summary>Previous edited version</summary>
       <label>Previous prompt<textarea rows={6} value={current.previousEdits} readOnly /></label>
@@ -371,6 +373,7 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
       {close && <button type="button" onClick={close}>Close</button>}
     </div>
     <p role="status">{message}</p>
+    {message.startsWith('Prompt copied') && milestone && <p>Try it in {state.buildTool?.name || 'Codex'}, then record what happened below. {milestone.checks[0]}</p>}
     <PromptRefiner draft={text} disabled={busy} onApply={value => { changeText(value); setEditing(true); setMessage("Review the edited prompt before saving."); }} />
   </div>;
 }
@@ -385,13 +388,17 @@ function MilestoneMentor({ project, milestone, busy, blocked, save }: { project:
   const [mode, setMode] = useState<'guide' | 'stuck' | ''>('');
   const [outcome, setOutcome] = useState('');
   const [verified, setVerified] = useState(false);
+  const [untested, setUntested] = useState(false);
+  const [copied, setCopied] = useState('');
+  const repair = last && last.status !== 'verified' ? promptFor(project, milestone).text : '';
   const [message, setMessage] = useState('');
 
   async function report(event: FormEvent) {
     event.preventDefault();
     if (!outcome.trim() || (verified && blocked)) return;
-    if (await save(recordOutcome(project, milestone, outcome, verified), verified ? 'Verification recorded.' : 'Attempt saved.')) {
-      setOutcome(''); setVerified(false); setMessage(verified ? 'Verified by you.' : 'Your outcome is saved for the next session.');
+    if (await save(recordOutcome(project, milestone, outcome, untested ? 'untested' : verified), verified ? 'Verification recorded.' : 'Attempt saved.')) {
+      setOutcome(''); setVerified(false); setUntested(false); setCopied('');
+      setMessage(verified ? 'Verified by you.' : 'Saved. Your next prompt now includes this observation.');
     }
   }
 
@@ -400,6 +407,18 @@ function MilestoneMentor({ project, milestone, busy, blocked, save }: { project:
     <h4>Done when</h4>
     <ul className="journey-checks">{milestone.checks.map((check) => <li key={check}>{check}</li>)}</ul>
     {last && <p><strong>{last.status === 'verified' ? 'Last verified result' : 'Last attempt'}</strong> {last.outcome}</p>}
+    {last && repair && <div className="journey-tip">
+      <h3><Wrench size={16}/>{last.status === 'untested' ? 'Prepare the missing check' : 'Repair and retest'}</h3>
+      <p>{last.status === 'untested' ? 'Get the setup steps before trying this check again.' : 'Use the latest observation to reproduce the problem. After the fix, repeat the checks above.'}</p>
+      <details><summary>Review updated prompt</summary><textarea readOnly aria-label="Updated attempt prompt" rows={8} value={repair}/></details>
+      <div className="journey-actions"><button type="button" className="journey-primary" onClick={async () =>
+        setCopied(await copyTextSafely(repair) ? 'Copied. Paste into your coding tool and report the rerun below.' : 'Select the text in Review updated prompt to copy.')}>
+        <Copy size={15}/>{last.status === 'untested' ? 'Copy setup prompt' : 'Copy repair prompt'}</button></div>
+      <p role="status">{copied}</p>
+    </div>}
+    {state.attempts[milestone.id]?.length > 1 && <details><summary>Attempt history · reported by you</summary>
+      {[...state.attempts[milestone.id]].reverse().map((a,i) => <p key={i}><strong>{a.status}</strong> · {new Date(a.checkedAt).toLocaleString()} — {a.outcome}</p>)}
+    </details>}
     <div className="journey-actions">
       <button type="button" onClick={() => setMode('guide')}>Walk me through it</button>
       <button type="button" onClick={() => setMode('stuck')}>I’m stuck</button>
@@ -410,9 +429,15 @@ function MilestoneMentor({ project, milestone, busy, blocked, save }: { project:
         : 'Try the shortest path that reproduces the problem. Record the first unexpected screen or exact error.'}</p><p>Record the result before trying another fix.</p></>}
     </div>}
     <form onSubmit={report}>
-      <label>What happened?<textarea rows={2} maxLength={800} value={outcome} onChange={(event) => setOutcome(event.target.value)} placeholder="Describe the result or error you observed" /></label>
-      <label className="journey-confirm"><input type="checkbox" checked={verified} disabled={blocked} onChange={(event) => setVerified(event.target.checked)} />I ran the checks above and observed the expected result</label>
-      <button type="submit" className="journey-primary" disabled={busy || !outcome.trim()}>{verified ? 'Verify result' : 'Save attempt'}</button>
+      <div className="journey-actions" role="group" aria-label="Check outcome">
+        <button type="button" aria-pressed={!untested && !verified} onClick={() => { setVerified(false); setUntested(false); }}>It failed</button>
+        <button type="button" aria-pressed={untested} onClick={() => { setVerified(false); setUntested(true); }}>I couldn’t test it</button>
+        <button type="button" disabled={blocked} aria-pressed={verified} onClick={() => { setUntested(false); setVerified(true); }}>It worked</button>
+      </div>
+      <label>What happened?<textarea rows={2} maxLength={800} value={outcome} onChange={(event) => setOutcome(event.target.value)} placeholder={untested ? 'What stopped you from running the check?' : 'What did you expect and what did you see?'} /></label>
+      <small>Remove private details. Saved observations inform future prompts and Tavo AI.</small>
+      <label className="journey-confirm"><input type="checkbox" checked={verified} disabled={blocked} onChange={(event) => { setUntested(false); setVerified(event.target.checked); }} />I ran the checks above and observed the expected result</label>
+      <button type="submit" className="journey-primary" disabled={busy || !outcome.trim()}>{verified ? 'Verify result' : untested ? 'Save blocker' : 'Save attempt'}</button>
       <p role="status">{message}</p>
     </form>
   </section>;
