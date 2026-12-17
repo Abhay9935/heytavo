@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, CalendarDays, PanelsTopLeft, ShoppingBag, Sparkles, ClipboardList, ExternalLink, X } from 'lucide-react';
 import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
@@ -14,7 +14,7 @@ import { milestoneList, projectLink, readJourney, withJourney } from '../../proj
 import { copyTextSafely } from '../../utils/copyText';
 import { describeAIFailure } from '../../utils/aiFailure';
 import { userFacingError } from '../../utils/userFacingError';
-import { clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
+import { parkDiscovery, parkedDrafts, forgetParked, clearDiscovery, draftKey, guestDraftKey, handoffKey, loadDiscovery, saveDiscovery } from '../discovery/discoveryStorage';
 import { newDiscovery, type DiscoveryDraft } from '../discovery/discoveryEngine';
 import { discoveryRequest, projectFromDiscovery, validGeneratedBlueprint } from '../discovery/discoveryProject';
 import { discoveryTopics, interviewHints, requiredDiscoveryTurns, type IntakeTopic } from '../discovery/intakeQuestions';
@@ -34,7 +34,8 @@ interface Props {
 }
 
 const refineQuestion = { id: 'refine', text: 'What would you like to add or make clearer?', replies: [] };
-const turnTimeout = 9_000;
+const Studio = lazy(() => import('../../studio/Studio'));
+const turnTimeout = 20_000;
 
 export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBlueprint, savedProject, onUpdateProject }: Props) {
   const { user, loading } = useAuth();
@@ -53,6 +54,9 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     };
   });
   const plan = startIntake(draft, Boolean(savedProject));
+  const drafts = useMemo(() => !savedId ? parkedDrafts(owner).filter(row => row.draft.id !== draft.id) : [], [owner,savedId,draft.id]);
+  const prototype = useMemo(() => plan.stage === 'brief' && plan.tool && plan.reviewed
+    ? projectFromDiscovery(draft,owner || 'guest') : null, [draft,owner,plan.stage,plan.tool,plan.reviewed]);
   const progress = discoveryCount(plan);
   const readyToReview = canReview(plan, Boolean(savedProject));
   const pastAnswers = plan.history.map((entry) => entry.answer).join(' ');
@@ -63,6 +67,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     return (key === replyKey ? replyStorage.getItem(key) || session.getItem(key) : session.getItem(key)) || '';
   });
   const [pending, setPending] = useState(false);
+  const [localPlan, setLocalPlan] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState('');
@@ -90,8 +95,16 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
 
   useEffect(() => {
     if (created) return;
-    saveDiscovery(draft, owner, savedId);
-    replyStorage.setItem(replyKey, input);
+    if (owner && !savedId && session.getItem(handoffKey) === '1' && !parkDiscovery(owner)) {
+      setError('Could not preserve your previous draft. Check browser storage before saving.');
+      return;
+    }
+    const saved = saveDiscovery(draft, owner, savedId);
+    if (!replyStorage.setItem(replyKey, input) || !saved) {
+      setError('Autosave is unavailable. Keep this tab open and check browser storage.');
+      return;
+    }
+    if (!savedId) forgetParked(draft.id, owner);
     if (owner && session.getItem(handoffKey) === '1') {
       session.removeItem(handoffKey);
       session.removeItem(guestDraftKey);
@@ -289,7 +302,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         setStatus('Preparing your development blueprint…');
         const request = new AbortController();
         controller.current = request;
-        const timer = window.setTimeout(() => request.abort(), turnTimeout);
+        const timer = window.setTimeout(() => request.abort(), 45_000);
         let raw: Record<string, unknown> | undefined;
         try {
           if (!planningLocally) {
@@ -298,10 +311,11 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
             if (validGeneratedBlueprint(result.blueprint)) raw = result.blueprint;
           }
         } catch {
-          // The persisted plan remains the source of truth when enrichment is unavailable.
+          raw = undefined;
         } finally {
           window.clearTimeout(timer);
         }
+        setLocalPlan(!raw && !planningLocally);
         project = projectFromDiscovery(approved, owner, raw);
         project = withJourney(project, { ...readJourney(project), buildTool: plan.tool });
         prepared.current = { draft, reference: reference?.dataUrl, project };
@@ -378,10 +392,29 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     <header className="intake-page-title">
       <div>{savedProject && <p>{savedProject.title}</p>}<h1>Plan your project</h1></div>
       <div className="intake-title-actions">
+        {plan.goal && !savedProject && !created && !owner && <button type="button" className="intake-paper-button" disabled={pending || readingReference} onClick={() => onNavigate('create_project')}>New Project</button>}
         {plan.goal && !savedProject && !created && <button className="intake-paper-button" type="button" disabled={pending} onClick={() => setRestart(true)}>Start over</button>}
         {!created && <button className="intake-paper-button intake-mobile-blueprint" type="button" onClick={openSheet}><ClipboardList size={17} aria-hidden="true" />View my blueprint</button>}
       </div>
     </header>
+    {!created && !savedId && (drafts.length > 0 || plan.stage === 'brief') && <div className="flex flex-wrap gap-2 items-center">
+      {drafts.length > 0 && <select aria-label="Continue draft" className="intake-paper-button max-w-full" disabled={pending || readingReference} value=""
+        onChange={event => {
+          const row = drafts.find(item => item.draft.id === event.target.value);
+          if (!row || !parkDiscovery(owner)) return setError('Could not save this draft. Check browser storage.');
+          setDraft(row.draft); setInput(row.reply); setAsked(null); setProposed(null); setReference(undefined);
+          setRestart(false); setHelp(''); setRetry(''); setStatus(''); setError('');
+        }}>
+        <option disabled value="">Continue draft ({drafts.length})</option>
+        {drafts.map(({draft: d, reply}) => <option key={d.id} value={d.id}>{(d.details.title || d.answers.idea || reply).slice(0,75)}</option>)}
+      </select>}
+      {plan.goal && plan.stage === 'brief' && <button className="intake-paper-button" type="button" disabled={pending || readingReference}
+        onClick={() => {
+          if (!parkDiscovery(owner)) return setError('Could not save this draft. Check browser storage.');
+          setDraft({...draft, id: newDiscovery().id, details: {...draft.details, title: ('Copy of ' + (draft.details.title || plan.goal)).slice(0,120)}});
+          setStatus('Copied the plan into a separate draft. Attachments stay in this tab.');
+        }}>Duplicate draft</button>}
+    </div>}
     {restart && <div className="intake-restart" role="alert">Replace this unsaved chat and blueprint? <button type="button" className="intake-paper-button" onClick={() => setRestart(false)}>Keep planning</button><button type="button" className="intake-paper-button" onClick={() => { setDraft(newDiscovery()); setInput(''); setRetry(''); setError(''); setHelp(''); setAsked(null); setProposed(null); setReference(undefined); setRestart(false); }}>Replace draft</button></div>}
     {(plan.stage === 'brief' || plan.stage === 'tool') && !asked && !created ? <div className="intake-brief-wrap">
       <label className="intake-project-name">Project name<input maxLength={120} value={draft.details.title} onChange={(event) => setDraft((previous) => ({ ...previous, details: { ...previous.details, title: event.target.value } }))} /></label>
@@ -418,6 +451,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         </> : <button className="intake-primary" type="button" disabled={!readyToReview || pending}
           onClick={() => update({ ...plan, stage: 'tool' })}>Approve blueprint</button>}
       </div>}
+      {prototype && <Suspense fallback={<p>Loading workspace…</p>}><Studio key={prototype.id} project={prototype}/></Suspense>}
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </div> : <div className="intake-layout">
       <section className="intake-chat" aria-label="Project conversation" aria-busy={pending}>
@@ -456,7 +490,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
             </div>}
           </div>}
           {!showInput && !created && <p className="intake-message">Your blueprint is ready to review. You can refine any item before saving the project.</p>}
-          {created && <div className="intake-message">Your project is saved. <div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
+          {created && <div className="intake-message">Your project is saved. {localPlan && <p>AI enrichment was unavailable. Your blueprint uses your approved answers.</p>}<div className="intake-saved-links"><button className="intake-primary" type="button" onClick={() => onViewBlueprint(created)}>View blueprint <ExternalLink size={16} aria-hidden="true" /></button>
             <a className="intake-text-button" href={projectLink(created, 'project_overview')}>Open my workflow</a>
             <a className="intake-text-button" href={projectLink(created, 'prompt_generator')}>Open build prompt</a>
             <a className="intake-text-button" href={projectLink(created, 'roadmap')}>View roadmap</a></div>

@@ -1,3 +1,4 @@
+import { describesBusiness } from "./discoveryFacts";
 import { newDiscovery, type DiscoveryDraft } from './discoveryEngine';
 import { isBuildTool, type BuildTool } from '../../project/buildTool';
 import { classBooking, answerFields, discoveryTopics, extractIntakeFacts, nextIntakeQuestion, requiredDiscoveryTurns, type InterviewFacts, type IntakeTopic } from './intakeQuestions';
@@ -135,7 +136,8 @@ function readIdea(text: string, plan: IntakePlan): IntakePlan {
   }
   if (classBooking(text) && /\bdemo\b/i.test(text) && !/\binstant book/i.test(text) && !items.some((item) => item.approved && /\b(?:book|request)\b.*\bdemo\b/i.test(item.text))) items = putItem(items, { id: 'demo', text: 'Let students request a demo class', section: 'first', approved: true });
   const goal = plan.facts?.goal || text.split(/[.!\n]/)[0] || text;
-  return { ...plan, goal: subject(goal), audience: subject(plan.facts?.audience || audience || plan.audience), items };
+  return { ...plan, goal: subject(goal), audience: subject(plan.facts?.audience ||
+    (describesBusiness(audience) ? '' : audience) || plan.audience), items };
 }
 
 export function discoveryCount(plan: IntakePlan) {
@@ -350,7 +352,7 @@ export function mergeSuggestion(local: IntakePlan, suggestion: IntakeSuggestion,
     if (answer.toLowerCase().includes(evidence.toLowerCase()) && !facts[id as IntakeTopic]) facts[id as IntakeTopic] = evidence;
   }
   const updated = {
-    ...local, items, facts, audience: local.audience || facts.audience || '',
+    ...local, items, facts, audience: local.audience || (facts.audience && !describesBusiness(facts.audience) ? facts.audience : ''),
     goal: local.facts?.goal ? local.goal : facts.goal || local.goal,
   };
   const ready = local.stage === 'chat' && canReview(updated);

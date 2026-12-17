@@ -142,7 +142,8 @@ export function discover(draft: DiscoveryDraft) {
   } as DiscoveryDraft["answers"];
   const corpus =
     `${a.idea || ""} ${a.features || ""} ${a.goal || ""}`.toLowerCase();
-  const domain = /food|restaurant|delivery|takeaway/.test(corpus)
+  const domain = /\b(?:clinic|medical practice|student management|student records)\b/.test(corpus) ||
+    (/restaurant/.test(corpus) && /reserv|book/.test(corpus)) ? "custom" : /food|restaurant|delivery|takeaway/.test(corpus)
     ? "delivery"
     : /interview/.test(corpus)
       ? "interview"
@@ -170,10 +171,13 @@ export function discover(draft: DiscoveryDraft) {
       : a.users && !uncertain(a.users)
         ? a.users
         : inferredUsers || "To be refined";
+  const managedRecords = /student (?:records?|management|attendance)|school management|customer feedback|feedback (?:platform|portal|dashboard|system|app)/i.test(corpus) ||
+    (/restaurant/i.test(corpus) && /book|reserv/i.test(corpus)) ||
+    (/clinic|medical practice/i.test(corpus) && /appointment|book|slots?|availability/i.test([corpus,a.journey,a.data].join(" ")));
   const needsLogin =
     a.accounts && !uncertain(a.accounts)
       ? !negative(a.accounts)
-      : /sav|progress|profile|private|member|account|own data|sign.in|log.in/i.test(
+      : managedRecords || /sav|progress|profile|private|member|account|own data|sign.in|log.in/i.test(
           `${corpus} ${a.data || ""} ${a.journey || ""}`,
         );
   const selectedMethods = [
@@ -320,7 +324,7 @@ export function discover(draft: DiscoveryDraft) {
     a.uploads && !uncertain(a.uploads)
       ? !negative(a.uploads)
       : !/^no uploads/i.test(a.workflow || "") &&
-        /upload|pdf|document|file|photo|image|resume/.test(content);
+        /upload|pdf|document|\bfiles?\b|photo|image|resume/.test(content);
   const notifications =
     a.notifications && !uncertain(a.notifications)
       ? !negative(a.notifications)

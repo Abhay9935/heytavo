@@ -98,6 +98,24 @@ export function productPages(
         [],
         ["Open email client", "Open professional profile"],
       );
+  } else if (r.domain === "healthcare") {
+    add("Services & specialists", "/", "Find the right specialty and opening hours",
+      ["Doctor profiles", "Specialties", "Services", "Opening hours"], ["Specialty"], ["View doctors"]);
+    if (/book|appointment|availability|slots?/i.test(text)) {
+      add("Appointments", "/appointments", "Request a free time with a doctor",
+        ["Doctor", "Available slots", "Request status"], ["Doctor", "Date", "Time"], ["Request appointment"]);
+      add("Staff schedule", "/staff", "Manage availability and review requests",
+        ["Schedule", "Conflict warnings", "Appointment queue"], ["Doctor", "Slot"], ["Confirm", "Decline", "Manage availability"]);
+    }
+  } else if (r.domain === "reservations") {
+    add("Table availability", "/tables", "Find seating for the party", ["Tables", "Service times"], ["Party size", "Time"], ["Find tables", "Request reservation"]);
+    add("Reservation book", "/staff", "Manage seating capacity", ["Reservation queue", "Table assignments"], ["Date"], ["Assign table", "Cancel reservation"]);
+  } else if (r.domain === "student_records") {
+    add("Student roster", "/students", "Manage student records", ["Student list", "Enrollment details"], ["Name", "Class"], ["Find student", "Update enrollment"]);
+    if (/attendance/i.test(text)) add("Attendance", "/attendance", "Record class attendance", ["Roll call"], ["Class", "Date"], ["Mark attendance"]);
+  } else if (r.domain === "feedback") {
+    add("Submit feedback", "/feedback", "Share a product suggestion", ["Feedback form", "Receipt"], ["Message"], ["Submit feedback"]);
+    add("Feedback inbox", "/staff", "Respond to customer feedback", ["Status filter", "Feedback detail"], ["Status"], ["Review", "Respond"]);
   } else if (r.domain === "booking") {
     const resource = /equipment|instrument|microscope/i.test(text) ? "Equipment" : /room/i.test(text) ? "Room" : "Resource";
     const review = needsReview(r);
@@ -305,12 +323,12 @@ export function productPages(
     );
   return seeds.map(([name, route, purpose, components, fields, actions]) => {
     const login = route === "/login",
-      publicPage = r.domain === "portfolio" || route === "/browse" || login;
+      publicPage = route === "/tables" || (r.domain === "healthcare" && route !== "/staff") || r.domain === "portfolio" || route === "/browse" || login;
     const privateBooking = r.domain === "booking" && (route === "/approvals" || route === "/reservations");
-    const authRequired = privateBooking || (r.authentication.required && !publicPage);
+    const authRequired = route === "/staff" || privateBooking || (r.authentication.required && !publicPage);
     const data = r.dataRequirements.map((d) => d.name);
     const reviewer = r.userRoles.find(u => /staff|manager|admin|owner|approver/i.test(u.name));
-    const pageRole = route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
+    const pageRole = route === "/staff" || route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
     return {
       id: `page_${requirementId(name)}`,
       name,
@@ -653,7 +671,7 @@ export function featureSpecifications(
 }
 
 function retainedDomainContracts(r: ProjectRequirements) {
-  if (r.domain === "booking") return;
+  if (["booking", "healthcare", "reservations", "student_records", "commerce", "portfolio"].includes(r.domain)) return;
   const draft = newDiscovery();
   draft.answers = {
     idea: r.idea,
@@ -741,7 +759,22 @@ export function productTables(r: ProjectRequirements): DbTable[] {
       ["role", "string", "Allowed role; only an owner can grant privileges"],
     ]);
   }
-  if (r.domain === "booking") {
+  if (r.domain === "healthcare") {
+    add("doctors", "Public profiles and specialties", [["name", "string", "Display name"], ["specialty", "string", "Clinical specialty"]]);
+    add("services", "Available services", [["name", "string", "Service name"], ["doctor_id", "string", "Treating doctor"]]);
+    if (/book|appointment|availability|slots?/i.test(context(r))) {
+      add("slots", "Availability per doctor", [["doctor_id", "string", "Scheduled doctor"], ["starts_at", "timestamp", "Unique start per doctor within opening hours"]]);
+      add("appointments", "Private requests", [["slot_id", "string", "At most one confirmed request per slot"], ["status", "string", "Pending, confirmed or declined by staff"]]);
+    }
+  } else if (r.domain === "reservations") {
+    add("tables", "Dining room seating", [["capacity", "integer", "Maximum party size"]]);
+    add("reservations", "Table allocation", [["table_id", "string", "Assigned table"], ["starts_at", "timestamp", "Opening hours only"], ["party_size", "integer", "Within capacity"]]);
+  } else if (r.domain === "student_records") {
+    add("students", "Restricted enrollment", [["name", "string", "Student name"], ["class", "string", "Current group"]]);
+    if (/attendance/i.test(context(r))) add("attendance", "Class attendance", [["student_id", "string", "Roster reference"], ["date", "date", "Class date"], ["present", "boolean", "Attendance status"]]);
+  } else if (r.domain === "feedback") {
+    add("feedback", "Customer feedback", [["message", "string", "Customer submission"], ["status", "string", "Review state"], ["response", "string", "Optional staff response"]]);
+  } else if (r.domain === "booking") {
     add("resources", "One individually reservable item or space per record", [
       ["name", "string", "Display name for this item or space"],
       ["active", "boolean", "Whether new reservations are allowed"],

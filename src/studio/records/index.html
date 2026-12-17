@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Request inbox</title
+  ><link rel="stylesheet" href="style.css" />
+  <main>
+    <header><strong id="brand"></strong><a href="#staff">Staff access</a></header>
+    <section>
+      <small>REQUEST DESK</small>
+      <h1 id="heading"></h1>
+      <form id="submit">
+        <label for="message" id="label"></label>
+        <textarea
+          required
+          maxlength="1000"
+          id="message"
+          rows="4"
+          placeholder="Use fictional data only"
+        ></textarea>
+        <button>Send request</button>
+      </form>
+    </section>
+    <p role="status" id="result"></p>
+    <section id="staff">
+      <h2>Staff access</h2>
+      <form id="login">
+        <label>Username<input required name="login" autocomplete="username" /></label
+        ><label
+          >Password<input
+            required
+            name="password"
+            type="password"
+            autocomplete="current-password" /></label
+        ><button>Sign in</button>
+      </form>
+      <div id="inbox" hidden>
+        <button id="refresh">Refresh records</button> <button id="logout">Sign out</button>
+        <h3>Latest 100 requests</h3>
+        <div id="items"></div>
+        <details id="manager" hidden>
+          <summary>Add a reviewer</summary>
+          <form id="reviewer">
+            <label
+              >Username<input
+                required
+                name="login"
+                pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,29}"
+                autocomplete="off"
+            /></label>
+            <label
+              >New password<input
+                name="password"
+                type="password"
+                required
+                minlength="12"
+                maxlength="128"
+                autocomplete="new-password" /></label
+            ><button>Add reviewer</button>
+          </form>
+        </details>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</html>

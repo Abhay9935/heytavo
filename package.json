@@ -16,7 +16,7 @@
     "dev:server": "tsx server/index.ts",
     "test:regression": "tsx scripts/regressionSmoke.ts",
     "test:notifications": "tsx scripts/notificationSmoke.ts",
-    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice",
+    "test": "npm run test:regression && npm run test:notifications && npm run validate:academy && npm run test:app && npm run test:workspace && npm run test:discovery && npm run test:learning && npm run test:ai && npm run test:native && npm run test:practice && npm run test:studio",
     "test:app": "tsx scripts/applicationSmoke.ts",
     "test:browser": "tsx scripts/browserAudit.ts",
     "test:workspace": "tsx scripts/workspaceSmoke.ts && tsx scripts/featureWorkspaceSmoke.ts && tsx scripts/workspaceModelsSmoke.ts && tsx scripts/workspaceRunSmoke.ts && tsx scripts/workspaceMentorSmoke.ts && tsx scripts/workspaceTransportSmoke.ts",
@@ -34,7 +34,9 @@
     "test:native:docker": "docker build -t devmentor-native-smoke:local scripts/fixtures/native-runner && tsx scripts/nativeRunnerDocker.ts",
     "test:native:gateway:docker": "docker build -f infra/execution/Dockerfile -t devmentor-execution-gateway:local . && tsx scripts/nativeGatewayDocker.ts",
     "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts",
-    "test:landing": "tsx scripts/landingBrowser.ts"
+    "test:landing": "tsx scripts/landingBrowser.ts",
+    "studio": "tsx server/studio.ts",
+    "test:studio": "tsx scripts/studioSmoke.ts && node --test src/studio/records/records.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
