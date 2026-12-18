@@ -157,9 +157,9 @@ export interface ImplementationGuide {
   decisions: ToolDecision[];
   details: GuideDetail[];
   tests: GuideTest[];
-  prompts: GuidePrompt[];
+  prompts: [GuidePrompt];
   done: string[];
-  troubleshooting: Array<{ problem: string; check: string; prompt: string }>;
+  troubleshooting: Array<{ problem: string; check: string }>;
   tasks: BuildTask[];
   nextArea: ImplementationArea;
   glossary: Array<[string, string]>;
@@ -1035,59 +1035,23 @@ export function implementationGuide(
         ]
       : []),
   ];
-  const promptContext = `PROJECT: ${project.title}\nPURPOSE: ${r.primaryGoal}\nIDEA: ${r.idea}\nUSERS: ${r.targetUsers.join(", ")}\nAPPROVED FEATURES: ${features}\nSELECTED STACK (authoritative; overrides earlier suggestions):\n${plan.decisions.map((d) => `${d.category}: ${d.selected.name}`).join("\n")}\nACCESS: ${r.userRoles.map((u) => `${u.name}: ${u.permissions.join("; ")}`).join(" | ")}\nJOURNEY: ${r.coreUserJourney.map((s) => s.label).join(" → ")}\nSKILL: ${r.userSkillLevel}`;
   const promptTool = area === "uiux" ? tool("prototyping", tool("design")) : coding;
-  const prompts: GuidePrompt[] = [{
+  const sectionGoal = area === "frontend" || area === "uiux"
+    ? `Start with ${primary?.route || "the main screen"} and “${firstAction}”. Cover all planned screens below in one connected workflow.`
+    : area === "backend" ? `Trace “${firstAction}” from its caller to the server. Implement the required operations below for ${features}.`
+    : area === "database" ? `Support ${features} with ${tool("database")}. Map each planned operation to the records it reads or changes.`
+    : scopeTasks[0]?.goal;
+  const prompts: [GuidePrompt] = [{
     title: inScope ? `${info.title} build prompt` : `${info.title} scope review`,
     tool: promptTool,
     text: projectPrompt(project, plan, area, {
       tool: promptTool,
-      goal: [info.what, scopeTasks[0]?.goal, ...steps.slice(0, 5).map(s => s.explanation)].filter(Boolean).join("\n"),
+      goal: distinct([info.what, sectionGoal || ""]).join("\n"),
       files: fileSets[area].map(f => f.path),
       scope: inScope,
-      checks: scopeTasks[0]?.tests,
+      checks: area === "frontend" || area === "uiux" ? r.successCriteria : scopeTasks[0]?.tests,
     }),
   }];
-  if (inScope && area === "frontend") {
-    for (const page of plan.pages) {
-      const title = `Build ${page.name} · ${page.route}`;
-      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
-        tool: coding, goal: `${title}. Limit the change to this route and its shared dependencies.`,
-        focus: { page }, checks: page.acceptanceCriteria,
-      }) });
-    }
-  }
-  if (inScope && area === "backend") {
-    for (const endpoint of b.backend.endpoints) {
-      const title = `${endpoint.method} ${endpoint.path}`;
-      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
-        tool: coding, goal: `Implement and test only ${title}. Preserve the interface used by other callers.`,
-        focus: { endpoint },
-      }) });
-    }
-  }
-  if (inScope && area === "database") {
-    for (const table of b.database.tables) {
-      const title = `Model ${table.name}`;
-      prompts.push({ title, tool: coding, text: projectPrompt(project, plan, area, {
-        tool: coding, goal: `${title} and check its relationships. Keep unrelated records unchanged.`,
-        focus: { table },
-      }) });
-    }
-  }
-  if (area === "uiux")
-    for (const p of plan.pages)
-      prompts.push({
-        title: `Design ${p.name}`,
-        tool: tool("design"),
-        text: `${promptContext}\n\nOpen ${tool("design")}; use its available AI features or this brief manually. Design ${p.name} (${p.route}) for ${p.role}. Purpose: ${p.purpose}. Main action: ${p.buttons[0]?.label || "Read content"}. Sections: ${p.components.join(", ")}.\nStyle: ${r.designPreferences.style}; theme: ${r.designPreferences.theme}; navigation: ${r.designPreferences.navigation}.\nInclude: ${Object.entries(
-          p.states,
-        )
-          .map(([k, v]) => `${k}: ${v}`)
-          .join(
-            "\n",
-          )}.\nDesktop and mobile: ${p.responsive}. Accessibility: ${p.accessibility.join("; ")}.\nDeliver: wireframe, high-fidelity responsive layouts, reusable tokens and interaction notes for ${tool("frontend")}. Do not invent features or live data. Use ${tool("prototyping", "the selected design tool")} for UI exploration and ${coding} for repository implementation.`,
-      });
   const issueSets: Record<ImplementationArea, Array<[string, string]>> = {
     uiux: [
       [
@@ -1261,7 +1225,6 @@ export function implementationGuide(
     troubleshooting: issueSets[area].map(([problem, check]) => ({
       problem,
       check,
-      prompt: `${promptContext}\nDEBUG ${info.title}: ${problem}.\nCheck: ${check}\nAsk me for the exact sanitized error and relevant source. Inspect existing files, propose the smallest fix and show a verification step. Never request credentials.`,
     })),
     tasks,
     nextArea: nextAreas[area],

@@ -1,7 +1,7 @@
 import { ProjectPulse } from "./ProjectPulse";
 import React, { useId, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Boxes, CircleHelp, ClipboardList, FileCode2, FlaskConical,
+  ArrowRight, Copy, Boxes, CircleHelp, ClipboardList, FileCode2, FlaskConical,
   Layers, LayoutDashboard, ListChecks, Network, PanelsTopLeft, Sparkles,
   SquareTerminal, Wrench,
 } from "lucide-react";
@@ -15,7 +15,8 @@ import {
   type ImplementationArea,
 } from "../../project/implementationGuide";
 import { guidedPrompt } from "../../project/promptBrief";
-import { GuidePromptCard } from "./GuidePromptCard";
+import { PromptRefiner } from "../ai/TavoTools";
+import { copyTextSafely } from "../../utils/copyText";
 import { SupportingTools } from "./SupportingTools";
 import { storage } from "../../utils/browserStorage";
 import { userFacingError } from "../../utils/userFacingError";
@@ -108,6 +109,8 @@ export function ImplementationGuide({
     }),
     [saving, setSaving] = useState(false),
     [error, setError] = useState("");
+  const [copyStatus, setCopyStatus] = useState('');
+  const [prompt] = guide.prompts;
   const buildKey = `devmentor_verified_build:${project.ownerId || "local"}:${project.id}:${area}`;
   const [buildOpen, setBuildOpen] = useState(() => storage.getItem(buildKey) === "open");
   const saveLock = useRef(false),
@@ -121,6 +124,7 @@ export function ImplementationGuide({
     if (!onUpdateProject || saveLock.current) return;
     saveLock.current = true;
     setSaving(true);
+    setCopyStatus("");
     setError("");
     try {
       await onUpdateProject(
@@ -226,6 +230,17 @@ export function ImplementationGuide({
         }
       >
         <p>{guide.what}</p>
+        <div className="product-actions">
+          <button type="button" className="product-primary" onClick={async () => {
+            const copied = await copyTextSafely(prompt.text);
+            setCopyStatus(copied ? 'Prompt copied.' : 'Select the prompt text below and copy it manually.');
+            if (!copied) showView('AI Prompt');
+          }}>
+            <Copy size={16} aria-hidden="true" /> Copy {guide.title} {guide.inScope ? 'prompt' : 'scope review'}
+          </button>
+          {tab !== 'AI Prompt' && <button type="button" onClick={() => showView('AI Prompt')}>Preview</button>}
+          <span role="status">{copyStatus}</span>
+        </div>
         <dl className="implementation-quick">
           <div>
             <dt><Layers size={15} aria-hidden="true" />Stack</dt>
@@ -245,6 +260,7 @@ export function ImplementationGuide({
       {!embedded && area === "deployment" && tab === "Overview" && <ProjectPulse project={project} view="launch" />}
       {buildOpen && activeTask && project.ownerId && (
         <WorkspaceBuild
+          showTaskPrompt={false}
           key={activeTask.id}
           projectId={project.id}
           ownerId={project.ownerId}
@@ -375,9 +391,6 @@ export function ImplementationGuide({
               <div className="product-actions">
                 <button type="button" onClick={() => showView("Build Steps")}>
                   Explore build steps
-                </button>
-                <button type="button" onClick={() => showView("AI Prompt")}>
-                  Get a project prompt
                 </button>
               </div>
             </article>
@@ -572,14 +585,12 @@ export function ImplementationGuide({
         )}
         {tab === "AI Prompt" && (
           <>
-            <h2>Ready-to-copy project prompts</h2>
-            <p>
-              Choose a brief, then copy it immediately or review a Tavo AI rewrite.
-              Your original stays available.
-            </p>
-            {guide.prompts.map((prompt) => (
-              <GuidePromptCard key={prompt.title} prompt={prompt} />
-            ))}
+            <h2>{prompt.title}</h2>
+            <p>Paste the complete prompt into {prompt.tool}. Review proposed paths and remove private values before sharing.</p>
+            <div className="implementation-prompt">
+              <pre className="product-code" tabIndex={0}>{prompt.text}</pre>
+              <PromptRefiner key={prompt.text} draft={prompt.text} />
+            </div>
           </>
         )}
         {tab === "Testing" && (
@@ -626,15 +637,6 @@ export function ImplementationGuide({
               <details key={issue.problem}>
                 <summary>{issue.problem}</summary>
                 <p>{issue.check}</p>
-                <GuidePromptCard
-                  prompt={{
-                    title: "Debugging prompt",
-                    tool:
-                      guide.facts.find(([k]) => k === "AI helper")?.[1] ||
-                      "Your coding assistant",
-                    text: issue.prompt,
-                  }}
-                />
               </details>
             ))}
             <h3>Common mistakes</h3>

@@ -79,18 +79,18 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
         );
       }
       if (tab === "AI Prompt") {
-        await guide.locator(".implementation-prompt>summary").first().click();
+        assert.equal(await guide.locator(".implementation-prompt .product-code").count(), 1);
         await page.evaluate(
           "Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async function(text){window.__GUIDE_COPIED__=text;}}})",
         );
         await guide
-          .getByRole("button", { name: "Copy AI prompt", exact: true })
-          .first()
+          .getByRole("button", { name: /^Copy .+ (prompt|scope review)$/ })
           .click();
         await guide.getByText("Prompt copied.", { exact: true }).waitFor();
         const text = await page.evaluate(
           () => (window as any).__GUIDE_COPIED__,
         );
+        assert.equal(await guide.locator(".implementation-prompt .product-code").textContent(), text);
         assert.ok(text.includes("Student learning"));
         assert.ok(text.includes("SELECTED STACK"));
       }
@@ -172,7 +172,7 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
     await page.goto(`${base}/?screen=${route}`);
     const g = page.locator(`[data-implementation-area="${area}"]`);
     await g.getByRole("tab", { name: "AI Prompt", exact: true }).click();
-    await g.locator(".implementation-prompt>summary").first().click();
+    await g.locator(".implementation-prompt .product-code").waitFor();
     assert.ok(
       (await g.locator(".product-code").first().innerText()).includes(
         "Firestore",

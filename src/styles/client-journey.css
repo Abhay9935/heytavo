@@ -101,7 +101,7 @@
 .journey-card .journey-current { margin-block:18px 0; padding-top:16px; }
 .journey-next h2, .journey-current strong { font-size:.82rem; color:var(--ui-muted); letter-spacing:0; margin-right:6px; }
 .journey-next p { font-size:1.05rem; color:var(--ui-ink); font-weight:650; margin-bottom:0; }
-.journey-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.journey-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .journey-shortcuts a { transition:background .18s, border-color .18s; }
 .journey-shortcuts a:hover { background:var(--ui-hover); border-color:var(--ui-accent); }
 .journey-shortcuts svg:first-child { float:left; color:var(--ui-accent); background:var(--ui-accent-tint); width:40px; height:40px; padding:10px; border-radius:12px; }

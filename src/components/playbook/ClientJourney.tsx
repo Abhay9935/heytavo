@@ -1,3 +1,4 @@
+import { MasterPrompt, readPromptDraft } from './MasterPrompt';
 import { ProjectPulse } from './ProjectPulse';
 import { PromptRefiner } from "../ai/TavoTools";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -128,6 +129,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
           </div>
           {milestoneProgress}
         </div>
+        <MasterPrompt project={project} />
         <div className="journey-next">
           <div>
             <h2>{current ? 'Current milestone' : 'Project roadmap'}</h2>
@@ -148,11 +150,6 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
           <Layers size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
           <h2>First release</h2>
           <p>{mustHaveFeatures.length} {mustHaveFeatures.length === 1 ? 'feature' : 'features'} · {open.length} open {open.length === 1 ? 'decision' : 'decisions'}</p>
-        </a>
-        <a className="journey-card" href={projectLink(project, 'prompt_generator')}>
-          <Terminal size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
-          <h2>Project prompt</h2>
-          <p>{state.buildTool ? `Build with ${state.buildTool.name}` : 'Choose your AI tool'}</p>
         </a>
         <a className="journey-card" href={projectLink(project, 'ai_copilot')}>
           <Sparkles size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />
@@ -175,10 +172,8 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         <div className="journey-actions">
           {capacity ? <button type="button" className="journey-primary" onClick={() => review(capacity.id, capacity.text)}>Answer the booking question</button>
             : <a className="journey-primary" href={`${projectLink(project, 'build_guide')}&build=run`}>Open Implementation Guide <ArrowRight size={16} aria-hidden="true" /></a>}
-          <button type="button" onClick={() => setPrompt({})}>Generate full project prompt</button>
-          <a href={projectLink(project, 'prompt_generator')}>Saved build prompt <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
-        {prompt && !prompt.milestone && <PromptEditor project={project} busy={waiting} save={persist} close={() => setPrompt(null)} />}
+        <MasterPrompt project={project} />
       </header>
       {open.length > 0 && <section className="journey-card">
         <h2><CircleHelp size={18} aria-hidden="true" /> Open questions and pending decisions</h2>
@@ -215,7 +210,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         <div>
           <span className="journey-kicker"><Terminal size={16} aria-hidden="true" /> {project.title}</span>
           <h1>Master build prompt</h1>
-          <p>{state.buildTool ? <>Build tool: <strong>{state.buildTool.name}</strong></> : 'Choose a tool to turn your blueprint into project instructions.'}</p>
+          <p>{state.buildTool ? <>Build tool: <strong>{state.buildTool.name}</strong></> : 'Ready for Codex. Choose another tool to adapt the instructions.'}</p>
         </div>
         {!choosingTool && <div className="journey-actions"><button type="button" className="journey-primary" onClick={() => setChoosingTool(true)}>{state.buildTool ? 'Change AI tool' : 'Choose an AI tool'} <ChevronRight size={15} aria-hidden="true" /></button></div>}
       </div>
@@ -223,7 +218,7 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         experience={plan.requirements.userSkillLevel} context={state.buildTool?.context || 'unknown'} busy={waiting}
         onCancel={() => setChoosingTool(false)}
         onConfirm={(buildTool) => { void persist(withJourney(project, { ...state, buildTool }), 'Build tool updated.').then((success) => { if (success) setChoosingTool(false); }); }} />}
-      {(state.buildTool || state.prompts.project) && <PromptEditor project={project} busy={waiting} save={persist} />}
+      <PromptEditor project={project} busy={waiting} save={persist} />
     </section>}
     {page === 'roadmap' && <>
       <header className="journey-card journey-hero">
@@ -286,7 +281,9 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
       })}
       {!milestones.length && <p className="journey-card">Confirm the first release features in the Blueprint to plan your milestones.</p>}
     </>}
-    {page === 'prompt' ? children : children && <details className="journey-technical"><summary>{page === 'blueprint' ? 'Technical architecture' : page === 'roadmap' ? 'Engineering tasks' : 'Project details'}</summary>{children}</details>}
+    {page === 'prompt' ? <details className="journey-technical" open={project.blueprint.promptGenerator?.some(item => item.id.startsWith('lab_'))}>
+      <summary>Custom tasks and saved prompts</summary>{children}
+    </details> : children && <details className="journey-technical"><summary>{page === 'blueprint' ? 'Technical architecture' : page === 'roadmap' ? 'Engineering tasks' : 'Project details'}</summary>{children}</details>}
   </section>;
 }
 
@@ -316,12 +313,7 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
   const expected = promptFor(project, milestone);
   const stored = state.prompts[key];
   const draftKey = `heytavo_prompt_draft:${project.ownerId}:${project.id}:${key}`;
-  const [draft, setDraft] = useState<SavedPrompt | null>(() => {
-    try {
-      const value = JSON.parse(session.getItem(draftKey) || 'null');
-      return typeof value?.text === 'string' && typeof value?.source === 'string' ? value : null;
-    } catch { return null; }
-  });
+  const [draft, setDraft] = useState<SavedPrompt | null>(() => readPromptDraft(draftKey));
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
   const current = draft || stored || { ...expected, base: expected.text };
@@ -354,19 +346,20 @@ function PromptEditor({ project, milestone, busy, save, close }: { project: Proj
 
   async function copy() {
     const success = await copyTextSafely(text);
-    setMessage(success ? 'Prompt copied. Milestone status did not change.' : 'Clipboard unavailable. Select the prompt to copy it.');
+    setMessage(success ? milestone ? 'Prompt copied. Milestone status did not change.' : 'Master prompt copied.' : 'Clipboard unavailable. Select the prompt to copy it.');
     if (success && (text !== stored?.text || source !== stored.source)) await persist(current);
   }
 
   return <div className="journey-prompt">
     <h3>{milestone ? `Milestone prompt for ${state.buildTool?.name || 'Codex'}` : `Your build prompt for ${state.buildTool?.name || 'Codex'}`}</h3>
+    {!milestone && <p className="text-sm text-ui-muted">For a more precise result, edit the prompt to name the user, their action, and what should happen if it fails. For example, “If two people request the last slot, confirm one booking and show the other person the next available time.”</p>}
     {stale && <p className="journey-error">Out of date. Refresh to include the latest plan, tool or test result. Your edits are kept for review.</p>}
     <label><span className="journey-text-label">Prompt text<span>{text.length.toLocaleString()} characters</span></span><textarea aria-label="Prompt text" rows={10} value={text} readOnly={!editing} maxLength={30000} onChange={(event) => changeText(event.target.value)} /></label>
     {current.previousEdits && <details><summary>Previous edited version</summary>
       <label>Previous prompt<textarea rows={6} value={current.previousEdits} readOnly /></label>
     </details>}
     <div className="journey-actions">
-      <button type="button" disabled={busy || !text.trim()} className="journey-primary" onClick={() => void copy()}><Copy size={15} aria-hidden="true" />Copy {milestone ? 'build prompt' : 'prompt'}</button>
+      <button type="button" disabled={busy || !text.trim() || (!milestone && stale)} className="journey-primary" onClick={() => void copy()}><Copy size={15} aria-hidden="true" />Copy {milestone ? 'build prompt' : 'master prompt'}</button>
       {editing ? <button type="button" disabled={busy || !text.trim()} onClick={() => { void persist(current).then((saved) => { if (saved) setEditing(false); }); }}>Save edited prompt</button>
         : <button type="button" disabled={busy} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" />Edit prompt</button>}
       {stale && <button type="button" disabled={busy} onClick={() => void refresh()}>Refresh from blueprint</button>}

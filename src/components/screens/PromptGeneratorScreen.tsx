@@ -7,7 +7,7 @@ import { getGeneratedPrompts, recordGeneratedPrompt, type SavedPromptContract } 
 import { copyTextSafely } from '../../utils/copyText';
 import { userFacingError } from '../../utils/userFacingError';
 import { getProductPlan } from '../../project/productPlan';
-import { guidedPrompt, projectPrompt, type PromptArea } from '../../project/promptBrief';
+import { projectPrompt, type PromptArea } from '../../project/promptBrief';
 import { PromptRefiner } from '../ai/TavoTools';
 
 const tasks = {
@@ -50,6 +50,7 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
     return () => { active = false; };
   }, [user?.uid, project.id, loadAttempt]);
 
+  const savedItems = project.blueprint.promptGenerator?.filter(item => item.id.startsWith('lab_') || item.id.endsWith('_prompt')) || [];
   const selectedTask = plan.tasks.find(t => !t.completed && t.phase === task && t.id !== 'product_design');
   const feature = plan.requirements.mustHaveFeatures[0]?.name || project.title;
   const suggestion = selectedTask?.title || ({
@@ -169,16 +170,15 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
             <strong className="[overflow-wrap:anywhere]">{row.title}</strong><span>{aiToolLabel(row.targetTool)} · {row.category}</span>
           </button>)}</div> : <p className="mt-3 text-sm text-ui-muted">Generate a prompt and choose Save to keep it here.</p>}
     </section>
-    {!!project.blueprint.promptGenerator?.length && <section className="rounded-2xl border border-ui-line bg-ui-panel p-5">
-      <h2 className="text-sm font-bold text-ui-ink">Blueprint prompt library</h2>
+    {!!savedItems.length && <section className="rounded-2xl border border-ui-line bg-ui-panel p-5">
+      <h2 className="text-sm font-bold text-ui-ink">Saved features and AI experiments</h2>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mt-4">
-        {project.blueprint.promptGenerator.map(item => {
-          const linked = plan.tasks.find(t => 'prompt_' + t.id === item.id);
+        {savedItems.map(item => {
           return <button key={item.id} disabled={saving} className={button + ' flex-col items-start text-left'} onClick={() => show({
             title: item.title, category: item.category, targetTool: item.targetTool,
-            prompt: linked ? guidedPrompt(project, plan, linked) : item.promptContent,
+            prompt: item.promptContent,
           })}>
-            <strong>{linked?.title || (/^(Gemini|Ta[bv]o AI) Integration Prompt$/.test(item.title) ? aiToolLabel(item.title) : item.title)}</strong><span>{item.category} · {aiToolLabel(item.targetTool)}</span>
+            <strong>{item.title}</strong><span>{item.category} · {aiToolLabel(item.targetTool)}</span>
           </button>;
         })}
       </div>

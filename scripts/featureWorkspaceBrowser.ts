@@ -93,7 +93,8 @@ export async function runFeatureWorkspaceChecks(page: Page, base: string) {
   await workspace
     .getByText("Design this feature · v0", { exact: true })
     .click();
-  const prompt = workspace.locator(".implementation-prompt").first();
+  const prompt = workspace.locator(".implementation-prompt");
+  assert.equal(await prompt.count(), 1);
   const promptText = await prompt.locator("pre").innerText();
   assert.ok(promptText.includes("Generate accessible UI"));
   assert.ok(promptText.includes("PDF"));

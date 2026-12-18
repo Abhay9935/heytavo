@@ -14,11 +14,12 @@ import '../../styles/workspace-build.css';
 
 const blank: RunConfiguration = { repository: '', branch: 'main', paths: [], checkCommand: 'npm test' };
 
-export function WorkspaceBuild({ projectId, task, onComplete, onNavigate, ownerId }: {
+export function WorkspaceBuild({ projectId, task, showTaskPrompt = true, onComplete, onNavigate, ownerId }: {
   projectId: string;
   ownerId: string;
   onNavigate: (screen: ScreenId) => void;
   task: BuildTask;
+  showTaskPrompt?: boolean;
   onComplete?: () => Promise<void>;
 }) {
   const [run, setRun] = useState<WorkspaceRun | null>(null);
@@ -180,17 +181,17 @@ export function WorkspaceBuild({ projectId, task, onComplete, onNavigate, ownerI
         </ol>
         <div className="flex flex-wrap gap-2">
         <button type="button" className="product-primary" onClick={askAboutTask}>Ask Mentor about this task</button>
-        <button type="button" className="product-secondary" onClick={async () => {
+        {showTaskPrompt && <button type="button" className="product-secondary" onClick={async () => {
           const copied = await copyTextSafely(task.prompt);
           setCopyStatus(copied ? 'Build prompt copied.' : 'Open “Build prompt” to copy the text.');
-        }}>Copy build prompt</button>
+        }}>Copy build prompt</button>}
         </div>
         {copyStatus && <p role="status">{copyStatus}</p>}
-        <details>
+        {showTaskPrompt && <details>
           <summary>Build prompt</summary>
           <pre className="workspace-build-evidence">{task.prompt}</pre>
           <PromptRefiner draft={task.prompt} />
-        </details>
+        </details>}
         <button type="button" className="product-secondary" onClick={() => setLoadAttempt(count => count + 1)}>Retry automatic checks</button>
       </div>}
       {error && <p role="alert">{error}</p>}

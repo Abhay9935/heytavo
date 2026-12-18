@@ -1,14 +1,12 @@
 import type { ApiEndpoint, DbTable, Project } from '../types/blueprint';
 import type { BuildTask, PageSpecification, ProductPlan } from '../types/projectRequirements';
 import type { ImplementationArea } from './implementationGuide';
-import { currentMilestone, milestoneBrief } from './projectJourney';
+import { currentMilestone, milestoneBrief, openDecisions, workflowSteps } from './projectJourney';
 import { planningBlueprint } from './productPlan';
 
 export type PromptArea = ImplementationArea | 'architecture' | 'coding' | 'debug' | 'setup';
-type Focus = { page: PageSpecification } | { endpoint: ApiEndpoint } | { table: DbTable };
 type Options = {
   goal?: string;
-  focus?: Focus;
   tool: string;
   files?: string[];
   constraints?: string;
@@ -25,24 +23,25 @@ const section = (name: string, items: (string | false | undefined)[]) => {
 const clipped = (text?: string, length = 300) =>
   text && text.length > length ? text.slice(0, length) + '…' : text || '';
 
-function route(page: PageSpecification) {
+function route(page: PageSpecification, sharedChecks: string[]) {
   const actions = page.buttons.map(button => /^Show the confirmed .* result/i.test(button.result)
     ? button.label : `${button.label} → ${button.result || button.action}`);
   return lines([
     `${page.route} · ${page.name} · ${page.role} · ${page.authRequired ? 'sign-in required' : 'public'}`,
     page.purpose,
+    page.buttons[0] && `Keyboard check — ${page.role} can activate “${page.buttons[0].label}” and see the result.`,
+    ...page.acceptanceCriteria.filter(check => !sharedChecks.includes(check) && !check.includes('using the keyboard') && !check.includes('has a meaningful empty state')).slice(0, 1),
     page.components.length > 0 && 'Components — ' + page.components.join(', '),
     page.fields.length > 0 && 'Inputs — ' + page.fields.join(', '),
     actions.length > 0 && 'Actions — ' + actions.join(' · '),
   ]);
 }
 
-function operation(endpoint: ApiEndpoint, detailed: boolean) {
+function operation(endpoint: ApiEndpoint) {
   return lines([
     `${endpoint.method} ${endpoint.path} · ${endpoint.authRequired ? 'requires identity' : 'public'} · ${endpoint.summary}`,
     'Input — ' + clipped(endpoint.requestPayload || 'No body specified', 500),
     'Success — ' + clipped(endpoint.responsePayload || 'Confirm the response with the caller', 500),
-    detailed && endpoint.commonErrors?.length > 0 && 'Errors — ' + endpoint.commonErrors.join(', '),
   ]);
 }
 
@@ -103,12 +102,10 @@ const scopes: Record<PromptArea, [string, string, string]> = {
 export function projectPrompt(project: Project, plan: ProductPlan, area: PromptArea, options: Options) {
   const r = plan.requirements;
   const { backend, database } = planningBlueprint(project);
-  const { focus, tool } = options;
+  const { tool } = options;
   const selected = (category: string) => plan.decisions.find(item => item.category === category)?.selected;
   const [role, approach, proof] = scopes[area];
-  const page = focus && 'page' in focus ? focus.page : plan.pages.find(p => p.route !== '/login') || plan.pages[0];
-  const endpoint = focus && 'endpoint' in focus ? focus.endpoint : undefined;
-  const table = focus && 'table' in focus ? focus.table : undefined;
+  const page = plan.pages.find(p => p.route !== '/login') || plan.pages[0];
   const action = page?.buttons[0];
   const data = r.dataRequirements.length > 0;
   const hasBackend = !!selected('backend');
@@ -119,7 +116,7 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
   };
   const inScope = options.scope ?? scope[area] ?? true;
   const permissions = new Map<string, string[]>();
-  for (const user of r.userRoles) {
+  for (const user of identity || data ? r.userRoles : []) {
     const rule = user.permissions.join(', ');
     permissions.set(rule, [...(permissions.get(rule) || []), user.name]);
   }
@@ -132,13 +129,13 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
     'Audience — ' + r.targetUsers.join(', '),
     'Release scope — ' + r.mustHaveFeatures.map(f => f.name).join(', '),
     r.futureFeatures.length > 0 && 'Deferred — ' + r.futureFeatures.map(f => f.name).join(', '),
-    r.coreUserJourney.length > 0 && 'Journey — ' + r.coreUserJourney.map(step => step.label).join(' → '),
+    r.coreUserJourney.length > 0 && 'Journey — ' + workflowSteps(plan).join(' → '),
     ...Array.from(permissions, ([rule, roles]) => roles.join(', ') + (rule ? ' — ' + rule : '')),
     'Constraints — ' + [r.platform.kind, ...constraints].join(' · '),
   ]);
   const stack = 'SELECTED STACK\n' + plan.decisions
     .filter(d => !['management', 'coding'].includes(d.category))
-    .map(d => d.selected.name).join(' · ');
+    .map(d => d.category + ' — ' + d.selected.name).join(' · ');
   if (!inScope) return [
     `Review why ${area} is outside the approved release for ${project.title}.`, context, stack,
     options.scope === undefined && options.goal && 'Evaluate this request as a proposed change — ' + options.goal,
@@ -150,50 +147,41 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
   const db = area === 'database';
   const engine = selected('database')?.id;
   const routes = plan.pages.map(p => p.route).join(', ');
-  const tables = table ? [table] : database.tables;
-  const operations = endpoint ? [endpoint] : backend.endpoints;
-  const reading = endpoint?.method === 'GET';
-  const relevantOps = table ? backend.endpoints.filter(e => e.path.split('/').includes(table.name))
-    : focus && ui && r.domain === 'booking' ? backend.endpoints.filter(e =>
-      e.method === 'GET' && ['/api/reservations', '/api/resources'].includes(e.path) ||
-      page?.route === '/availability' && e.method === 'POST' && e.path === '/api/reservations' ||
-      page?.route === '/approvals' && e.method === 'PATCH' && e.path === '/api/reservations/:id')
-    : backend.endpoints;
-  const entity = table || (endpoint ? tables.find(t => endpoint.path.split('/').includes(t.name)) : undefined);
-  const mutable = entity?.fields.find(field => !field.isPrimary && !field.isForeign && !/(_id|_at)$/.test(field.name));
-  const selectedFields = entity?.fields.filter(f => !f.isNullable && !f.isPrimary && !f.isForeign) || [];
-  const firstField = selectedFields.find(field => !/(_id|_at)$/.test(field.name));
+  const tables = database.tables;
+  const operations = backend.endpoints;
+  const errors = [...new Set(operations.flatMap(e => e.commonErrors || []))];
+  const read = operations.find(e => e.method === 'GET');
+  const write = operations.find(e => e.method === 'POST' || e.method === 'PATCH' || e.method === 'PUT');
   const operationScope = [r.idea, r.primaryGoal, ...r.mustHaveFeatures.map(f => f.name)].join(' ');
   const capacityCase = r.domain === 'booking' || /book(ing)?|reserv(e|ation)|appointment/i.test(operationScope) && /slot|reserv|equipment|availability|appointment/i.test(operationScope);
   const orderCase = /checkout|place (an )?order|inventory/i.test(operationScope);
-  const relevantEntity = entity?.name || endpoint?.path || '';
-  const relevantPage = focus && 'page' in focus ? [page?.name, page?.purpose, ...page.buttons.map(b => b.label)].join(' ') : '';
-  const reservation = r.domain === 'booking' && (!relevantEntity || /reservations/.test(relevantEntity));
-  const scenario = reservation && endpoint?.method === 'POST' && endpoint.summary.includes('pending request')
-    ? 'Request resource EQ-07 from 10:00 to 11:00 UTC. Return a pending request. Retry with the same request ID and verify only one request exists. Reject an end before the start and any client-supplied approval, with zero writes.'
-    : reservation && endpoint?.method !== 'DELETE'
-    ? 'For resource EQ-07, race two simultaneous reservations for 10:00–11:00 and 10:30–11:30 UTC on the same day. Check availability and commit the decision atomically. Only one can be confirmed. The loser gets a conflict. A new slot starting at 11:00 after a 10:00–11:00 booking must succeed.'
-    : capacityCase && endpoint?.method !== 'DELETE' && (!relevantEntity || /reserv|booking|slot|equipment|appointment/i.test(relevantEntity))
-    ? 'For a time slot, confirm the capacity and time zone before coding. With one place remaining, simulate two simultaneous reservations. Verify the capacity cannot be exceeded and the unsuccessful user sees a recoverable conflict.'
-    : orderCase && (!relevantEntity || /cart|order|product|catalog|inventory|payment/i.test(relevantEntity))
-      && (!relevantPage || /cart|order|product|checkout|inventory/i.test(relevantPage))
+  const reservation = r.domain === 'booking';
+  const scenario = reservation
+    ? 'Race two simultaneous reservations for one available place on EQ-07 from 10:00–11:00 and 10:30–11:30 UTC. Recheck overlap atomically at confirmation. Only one can be confirmed. A new slot starting at 11:00 after a 10:00–11:00 booking must succeed.'
+    : capacityCase
+    ? 'Confirm capacity and time zone before coding. With one place remaining, simulate two simultaneous reservations. Verify the unsuccessful user sees a recoverable conflict.'
+    : orderCase
       ? 'Use a fixture with one unit left. Simulate two competing checkouts. Confirm stock never goes negative, only the accepted order proceeds, and the other customer can revise their cart.'
       : '';
   const task = options.goal?.trim() || `Deliver the ${area} work for ${project.title}.`;
   const contracts = [
     ui && section('SCREEN BEHAVIOR', [
       `Design — ${r.designPreferences.style} · ${r.designPreferences.theme} · ${r.designPreferences.navigation}`,
-      ...(focus && page ? [page] : plan.pages).map(route),
+      ...plan.pages.map(p => route(p, r.successCriteria)),
+      ...plan.pages.map(p => p.responsive),
+      ...plan.pages.flatMap(p => p.accessibility),
+      area === 'frontend' && hasBackend && 'Map each screen to its service calls. Reuse existing APIs. Report missing contracts before inventing endpoints or showing simulated success.',
     ]),
-    api && section('API CONTRACTS', operations.length ? operations.map(e => operation(e, !!endpoint)) : [
+    api && section('API CONTRACTS', operations.length ? operations.map(operation) : [
       'No endpoint is specified. Trace the first user action and propose the minimum contract. Confirm it before changing a public interface.',
     ]),
+    api && errors.length > 0 && 'Error responses where applicable — ' + errors.join(', '),
     db && section('DATA MODEL', [
       ...tables.map(schema),
       reservation && 'Store times in UTC. Treat starts_at as inclusive and ends_at as exclusive. Reject empty or reversed intervals. An index on resource_id and time accelerates lookups but cannot by itself prevent overlapping bookings.',
       reservation && engine === 'supabase' && 'Evaluate a partial PostgreSQL exclusion constraint on the resource and time range for confirmed bookings. Check extension support and existing overlaps before migration.',
       reservation && engine === 'firestore' && 'Design a transaction using shared resource or slot documents so concurrent conflicting writes contend on the same document.',
-      ...database.relationships.filter(link => !table || [link.fromTable, link.toTable].includes(table.name))
+      ...database.relationships
         .map(link => `${link.fromTable}.${link.fromField} → ${link.toTable}.${link.toField} (${link.type})`),
       ...r.dataRequirements.map(d => `${d.name} — ${d.private ? 'private' : 'public'} · ${d.owner} · ${d.retention}`),
       engine === 'firestore' ? 'Use document paths, explicit Security Rules and composite indexes. Check allowed and denied reads and writes with the Firestore emulator. Plan an idempotent backfill for existing documents.'
@@ -202,34 +190,35 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
           (engine === 'supabase' ? ' Include row-level security policies for every exposed table.' : ''),
     ]),
     !ui && routes && 'Planned routes — ' + routes,
-    !api && hasBackend && relevantOps.length > 0 && 'Service boundaries — ' + relevantOps.map(e => e.method + ' ' + e.path).join(', '),
-    api && entity && schema(entity),
+    !api && hasBackend && operations.length > 0 && 'Service boundaries — ' + operations.map(e => e.method + ' ' + e.path).join(', '),
+    api && data && 'Use the existing schema. Reject unexpected fields, including privileged values supplied by the client. Keep API changes compatible with current callers.',
+    db && 'Deliver schema, access policies, migration and tests only. Keep the UI and API unchanged.',
     r.domain === 'booking' && !identity && plan.pages.some(p => p.route === '/approvals') &&
       'Open decision — confirm how a trusted reviewer is identified. Do not implement a public approval action.',
     !db && data && tables.length > 0 && 'Records — ' + tables.map(t => t.name).join(', '),
     area === 'ai' && section('AI BEHAVIOR', r.aiRequirements.map(a => `${a.capability} — ${a.output}. ${a.validation}. ${a.fallback}`)),
-    options.files?.length && 'Suggested paths to verify against the repository — ' + options.files.join(', '),
+    options.files?.length && 'Suggested paths to verify against the repository — ' + options.files.filter(path => hasBackend || !path.includes('apiClient')).join(', '),
   ].filter(Boolean).join('\n\n');
-  const active = !focus && (ui || api || db || ['coding', 'debug', 'testing', 'deployment'].includes(area))
+  const active = ['coding', 'debug', 'testing', 'deployment'].includes(area)
     ? currentMilestone(project) : undefined;
   const criteria = section('ACCEPTANCE CHECKS', [
     ui && page && action && `On ${page.route}, as ${page.role}, choose “${action.label}”. Show how the user can tell the action worked. Check the outcome against this goal — ${page.userGoal}`,
-    ui && page?.route === '/availability' && 'Select EQ-07 and a time, then have another user take that slot before submit. Preserve the selection, refresh availability and offer another time without showing a false confirmation.',
+    ui && plan.pages.some(p => p.route === '/availability') && 'Select EQ-07 and a time, then have another user take that slot before submit. Preserve the selection, refresh availability and offer another time without showing a false confirmation.',
     ui && page?.fields[0] && `Enter a valid value for “${page.fields[0]}”. Simulate a temporary failure. On retry the value must remain intact and no duplicate action may occur.`,
-    endpoint && (reading
-      ? `For GET ${endpoint.path}, test the first page, an empty result and an invalid filter. Assert that the read leaves data unchanged.`
-      : `Repeat ${endpoint.method} ${endpoint.path} with the same input. Assert only the intended state change occurs.`),
-    table && `Create a valid ${table.name} fixture and attempt an invalid update${mutable ? ' to ' + mutable.name : ''}. Read it again and compare every protected field with the original.`,
-    endpoint && !reading && firstField && endpoint.requestPayload?.includes(firstField.name) &&
-      `Submit a malformed ${firstField.name}. Verify a field-level validation error and zero writes.`,
-    (db || (api && !reading) || area === 'testing' || area === 'coding') && scenario,
+    api && read && `For ${read.method} ${read.path}, verify pagination, empty results and invalid filters. Confirm the read leaves data unchanged.`,
+    api && write && `Repeat ${write.method} ${write.path} with the same input. Expect only the intended state change. Submit malformed input and verify a field-level error and zero writes.`,
+    api && reservation && operations.some(e => e.summary.includes('pending request')) &&
+      'Submit one pending request twice with the same request ID. Expect one request. Reject client-supplied approval.',
+    db && 'For each table, create one valid fixture, reject an invalid update and compare protected fields to the original.',
+    (db || api || area === 'testing' || area === 'coding') && scenario,
     (api || db) && identity && 'Use two identities with different permissions. Confirm a denied operation discloses no private data and changes no record.',
-    ...(options.checks ?? (focus ? [] : r.successCriteria)).slice(0, 5),
-    reading ? 'Verify the returned shape, visibility rules and stable ordering across reads.' : proof,
+    ...(options.checks?.length ? options.checks : r.successCriteria),
+    proof,
   ]);
   return [
     `Act as ${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role} working in ${tool}.\n\nTASK\n${task}`, context, stack,
     'Treat these plans as proposed contracts. Check them against the available source. Flag conflicts and missing decisions before implementing dependent changes.',
+    section('UNRESOLVED · ask only if a decision blocks this work', openDecisions(project).map(item => item.text)),
     contracts,
     active && 'Current workflow context · apply only the checks relevant to this task\n' + milestoneBrief(project, active),
     section('IMPLEMENTATION', [
@@ -237,8 +226,9 @@ export function projectPrompt(project: Project, plan: ProductPlan, area: PromptA
         ? 'Work from the user flow and design tokens. Label sample data and show what still needs connection to real services.'
         : /^(ChatGPT|Claude|Ta[bv]o AI|Gemini|HeyTavo)$/i.test(tool)
         ? 'If source is missing, ask only for the relevant file or interface and label any example as proposed.'
-        : 'Inspect the repository instructions and relevant entry points first. Reuse existing modules and preserve unrelated work.',
+        : 'Read the repository instructions and trace the existing implementation. Make the scoped changes and tests in the repository. Reuse existing modules and preserve unrelated work.',
       approach,
+      area !== 'uiux' && 'Run the relevant checks and the project build using the repository scripts. Fix regressions introduced by your changes and rerun affected checks.',
       !data && 'Keep this workflow free of persistent application data.',
       !identity && 'Preserve public access. Do not introduce accounts.',
       'Keep credentials out of client code and examples. Confirm deployment and any paid services separately.',

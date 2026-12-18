@@ -128,8 +128,13 @@ export async function runJourneyChecks(page: Page, base: string) {
   await click(page, 'Save project and blueprint');
   await click(page, 'View blueprint');
   await page.getByRole('heading', { name: 'Blueprint', exact: true }).waitFor();
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async function(text) { window.__MASTER_COPY__ = text; } } })");
+  await click(page, 'Copy master prompt');
+  await page.getByText('Master prompt copied', { exact: true }).waitFor();
+  const copiedMaster = await page.evaluate(() => (window as any).__MASTER_COPY__);
   await page.getByRole('link', { name: 'Build prompt', exact: true }).click();
   const codexMaster = await page.getByLabel('Prompt text', { exact: true }).inputValue();
+  assert.equal(copiedMaster, codexMaster);
   assert.match(codexMaster, /Inspect the existing repository/);
   assert.match(codexMaster, /Confirm bookings instantly, with one customer per slot/);
   assert.match(codexMaster, /Open decisions/);

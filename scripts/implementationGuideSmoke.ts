@@ -20,8 +20,8 @@ for (const project of projects) {
     assert.equal(guide.title.length > 0, true);
     assert.ok(guide.facts.length);
     assert.ok(guide.tests.length >= 2);
-    assert.ok(guide.prompts.length);
-    assert.ok(guide.troubleshooting.every((i) => i.check && i.prompt));
+    assert.equal(guide.prompts.length, 1, `${project.title}: one complete prompt for ${area}`);
+    assert.ok(guide.troubleshooting.every((i) => i.check && i.problem));
     assert.ok(guide.done.length);
     assert.ok(
       guide.prompts.every(

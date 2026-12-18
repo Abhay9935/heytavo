@@ -104,19 +104,7 @@ export function FeaturePlanViews({
               project,
               plan,
               "design",
-              "feature design and responsive handoff",
-            ),
-          }}
-        />
-        <GuidePromptCard
-          prompt={{
-            title: "Generate the feature UI",
-            tool: plan.tools.ui.name,
-            text: featurePrompt(
-              project,
-              plan,
-              "ui",
-              "UI components and interaction states",
+              `Design and hand off the responsive feature UI for ${plan.tools.ui.name}. Specify component variants, keyboard behavior, loading, empty, error, recovery and success states, then walk through the main action at mobile and desktop widths.`,
             ),
           }}
         />

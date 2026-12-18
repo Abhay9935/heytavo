@@ -1,3 +1,4 @@
+import { promptFor } from '../src/project/projectJourney';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { newDiscovery } from '../src/components/discovery/discoveryEngine';
@@ -58,13 +59,13 @@ for (const target of [equipment, older]) {
   const screens = implementationGuide(target, 'frontend').prompts;
   const api = implementationGuide(target, 'backend').prompts;
   const tables = implementationGuide(target, 'database').prompts;
-  assert.match(screens.find(p => p.title.includes('/availability'))!.text, /refresh availability/);
-  assert.match(screens.find(p => p.title.includes('/approvals'))!.text, /lab staff · sign-in required/i);
-  const createBooking = api.find(p => p.title === 'POST /api/reservations')!.text;
+  assert.match(screens[0].text, /refresh availability/);
+  assert.match(screens[0].text, /lab staff · sign-in required/i);
+  const createBooking = api[0].text.split('POST /api/reservations · ')[1];
   assert.match(createBooking, /pending request/);
   assert.doesNotMatch(createBooking.split('Input — ')[1].split('\n')[0], /status|owner_id/);
-  assert.match(api.find(p => p.title === 'PATCH /api/reservations/:id')!.text, /Recheck overlap atomically/);
-  const records = tables.find(p => p.title === 'Model reservations')!.text;
+  assert.match(api[0].text, /Recheck overlap atomically/);
+  const records = tables[0].text;
   assert.match(records, /reservations.resource_id → resources.id/);
   assert.match(records, /two simultaneous reservations/);
   assert.doesNotMatch([...screens, ...api, ...tables].map(p => p.text).join(' ') + mentorBrief(target, 'What next?'),
@@ -81,19 +82,30 @@ assert.ok(planningBlueprint(customized).pages.some(p => p.path === '/availabilit
 assert.equal(planningBlueprint(learning), learning.blueprint);
 const plan = getProductPlan(shop);
 const page = plan.pages[0];
-const screen = implementationGuide(shop, 'frontend').prompts[1].text;
+const screen = implementationGuide(shop, 'frontend').prompts[0].text;
 for (const field of [page.route, page.buttons[0].label, page.fields[0], '390px', 'keyboard', 'retry']) {
   assert.ok(screen.includes(field), field);
 }
 const operations = implementationGuide(shop, 'backend').prompts;
-const create = operations.find(prompt => prompt.title === 'POST /api/orders')!;
+const [create] = operations;
+for (const endpoint of planningBlueprint(shop).backend.endpoints) {
+  assert.ok(create.text.includes(endpoint.method + ' ' + endpoint.path));
+}
+for (const route of plan.pages) assert.ok(screen.includes(route.route));
 assert.match(create.text, /two competing checkouts/);
 assert.match(create.text, /Input —/);
 assert.match(create.text, /Success —/);
 assert.match(create.text, /zero writes/);
-assert.doesNotMatch(create.text, /GET \/api\/profiles/);
-assert.match(operations.find(prompt => prompt.title === 'GET /api/orders')!.text, /read leaves data unchanged/);
-const schema = implementationGuide(shop, 'database').prompts.find(prompt => prompt.title === 'Model orders')!;
+assert.match(create.text, /GET \/api\/orders/);
+assert.match(create.text, /read leaves data unchanged/);
+const schema = implementationGuide(shop, 'database').prompts[0];
+const master = promptFor(shop).text;
+for (const table of planningBlueprint(shop).database.tables) {
+  assert.ok(schema.text.includes(table.name + ' ('));
+  assert.ok(master.includes(table.name + ' ('));
+}
+for (const part of [page.route, page.buttons[0].label, 'POST /api/orders', 'Verification', 'exact commands']) assert.ok(master.includes(part), part);
+assert.doesNotMatch(promptFor(portfolio).text, /Proposed API boundaries|Records and relationships/);
 assert.match(schema.text, /orders \(id/);
 assert.match(schema.text, /row-level security/);
 assert.match(schema.text, /rollback/);
@@ -115,7 +127,7 @@ privateProject.ownerId = 'PRIVATE_OWNER_ID';
 privateProject.blueprint.database.tables[0].sampleRow = { secret: 'PRIVATE_ROW' };
 const brief = mentorBrief(privateProject, 'Help me with checkout');
 assert.match(brief, /Help me with checkout/);
-assert.doesNotMatch(brief + implementationGuide(privateProject, 'database').prompts[0].text, /PRIVATE_OWNER_ID|PRIVATE_ROW/);
+assert.doesNotMatch(brief + promptFor(privateProject).text + implementationGuide(privateProject, 'database').prompts[0].text, /PRIVATE_OWNER_ID|PRIVATE_ROW/);
 
 // Exercise the real Firebase request builder, with only the SDK and App Check
 // replaced by controlled fixtures. No credentials or real provider calls.

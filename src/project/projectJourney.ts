@@ -3,9 +3,9 @@ import { appendIntakeMessage, draftWithIntake, editPlanItem, isIntakePlan, revis
 import { newDiscovery } from '../components/discovery/discoveryEngine';
 import { isBuildTool, toolInstructions, type BuildTool } from './buildTool';
 import { requirementId, requirementsFromDiscovery } from './requirements';
-import { getProductPlan, applyProductPlan } from './productPlan';
+import { getProductPlan, applyProductPlan, planningBlueprint } from './productPlan';
 import type { Project, ScreenId } from '../types/blueprint';
-import type { ProductFeature } from '../types/projectRequirements';
+import type { ProductPlan, ProductFeature } from '../types/projectRequirements';
 
 export type Attempt = { outcome: string; checkedAt: string; status: 'attempted' | 'verified' | 'untested' };
 export type SavedPrompt = { text: string; source: string; base?: string; previousEdits?: string };
@@ -252,6 +252,57 @@ export function milestoneBrief(project: Project, item = currentMilestone(project
   return plan.join('\n');
 }
 
+export function workflowSteps(plan: ProductPlan) {
+  const steps = plan.requirements.coreUserJourney.map(step => step.label);
+  if (steps.some(step => /complete the main action/i.test(step)) && plan.pages.length) {
+    return plan.pages.filter(page => page.route !== '/login').map(page =>
+      page.buttons.length ? `${page.name} — ${page.buttons.map(button => button.label).join(', ')}` : page.name);
+  }
+  return steps;
+}
+
+// Project-wide instructions stay separate from milestone repair notes and private sample rows.
+function releaseContracts(project: Project, plan: ProductPlan) {
+  const r = plan.requirements;
+  const { backend, database } = planningBlueprint(project);
+  const hasServer = plan.decisions.some(d => d.category === 'backend');
+  const hasData = r.dataRequirements.length > 0;
+  const entry = plan.pages.find(page => page.route !== '/login' && page.buttons.length);
+  const first = entry?.buttons[0];
+  const design = r.designPreferences;
+  return [
+    block('Screens and interactions', plan.pages.map(page => {
+      const actions = page.buttons.map(button => button.label).join(', ');
+      const fields = page.fields.length ? ' Inputs — ' + page.fields.join(', ') + '.' : '';
+      return `${page.route} · ${page.name} · ${page.authRequired ? page.role + ' (sign-in required)' : 'public'} — ${page.purpose}.${fields}${actions ? ' Actions — ' + actions + '.' : ''}`;
+    })),
+    `Design for ${r.platform.kind} — ${design.style}, ${design.theme}, ${design.navigation} navigation. Include empty, loading, success, validation and retry states where relevant.`,
+    hasServer ? block('Proposed API boundaries', backend.endpoints.map(e =>
+      `${e.method} ${e.path} · ${e.authRequired ? 'requires identity' : 'public'} — ${e.summary}`))
+      : 'No application server is planned. Keep the approved workflow client-side.',
+    hasData ? block('Records and relationships', [
+      ...database.tables.map(t => `${t.name} (${t.fields.map(f => f.name).join(', ')})`),
+      ...database.relationships.map(link => `${link.fromTable}.${link.fromField} → ${link.toTable}.${link.toField}`),
+      ...r.dataRequirements.map(d => `${d.name} · ${d.private ? 'private' : 'public'} · ${d.owner} · ${d.retention}`),
+    ]) : 'Do not add persistent application storage.',
+    r.authentication.required
+      ? 'Enforce role and ownership rules at the trusted data boundary. Verify that a second account cannot read or change private records.'
+      : 'Keep the primary flow public. Do not add accounts.',
+    block('AI behavior', r.aiRequirements.map(a => `${a.capability} — ${a.output}. ${a.validation}. ${a.fallback}`)),
+    block('Implementation order', [
+      'Check the stack and proposed interfaces against the actual files. Preserve working code and explain conflicts. Continue with independent work while decisions are open.',
+      entry && first ? `Start at ${entry.route} as ${entry.role}. Wire “${first.label}” through to the visible result. Verify it before completing the remaining release scope.` : 'Build the first working user flow, verify it, then complete the remaining confirmed features.',
+      hasData ? 'Validate input before writing. Use reversible schema changes and isolated fixtures. Test retries and concurrent writes for duplicate side effects.' : '',
+      'Keep secrets out of examples and client code. Use existing dependencies where practical. Leave paid services and production deployment for separate approval.',
+    ]),
+    block('Verification', [
+      'Use the repository’s own scripts for type checks, tests and production build. Fix regressions and rerun affected checks.',
+      'Exercise the main workflow with a keyboard at phone and desktop widths. Trigger a failure and verify that retry preserves valid input.',
+      'Report changed files, exact commands and observed results. Include a short manual walkthrough, remaining assumptions and anything you could not verify.',
+    ]),
+  ].filter(Boolean).join('\n\n');
+}
+
 export function promptFor(project: Project, milestone?: Milestone) {
   const plan = getProductPlan(project, false);
   const r = plan.requirements;
@@ -260,7 +311,7 @@ export function promptFor(project: Project, milestone?: Milestone) {
   const selectedFeatures = milestone ? r.mustHaveFeatures.filter((feature) => feature.id === milestone.featureId) : r.mustHaveFeatures;
   const milestones = milestoneList(project);
   const dependency = milestone && milestones.find((item) => item.id === milestone.dependsOn);
-  const stack = plan.decisions.filter((decision) => ['frontend', 'backend', 'database'].includes(decision.category)).map((decision) => decision.selected.name).join(', ');
+  const stack = plan.decisions.filter((decision) => !['management', 'coding'].includes(decision.category)).map((decision) => decision.category + ' — ' + decision.selected.name).join(', ');
   const intake: unknown = project.blueprint.geminiData?.discovery?.intake;
   const facts = isIntakePlan(intake) ? intake.facts : undefined;
   const open = openDecisions(project)
@@ -271,11 +322,11 @@ export function promptFor(project: Project, milestone?: Milestone) {
   const scope = milestone ? [milestone.result] : selectedFeatures.map((feature) => feature.name);
   const issue = milestone && state.attempts[milestone.id]?.at(-1);
   const repair = issue && issue.status !== 'verified';
-  const checks = milestone?.checks || [...r.successCriteria, ...milestones.flatMap((item) => item.checks)];
+  const checks = milestone?.checks || [...r.successCriteria, ...milestones.flatMap(item => item.checks.filter(check => !/^(Try|Interrupt) “/.test(check)))];
   const toolsNeedScreens = buildTool.name === 'Lovable' || buildTool.name === 'Bolt';
   const rules = [
     facts?.permissions || '', facts?.exceptions || '',
-    ...r.userRoles.filter((role) => r.userRoles.length > 1).map((role) => `${role.name}: ${role.permissions.join(', ')}`),
+    ...r.userRoles.filter(() => r.userRoles.length > 1).map((role) => `${role.name}: ${role.permissions.join(', ')}`),
   ];
   const text = [
     `${repair ? issue.status === 'untested' ? 'Unblock a milestone check' : 'Repair one milestone' : milestone ? 'Implement one milestone' : 'Implement the first release'} for ${project.title} using ${buildTool.name}`,
@@ -284,17 +335,18 @@ export function promptFor(project: Project, milestone?: Milestone) {
     block('Confirmed scope', scope),
     milestone ? `Milestone: ${milestone.title}\nExpected result: ${milestone.result}` : '',
     dependency ? `Dependency: ${dependency.result}` : '',
-    block('User workflow', milestone ? [milestone.next] : [facts?.journey || '', ...r.coreUserJourney.map((step) => step.label)]),
+    block('User workflow', milestone ? [milestone.next] : facts?.journey ? [facts.journey] : workflowSteps(plan)),
     !milestone ? block('Current process and information provided by the client', [facts?.current || facts?.booking || '', facts?.bookingFields || '', facts?.information || '']) : '',
     block('Business rules', rules),
-    block('Constraints', r.technicalConstraints),
+    block('Constraints', [...r.technicalConstraints, r.technicalConstraints.some(value => /free tier/i.test(value)) ? '' : r.budget]),
     !milestone ? block('Deferred features (outside first release)', r.futureFeatures.map((feature) => feature.name)) : '',
     block('Open decisions (ask before implementing anything that depends on these)', open),
-    toolsNeedScreens ? block('Screens and interactions', pages.map((page) =>
+    milestone && toolsNeedScreens ? block('Screens and interactions', pages.map((page) =>
       `${page.name} (${page.route}) — ${page.purpose}. Actions: ${page.buttons.map((button) => button.label).join(', ') || 'read the relevant content'}.`)) : '',
     stack ? `Planned stack: ${stack}` : '',
+    !milestone ? releaseContracts(project, plan) : '',
     repair ? milestoneBrief(project, milestone) : block('Acceptance checks', checks),
-    'Keep unrelated behavior intact. Return the changed files and the result of each check. Label any checks you could not run.',
+    milestone ? 'Keep unrelated behavior intact. Return the changed files and the result of each check. Label any checks you could not run.' : '',
     toolInstructions(buildTool),
   ].filter(Boolean).join('\n\n');
   // The source changes only when the generated text changes. It stays compact

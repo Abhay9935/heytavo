@@ -1,3 +1,4 @@
+import { MasterPrompt } from './MasterPrompt';
 import { PromptRefiner } from "../ai/TavoTools";
 import { ProjectPulse } from "./ProjectPulse";
 import React, { useEffect, useMemo, useState } from "react";
@@ -709,6 +710,7 @@ export function ProjectPlaybook({
             : "Your approved requirements shape the plan and coding prompts."}
         </p>
       </GuideHeading>
+      <MasterPrompt project={project} />
       <ProjectPulse project={project} view="build" />
       <div className="product-mode-tabs">
         <button

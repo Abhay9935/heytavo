@@ -328,19 +328,16 @@ export function productPages(
     const authRequired = route === "/staff" || privateBooking || (r.authentication.required && !publicPage);
     const data = r.dataRequirements.map((d) => d.name);
     const reviewer = r.userRoles.find(u => /staff|manager|admin|owner|approver/i.test(u.name));
-    const pageRole = route === "/staff" || route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
+    const pageRole = /operations|members/.test(route)
+      ? r.userRoles.filter(u => /admin|owner|seller|vendor|restaurant/i.test(u.name)).map(u => u.name).join(", ") || role
+      : route === "/staff" || route === "/approvals" ? reviewer?.name || "Authorized reviewer (confirm role)" : role;
     return {
       id: `page_${requirementId(name)}`,
       name,
       route,
       purpose,
       userGoal: purpose,
-      role: /operations|members/.test(route)
-        ? r.userRoles
-            .filter((u) => /admin|owner|seller|vendor|restaurant/i.test(u.name))
-            .map((u) => u.name)
-            .join(", ") || role
-        : pageRole,
+      role: pageRole,
       authRequired,
       components,
       fields,
