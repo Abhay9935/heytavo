@@ -1,3 +1,4 @@
+import { linkedModelFailure } from '../src/services/workspaceMentor';
 import assert from 'node:assert/strict';
 import type { User } from 'firebase/auth';
 import { freeModels } from '../infra/free/modelVault';
@@ -66,4 +67,21 @@ try {
 } finally {
   globalThis.fetch = realFetch;
   Date.now = now;
+}
+
+// Linked models must report the relevant next step without copying provider diagnostics.
+const linked = { connectionId: 'byok-test', modelId: 'gpt-6.3-astra' };
+for (const [status, code, expected] of [
+  [401, 'credential_invalid', /Replace it in Models/],
+  [403, 'model_unavailable', /cannot use gpt-6.3-astra/],
+  [429, 'quota_exceeded', /API balance/],
+  [429, 'rate_limited', /provider rate limit/],
+  [429, 'workspace_error', /four Mentor requests/],
+  [502, 'workspace_error', /no usable text/],
+  [400, 'invalid_request', /rejected the request/],
+  [401, 'workspace_error', /Sign in again/],
+] as const) {
+  const message = linkedModelFailure({ code, status, message: 'private diagnostic' }, linked);
+  assert.match(message, expected);
+  assert.doesNotMatch(message, /private diagnostic/);
 }

@@ -218,12 +218,14 @@ export function WorkspaceModelPicker({
   disabled = false,
   missingRouteHint,
   lastVerified,
+  offerFreeModel,
 }: {
   value: WorkspaceModelSelection | null;
   onChange: (selection: WorkspaceModelSelection) => void;
   disabled?: boolean;
   missingRouteHint?: string;
   lastVerified?: WorkspaceModelSelection;
+  offerFreeModel?: boolean;
 }) {
   const id = useId();
   const { connections, pending, error, reload } = useConnections();
@@ -232,6 +234,8 @@ export function WorkspaceModelPicker({
     (connection) =>
       connection.id === value?.connectionId && connection.models.some((model) => model.id === value.modelId),
   );
+  const free = usable.find(item => item.id === 'workers-free' && item.provider === 'cloudflare');
+  const alternative = free?.models.find(m => m.verified) || free?.models[0];
   const chosen = selected && value ? `${selected.id}/${value.modelId}` : '';
   if (error instanceof WorkspaceApiRouteError) {
     return (
@@ -290,6 +294,12 @@ export function WorkspaceModelPicker({
         </span>
       )}
       <div className="flex flex-wrap gap-x-3 text-xs">
+        {offerFreeModel && alternative && (
+          <button type="button" className="font-medium text-ui-accent underline" disabled={disabled || pending}
+            onClick={() => onChange({ connectionId: 'workers-free', modelId: alternative.id })}>
+            Switch to {alternative.name} for free
+          </button>
+        )}
         <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2">
           Manage connections
         </a>

@@ -36,7 +36,7 @@ import { ChatHandoff, tavoError } from '../ai/TavoTools';
 import { defaultMentorModel, mentorBrief, mentorModels, type MentorModel } from '../../project/mentorModels';
 import { copyTextSafely } from '../../utils/copyText';
 import { DeviceMentor } from '../../services/deviceMentor';
-import { askProjectMentor } from '../../services/workspaceMentor';
+import { askProjectMentor, linkedModelFailure } from '../../services/workspaceMentor';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
 import { WorkspaceModelPicker } from './ModelsWorkspace';
 
@@ -106,7 +106,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   const messages = onDevice ? deviceMessages : linked ? cloudMessages : geminiMessages;
   const [historyLoading, setHistoryLoading] = useState(Boolean(user?.uid));
   const [historyError, setHistoryError] = useState('');
-  const [connectionError, setConnectionError] = useState(false);
+  const [sendError, setSendError] = useState('');
 
   const [selection, setSelection] = useState<WorkspaceModelSelection | null>(
     initialFreeModel && initialFreeModel !== 'choose' ? {connectionId:'workers-free',modelId:initialFreeModel} : null
@@ -311,7 +311,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
     clearComposer();
     setLoading(true);
     setHistoryError('');
-    setConnectionError(false);
+    setSendError('');
     const userMessage: ChatMessage = { role: 'user', text, createdAt: new Date().toISOString() };
     // The pending turn is visible locally, but a retry must not duplicate history.
     setMessages([...messages, userMessage]);
@@ -320,7 +320,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
         selection,
         mode,
         imageDataUrl: screenshot,
-        prompt: JSON.stringify({
+        // A linked greeting still goes to the selected model. It requires no project or chat history.
+        prompt: !screenshot && greeting.test(text) ? text : JSON.stringify({
           question: text.slice(0, 8000),
           projectContext: {
             savedContext: includeMemory ? memory.summary : undefined,
@@ -358,19 +359,12 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           screen: 'ai_copilot',
           severity: 'info',
         });
-    } catch (error: any) {
+    } catch (error) {
       setMessages(messages);
       restoreDraft();
-      const message = userFacingError(error, 'Tavo AI could not answer. Please retry.');
-      setHistoryError(message);
-      setConnectionError(['connection_missing', 'credential_invalid', 'quota_exceeded', 'model_unavailable'].includes(error?.code));
-      if (user?.uid)
-        recordErrorActivity(
-          user.uid,
-          `HeyTavo API: ${error instanceof Error ? error.message : String(error)}`,
-          'ai_copilot',
-          project.id,
-        );
+      const reason = linkedModelFailure(error, selection);
+      setSendError(reason);
+      if (user?.uid) recordErrorActivity(user.uid, reason, 'ai_copilot', project.id);
     } finally {
       setLoading(false);
     }
@@ -473,7 +467,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   const personalKey = linked && selection?.connectionId.startsWith('byok-');
   const textOnly = freeModel || personalKey;
   const ready = !(textOnly && imageDataUrl) && !pending && !tooLong && (!linked || !!selection) && (!!question.trim() || !!imageDataUrl);
-  const failure = linked ? historyError : onDevice ? deviceError : geminiFailure;
+  const failure = linked ? sendError || historyError : onDevice ? deviceError : geminiFailure;
   const modeOptions = [
     { id: 'guided', label: 'Guided', icon: GraduationCap, hint: 'Step-by-step explanations with checks' },
     { id: 'normal', label: 'Standard', icon: MessageCircle, hint: 'Concise answers with examples' },
@@ -578,7 +572,6 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           </div>}
         {(failure || attachmentError) && <div role="alert" className="mentor-alert">
           {attachmentError || failure}
-          {!attachmentError && linked && connectionError && <> <a href="/?screen=models">Reconnect in Models</a></>}
         </div>}
         {feedback && <p role="status" className="mentor-feedback">{feedback}</p>}
         {unsent && <div className="mentor-unsent">
@@ -593,7 +586,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           <button type="button" aria-label="Dismiss previous draft" onClick={() => setUnsent(null)}><X size={16} /></button>
         </div>}
         {linked && <div className="mentor-linked">
-          <WorkspaceModelPicker lastVerified={lastVerified} value={selection} onChange={setSelection} disabled={loading}
+          <WorkspaceModelPicker lastVerified={lastVerified} value={selection} onChange={next => { setSelection(next); setSendError(''); }}
+            offerFreeModel={!!sendError && !!personalKey} disabled={loading}
             missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
         </div>}
         {onDevice && <p className="mentor-device">Qwen2.5 Coder 0.5B · Text only. Your first message downloads about 670 MB from Hugging Face and HeyTavo unless cached.</p>}
@@ -634,7 +628,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             <MentorModelPicker source={provider} model={model} busy={loading || readingFile} attached={!!imageDataUrl}
               select={(id, next) => {
                 if (id !== provider && onDevice) device.close();
-                if (id === 'linked' && !linked) { setHistoryLoading(!!user?.uid); setSelection(null); }
+                if (id === 'linked' && !linked) { setHistoryLoading(!!user?.uid); setSelection(null); setSendError(''); }
                 resetFeedback();
                 setProvider(id);
                 setModel(next);
