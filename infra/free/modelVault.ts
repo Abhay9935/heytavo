@@ -1,5 +1,7 @@
 import { createWorkspaceModelProviders, WorkspaceModelError } from '../../server/workspaceModelProviders';
 import {
+  greeting,
+  linkedTestPrompt,
   personalProviderLabels,
   type PersonalProvider,
   type WorkspaceModelConnection,
@@ -196,10 +198,13 @@ export function accountModels(env: VaultEnv, uid: string) {
       throw missing();
     const secret = await crypt(env, uid, record, record.sealed, false);
     try {
+      // A large output budget can consume the token allowance for a tiny greeting.
+      const short = record.provider === 'openai' &&
+        (prompt === linkedTestPrompt || greeting.test(prompt));
       const result = await adapter.invoke(record.provider, secret, model, {
-        system,
+        system: short ? 'You are Tavo AI. Answer in one short sentence or just the requested number.' : system,
         prompt,
-        maxOutputTokens: 1600,
+        maxOutputTokens: short ? 256 : 1600,
       });
       return result.text.replaceAll(secret, '[credential removed]');
     } catch (err) {

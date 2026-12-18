@@ -113,3 +113,10 @@ try {
 } finally {
   globalThis.fetch = realFetch;
 }
+
+const throttled = (limit: object) => linkedModelFailure({ code: 'rate_limited', status: 429, limit }, linked);
+assert.match(throttled({ kind: 'tokens', retryAfterSeconds: 3 }), /gpt-6.3-astra.*token limit.*3 seconds/);
+assert.match(throttled({ kind: 'requests' }), /request limit/);
+assert.match(throttled({ kind: 'zero' }), /zero API limit/);
+assert.match(throttled({ kind: 'too_large' }), /Shorten/);
+assert.doesNotMatch(throttled({ kind: 'private diagnostic', retryAfterSeconds: 'private diagnostic' }), /private diagnostic/);

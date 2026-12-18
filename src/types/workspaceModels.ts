@@ -1,3 +1,6 @@
+export const greeting = /^(?:hi|hey|hello|hiya|good (?:morning|afternoon|evening))(?:[ ,]+ta[bv]o(?: ai)?)?[!.?,\s👋]*$/iu;
+export const linkedTestPrompt = 'What does console.log(17 + 8) print in JavaScript? Reply with just the number.';
+
 export type WorkspaceProvider = 'openai' | 'anthropic';
 
 export const workspaceProviderLabels: Record<WorkspaceProvider, string> = {

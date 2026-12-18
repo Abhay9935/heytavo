@@ -15,7 +15,7 @@ import {
   type WorkspaceProvider,
   type PersonalProvider,
 } from '../../services/workspaceModels';
-import { personalProviderLabels, workspaceProviderLabels } from '../../types/workspaceModels';
+import { linkedTestPrompt, personalProviderLabels, workspaceProviderLabels } from '../../types/workspaceModels';
 import { WorkspaceApiRouteError } from '../../services/workspaceTransport';
 
 const buttonClass =
@@ -45,6 +45,19 @@ const modelTips: Record<string, string> = {
   'granite-4-micro': 'Short, focused questions',
 };
 
+function OpenAIAccountLinks() {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ui-accent underline">
+      <a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/settings/organization/limits">
+        OpenAI API limits
+      </a>
+      <a target="_blank" rel="noopener noreferrer" href="https://platform.openai.com/settings/organization/billing/overview">
+        OpenAI API credits
+      </a>
+    </div>
+  );
+}
+
 function PersonalModelTest({ connection, disabled, reload }: {
   connection: WorkspaceModelConnection;
   disabled: boolean;
@@ -68,7 +81,7 @@ function PersonalModelTest({ connection, disabled, reload }: {
     try {
       // One explicit, potentially billable request. No chat, attachment or project context.
       const { answer } = await askProjectMentor(user, {
-        selection, mode: 'normal', prompt: 'What does console.log(17 + 8) print in JavaScript? Reply with just the number.',
+        selection, mode: 'normal', prompt: linkedTestPrompt,
       }, controller.signal);
       if (controller.signal.aborted) return;
       const time = ((performance.now() - start) / 1000).toFixed(1);
@@ -98,6 +111,7 @@ function PersonalModelTest({ connection, disabled, reload }: {
       </p>
       <button type="button" className={buttonClass + ' justify-self-start'} onClick={test}
         disabled={running || disabled || !modelId}>{running ? 'Waiting for reply…' : 'Test reply'}</button>
+      {result && !result.success && connection.provider === 'openai' && <OpenAIAccountLinks />}
       {result && (
         <p role="status" className={'break-words ' + (result.success ? 'text-ui-ink' : 'text-ui-danger')}>
           {result.message}
@@ -298,6 +312,9 @@ export function WorkspaceModelPicker({
       connection.id === value?.connectionId && connection.models.some((model) => model.id === value.modelId),
   );
   const free = usable.find(item => item.id === 'workers-free' && item.provider === 'cloudflare');
+  const proven = selected?.provider === 'openai' && selected.models.find(model =>
+    model.id !== value?.modelId && (model.verified ||
+      (lastVerified?.connectionId === selected.id && lastVerified.modelId === model.id)));
   const alternative = free?.models.find(m => m.verified) || free?.models[0];
   const chosen = selected && value ? `${selected.id}/${value.modelId}` : '';
   if (error instanceof WorkspaceApiRouteError) {
@@ -356,7 +373,14 @@ export function WorkspaceModelPicker({
           · {connectionName(selected)}
         </span>
       )}
-      <div className="flex flex-wrap gap-x-3 text-xs">
+      {offerFreeModel && selected?.provider === 'openai' && <OpenAIAccountLinks />}
+      <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs">
+        {offerFreeModel && selected && proven && (
+          <button type="button" className="text-left font-medium text-ui-accent underline" disabled={disabled || pending}
+            onClick={() => onChange({ connectionId: selected.id, modelId: proven.id })}>
+            Switch to {proven.name} · Previously replied · Uses API credits
+          </button>
+        )}
         {offerFreeModel && alternative && (
           <button type="button" className="font-medium text-ui-accent underline" disabled={disabled || pending}
             onClick={() => onChange({ connectionId: 'workers-free', modelId: alternative.id })}>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { WorkspaceModelError } from '../server/workspaceModelProviders';
+import { linkedTestPrompt } from '../src/types/workspaceModels';
+import { createWorkspaceModelProviders, WorkspaceModelError } from '../server/workspaceModelProviders';
 import { randomBytes } from 'node:crypto';
 import { accountModels, freeModels, providers, ModelVault } from '../infra/free/modelVault';
 
@@ -52,6 +53,8 @@ try {
       assert.equal(input, base + '/' + path);
       const request = JSON.parse(String(init?.body));
       assert.equal(request.model, id);
+      if (provider === 'openai')
+        assert.equal(request.max_output_tokens, ['hello', linkedTestPrompt].includes(request.input) ? 256 : 1600);
       assert(!String(init?.body).includes(key));
       if (provider === 'openai')
         return Response.json({
@@ -94,6 +97,9 @@ try {
     assert.notEqual(next.id, saved.id);
     await assert.rejects(alice.invoke(saved.id, id, 'system', 'prompt'), { code: 'connection_missing' });
     assert.equal(await alice.invoke(next.id, id, 'system', 'prompt'), 'response');
+    if (provider === 'openai') {
+      for (const prompt of ['hello', linkedTestPrompt]) assert.equal(await alice.invoke(next.id, id, 'system', prompt), 'response');
+    }
     await alice.remove(next.id);
     assert.equal((await alice.list()).connections.length, 1);
   }
@@ -109,4 +115,25 @@ try {
   );
 } finally {
   globalThis.fetch = original;
+}
+
+for (const [detail, headers, code, limit] of [
+  [{ type: 'tokens' }, { 'retry-after-ms': '2350' }, 'rate_limited', { kind: 'tokens', retryAfterSeconds: 3 }],
+  [{ type: 'requests' }, { 'retry-after': '12' }, 'rate_limited', { kind: 'requests', retryAfterSeconds: 12 }],
+  [{ message: 'Limit 0, used 0' }, {}, 'rate_limited', { kind: 'zero' }],
+  [{ message: 'Request too large on tokens per minute' }, {}, 'rate_limited', { kind: 'too_large' }],
+  [{ code: 'other', type: 'insufficient_quota' }, {}, 'quota_exceeded', undefined],
+  [{ message: 'You exceeded your current quota' }, {}, 'quota_exceeded', undefined],
+] as const) {
+  const adapter = createWorkspaceModelProviders(async () => Response.json(
+    { error: { message: 'private diagnostic', ...detail } }, { status: 429, headers: new Headers(headers) },
+  ));
+  await assert.rejects(adapter.invoke('openai', 'test', 'gpt-5', { system: 'test', prompt: 'hello', maxOutputTokens: 256 }),
+    e => {
+      assert(e instanceof WorkspaceModelError);
+      assert.equal(e.code, code);
+      assert.deepEqual(e.limit, limit);
+      assert(!JSON.stringify(e).includes('private diagnostic'));
+      return true;
+    });
 }

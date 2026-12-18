@@ -37,6 +37,7 @@ import { defaultMentorModel, mentorBrief, mentorModels, type MentorModel } from 
 import { copyTextSafely } from '../../utils/copyText';
 import { DeviceMentor } from '../../services/deviceMentor';
 import { askProjectMentor, linkedModelFailure } from '../../services/workspaceMentor';
+import { greeting } from '../../types/workspaceModels';
 import type { WorkspaceModelSelection } from '../../services/workspaceModels';
 import { WorkspaceModelPicker } from './ModelsWorkspace';
 
@@ -44,8 +45,6 @@ type CopilotMode = 'guided' | 'normal' | 'expert';
 type ChatMessage = PersistedAiMessage & { quickReply?: boolean };
 type UnsentDraft = { text: string; image?: string; name: string };
 
-// A greeting is a UI shortcut, never a fallback for a failed model request.
-const greeting = /^(?:hi|hey|hello|hiya|good (?:morning|afternoon|evening))(?:[ ,]+ta[bv]o(?: ai)?)?[!.?,\s👋]*$/iu;
 
 interface AICopilotScreenProps {
   project: Project;

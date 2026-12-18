@@ -11,7 +11,7 @@ async function mentorRequest<T>(user: User | null, path: string, payload: object
     body: JSON.stringify(payload),
   });
   const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error || 'The workspace action failed.'), { code: data.code, status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data.error || 'The workspace action failed.'), { code: data.code, status: response.status, limit: data.limit });
   return data;
 }
 
@@ -37,7 +37,9 @@ export function shareWorkspaceRun(user: User | null, runId: string, report: stri
 
 // Provider diagnostics can contain sensitive request data. Only show known reasons.
 export function linkedModelFailure(error: unknown, selection: WorkspaceModelSelection) {
-  const { code, status } = (error || {}) as { code?: string; status?: number };
+  const { code, status, limit } = (error || {}) as {
+    code?: string; status?: number; limit?: { kind?: string; retryAfterSeconds?: number };
+  };
   const free = selection.connectionId === 'workers-free';
   const model = selection.modelId;
   if (error instanceof Error && error.name === 'TimeoutError')
@@ -56,8 +58,18 @@ export function linkedModelFailure(error: unknown, selection: WorkspaceModelSele
     case 'model_unavailable':
     case 'choose_model':
       return `This connection cannot use ${model}. Select a model with API access or check the key’s model permissions.`;
-    case 'rate_limited':
-      return 'The provider rate limit was reached. Wait before sending again or choose a different connection.';
+    case 'rate_limited': {
+      if (limit?.kind === 'zero')
+        return `${model} has a zero API limit for this connection. Check the key’s project limits or choose another model.`;
+      if (limit?.kind === 'too_large')
+        return `This request exceeds the token limit for ${model}. Shorten the request or choose another model.`;
+      const kind = limit?.kind === 'tokens' ? 'token' : limit?.kind === 'requests' ? 'request' : 'rate';
+      const seconds = limit?.retryAfterSeconds;
+      const wait = seconds && Number.isInteger(seconds) && seconds > 0 && seconds <= 86400
+        ? `Wait at least ${seconds} ${seconds === 1 ? 'second' : 'seconds'} before retrying.`
+        : 'Try later or check the limits for the API project that owns this key.';
+      return `${model} reached a provider ${kind} limit (HTTP 429). ${wait}`;
+    }
     case 'invalid_request':
       return `The provider rejected the request to ${model}. Try a shorter question or select another text model.`;
     case 'provider_unavailable':

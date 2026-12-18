@@ -290,6 +290,7 @@ export default {
           freeOnly: true,
           mentorConfigured: !!env.AI,
           personalKeysConfigured: enabled(env),
+          modelLimitHints: true,
           freeModels: freeModels.map((item) => item.id),
         });
       }
@@ -333,7 +334,7 @@ export default {
       await owner(token, uid, id, req.headers.get('X-Firebase-AppCheck'));
       return send(await rpc(env, action, uid, id, body));
     } catch (e) {
-      if (e instanceof WorkspaceModelError) return send({ code: e.code, error: e.message }, e.statusCode);
+      if (e instanceof WorkspaceModelError) return send({ code: e.code, error: e.message, limit: e.limit }, e.statusCode);
       if (e instanceof Failure) return send({ code: e.code, error: e.message }, e.status);
       return send({ error: 'The workspace could not complete this request. Retry shortly.' }, 503);
     }

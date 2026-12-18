@@ -136,7 +136,8 @@ export function createWorkspaceMentorHandler(options: {
       const failure = error as { statusCode?: number; status?: number; code?: string; message?: string };
       const status = failure.statusCode ?? failure.status;
       if (error instanceof WorkspaceModelError || (typeof status === 'number' && status >= 400 && status < 500)) {
-        send(status ?? 503, { error: failure.message, code: failure.code ?? 'mentor_request_failed' });
+        send(status ?? 503, { error: failure.message, code: failure.code ?? 'mentor_request_failed',
+          limit: error instanceof WorkspaceModelError ? error.limit : undefined });
       } else if (failure.code === 'support_unavailable') {
         send(503, { error: failure.message, code: failure.code });
       } else {

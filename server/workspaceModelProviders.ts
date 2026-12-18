@@ -1,7 +1,27 @@
 import type { WorkspaceModel, WorkspaceModelUsage, PersonalProvider } from '../src/types/workspaceModels';
 
+// Only pass bounded, non-sensitive hints to the client. Provider error text
+// can include identifiers, credentials and user input.
+type RateLimit = { kind?: 'tokens' | 'requests' | 'too_large' | 'zero'; retryAfterSeconds?: number };
+
+function rateLimitHints(headers: Headers, error: { type?: unknown; message?: unknown } | undefined): RateLimit {
+  const message = typeof error?.message === 'string' ? error.message : '';
+  const limit: RateLimit = {};
+  if (/\blimit[: ]+0(?:\.0+)?(?:\s|,|$)/i.test(message)) limit.kind = 'zero';
+  else if (/request too large/i.test(message)) limit.kind = 'too_large';
+  else if (error?.type === 'tokens' || /tokens per (minute|day)|\bTP[MD]\b/i.test(message)) limit.kind = 'tokens';
+  else if (error?.type === 'requests' || /requests per (minute|day)|\bRP[MD]\b/i.test(message)) limit.kind = 'requests';
+  const ms = Number(headers.get('retry-after-ms'));
+  const delay = headers.get('retry-after')?.trim();
+  let seconds = ms > 0 ? ms / 1000 : Number(delay);
+  if (delay && Number.isNaN(seconds)) seconds = (Date.parse(delay) - Date.now()) / 1000;
+  if (seconds > 0 && seconds <= 86400 && limit.kind !== 'zero' && limit.kind !== 'too_large')
+    limit.retryAfterSeconds = Math.ceil(seconds);
+  return limit;
+}
+
 export class WorkspaceModelError extends Error {
-  constructor(public readonly code: string, message: string, public readonly statusCode: number) {
+  constructor(public readonly code: string, message: string, public readonly statusCode: number, public readonly limit?: RateLimit) {
     super(message);
     this.name = 'WorkspaceModelError';
   }
@@ -44,7 +64,10 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
     const data = await response.json().catch(() => null);
     if (response.ok && data) return data;
     const code = data?.error?.code || data?.error?.type;
-    const billingFailure = code === 'insufficient_quota' || code === 'billing_hard_limit_reached'
+    const billingFailure = [data?.error?.code, data?.error?.type].some(value =>
+      value === 'insufficient_quota' || value === 'billing_hard_limit_reached')
+      || (response.status === 429 && typeof data?.error?.message === 'string'
+        && /exceeded your current quota|insufficient credits|credit balance is too low/i.test(data.error.message))
       || (response.status === 400 && typeof data?.error?.message === 'string' && /credit balance is too low/i.test(data.error.message));
     if (billingFailure || response.status === 402)
       throw new WorkspaceModelError('quota_exceeded', 'This API account is out of quota. Check its billing or choose another connection.', 429);
@@ -55,7 +78,7 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
     if (response.status === 403 || response.status === 404 || code === 'model_not_found')
       throw new WorkspaceModelError('model_unavailable', 'This connection cannot use the selected model. Choose another model or reconnect.', 403);
     if (response.status === 429)
-      throw new WorkspaceModelError('rate_limited', 'The provider rate-limited this connection. Retry later or choose another model.', 429);
+      throw new WorkspaceModelError('rate_limited', 'The provider rate-limited this connection. Retry later or choose another model.', 429, rateLimitHints(response.headers, data?.error));
     if (response.status === 400)
       throw new WorkspaceModelError('invalid_request', 'The provider rejected this request. It may exceed the model context or use an unsupported model.', 400);
     throw new WorkspaceModelError('provider_unavailable', 'The model provider did not complete the request. Try again or choose another model.', 502);
