@@ -1,3 +1,5 @@
+import { checkFreeModels, checkSummary, type ModelCheck } from '../../services/freeModelChecks';
+import { copyTextSafely } from '../../utils/copyText';
 import { WorkspaceHealth } from '../WorkspaceHealth';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Cloud, KeyRound, LockKeyhole } from 'lucide-react';
@@ -42,6 +44,89 @@ const modelTips: Record<string, string> = {
   'granite-4-micro': 'Short, focused questions',
 };
 
+function FreeModelTest({ models }: { models: WorkspaceModelConnection['models'] }) {
+  const { user } = useAuth();
+  const current = useRef<AbortController | null>(null);
+  const [running, setRunning] = useState(false);
+  const [checks, setChecks] = useState<ModelCheck[]>([]);
+  const [status, setStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  useEffect(() => () => current.current?.abort(), []);
+  const start = async () => {
+    if (!user || current.current) return;
+    const controller = new AbortController();
+    current.current = controller;
+    setRunning(true);
+    setChecks([]);
+    setCopyStatus('');
+    try {
+      await checkFreeModels(user, models, controller.signal, setStatus, (check) =>
+        setChecks((prev) => [...prev, check]),
+      );
+    } catch {
+      setStatus('Could not complete the test. Please try again.');
+    } finally {
+      current.current = null;
+      setRunning(false);
+    }
+  };
+  const stop = () => {
+    current.current?.abort();
+    setStatus('Test stopped');
+  };
+  const passed = checks.filter((check) => check.outcome === 'Passed').length;
+  const summary = `${passed} of ${models.length} passed`;
+  const copy = async () => {
+    const report = [summary, ...checks.map(checkSummary)].join('\n\n');
+    setCopyStatus((await copyTextSafely(report)) ? 'Copied' : 'Select the results to copy manually.');
+  };
+  return (
+    <div className="space-y-3 rounded-2xl border border-ui-line bg-ui-panel p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex-1 min-w-[12rem]">
+          <p role="status" className="text-sm font-medium text-ui-ink">
+            {status ? `${status} · ${summary}` : 'Check live replies'}
+          </p>
+          <p className="mt-1 text-xs text-ui-muted">
+            {running
+              ? 'Keep this tab open. Free accounts allow four requests per minute.'
+              : 'One JavaScript question per model using the shared free allowance. About 1–2 minutes. No project data or personal keys.'}
+          </p>
+        </div>
+        <button type="button" className={buttonClass} onClick={running ? stop : start}>
+          {running ? 'Stop test' : 'Test free models'}
+        </button>
+      </div>
+      {!!checks.length && (
+        <ul className="divide-y divide-ui-line text-sm">
+          {checks.map((check) => (
+            <li key={check.id} className="py-2">
+              <div className="flex flex-wrap justify-between gap-1">
+                <strong className="text-ui-ink">{check.name}</strong>
+                <span className={check.outcome === 'Failed' ? 'text-ui-danger' : 'text-ui-accent'}>
+                  {check.outcome} · {check.seconds}s
+                </span>
+              </div>
+              <p className="my-1 text-xs text-ui-muted">{check.question}</p>
+              <p className="break-words text-ui-ink">{check.detail}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!running && !!checks.length && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={buttonClass} onClick={copy}>
+            Copy results
+          </button>
+          <span className="text-xs text-ui-muted" role="status">
+            {copyStatus}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FreeModels({ connection }: { connection: WorkspaceModelConnection }) {
   return (
     <section className="space-y-3">
@@ -74,9 +159,12 @@ function FreeModels({ connection }: { connection: WorkspaceModelConnection }) {
         ))}
       </div>
       <p className="text-xs leading-relaxed text-ui-muted">
-        Choose a model to open Tavo AI. The free daily allowance is shared. If it runs out, requests stop without
-        using your personal keys.
+        Choose a model to open Tavo AI. The free daily allowance is shared. If it runs out, requests stop
+        without using your personal keys.
       </p>
+      {connection.id === 'workers-free' && connection.models.length > 0 && (
+        <FreeModelTest models={connection.models} />
+      )}
     </section>
   );
 }
