@@ -19,8 +19,16 @@ export function askRunMentor(user: User | null, runId: string, selection: Worksp
   return mentorRequest<{ answer: string; selection: WorkspaceModelSelection }>(user, `/api/workspace/runs/${encodeURIComponent(runId)}/mentor`, { selection });
 }
 
-export function askProjectMentor(user: User | null, input: { selection: WorkspaceModelSelection; prompt: string; mode: string; imageDataUrl?: string }, signal?: AbortSignal) {
-  return mentorRequest<{ answer: string; selection: WorkspaceModelSelection }>(user, '/api/workspace/mentor', input, signal);
+export async function askProjectMentor(user: User | null, input: { selection: WorkspaceModelSelection; prompt: string; mode: string; imageDataUrl?: string }, signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(60_000);
+  const response = await mentorRequest<{ answer: string; selection: WorkspaceModelSelection }>(
+    user, '/api/workspace/mentor', input, signal ? AbortSignal.any([signal, deadline]) : deadline,
+  );
+  if (response?.selection?.connectionId !== input.selection.connectionId || response.selection.modelId !== input.selection.modelId)
+    throw Object.assign(new Error('Unexpected model selection.'), { code: 'selection_mismatch' });
+  if (typeof response.answer !== 'string' || !response.answer.trim())
+    throw Object.assign(new Error('The model returned no answer.'), { status: 502 });
+  return response;
 }
 
 export function shareWorkspaceRun(user: User | null, runId: string, report: string) {
@@ -32,7 +40,13 @@ export function linkedModelFailure(error: unknown, selection: WorkspaceModelSele
   const { code, status } = (error || {}) as { code?: string; status?: number };
   const free = selection.connectionId === 'workers-free';
   const model = selection.modelId;
+  if (error instanceof Error && error.name === 'TimeoutError')
+    return 'No reply within 60 seconds. The request may still finish. HeyTavo did not retry it.';
   switch (code) {
+    case 'selection_mismatch':
+      return 'The reply did not match the chosen model. Refresh Models before trying again.';
+    case 'vault_unavailable':
+      return 'HeyTavo cannot access saved connections right now. Try a free model or check back later.';
     case 'quota_exceeded':
       return `${model} has no remaining API quota on this connection. Check the provider’s API balance or choose a free model. Chat subscriptions do not include API credits.`;
     case 'credential_invalid':

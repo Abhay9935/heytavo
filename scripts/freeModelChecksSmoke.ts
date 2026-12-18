@@ -1,4 +1,4 @@
-import { linkedModelFailure } from '../src/services/workspaceMentor';
+import { askProjectMentor, linkedModelFailure } from '../src/services/workspaceMentor';
 import assert from 'node:assert/strict';
 import type { User } from 'firebase/auth';
 import { freeModels } from '../infra/free/modelVault';
@@ -84,4 +84,32 @@ for (const [status, code, expected] of [
   const message = linkedModelFailure({ code, status, message: 'private diagnostic' }, linked);
   assert.match(message, expected);
   assert.doesNotMatch(message, /private diagnostic/);
+}
+
+// A personal key may have catalog access without inference rights. Reject a
+// blank or mismatched response and never automatically retry a billable call.
+const input = { selection: linked, mode: 'normal', prompt: 'hello' };
+let attempts = 0;
+try {
+  const fixtures = [
+    Response.json({ selection: linked, answer: 'Hello' }),
+    Response.json({ selection: linked, answer: ' ' }),
+    Response.json({ selection: { ...linked, connectionId: 'another' }, answer: 'Hello' }),
+    Response.json({ selection: { ...linked, modelId: 'other' }, answer: 'Hello' }),
+    Response.json({ code: 'quota_exceeded', error: 'private diagnostic' }, { status: 429 }),
+  ];
+  globalThis.fetch = async (path, init) => {
+    assert.equal(path, '/api/workspace/mentor');
+    assert.deepEqual(JSON.parse(String(init?.body)), input);
+    assert.ok(init?.signal);
+    return fixtures[attempts++];
+  };
+  assert.equal((await askProjectMentor(user, input)).answer, 'Hello');
+  for (const reason of [/no usable text/, /did not match/, /did not match/, /API balance/]) {
+    await assert.rejects(askProjectMentor(user, input), (error: unknown) => reason.test(linkedModelFailure(error, linked)));
+  }
+  assert.equal(attempts, fixtures.length);
+  assert.match(linkedModelFailure(new DOMException('', 'TimeoutError'), linked), /did not retry/);
+} finally {
+  globalThis.fetch = realFetch;
 }

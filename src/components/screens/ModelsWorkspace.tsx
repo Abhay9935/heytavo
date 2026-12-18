@@ -1,3 +1,4 @@
+import { askProjectMentor, linkedModelFailure } from '../../services/workspaceMentor';
 import { checkFreeModels, checkSummary, type ModelCheck } from '../../services/freeModelChecks';
 import { copyTextSafely } from '../../utils/copyText';
 import { WorkspaceHealth } from '../WorkspaceHealth';
@@ -43,6 +44,68 @@ const modelTips: Record<string, string> = {
   'llama-4-scout': 'Explore a project plan',
   'granite-4-micro': 'Short, focused questions',
 };
+
+function PersonalModelTest({ connection, disabled, reload }: {
+  connection: WorkspaceModelConnection;
+  disabled: boolean;
+  reload: () => void;
+}) {
+  const { user } = useAuth();
+  const [modelId, setModelId] = useState('');
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function test() {
+    if (!user || disabled || request.current || !connection.models.some(model => model.id === modelId)) return;
+    const selection = { connectionId: connection.id, modelId };
+    const controller = new AbortController();
+    request.current = controller;
+    setRunning(true);
+    setResult(null);
+    const start = performance.now();
+    try {
+      // One explicit, potentially billable request. No chat, attachment or project context.
+      const { answer } = await askProjectMentor(user, {
+        selection, mode: 'normal', prompt: 'What does console.log(17 + 8) print in JavaScript? Reply with just the number.',
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      const time = ((performance.now() - start) / 1000).toFixed(1);
+      setResult({ success: true, message: `${modelId} replied in ${time}s · ${answer.trim().slice(0, 160)}` });
+      reload();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setResult({ success: false, message: linkedModelFailure(error, selection) });
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setRunning(false);
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-2 border-t border-ui-line pt-3 text-sm">
+      <label className="grid min-w-0 gap-1 text-ui-ink">
+        Test a model from {connectionName(connection)}
+        <select className={inputClass + ' min-w-0'} value={modelId} disabled={running || disabled}
+          onChange={event => { setModelId(event.target.value); setResult(null); }}>
+          <option value="" disabled>Choose a model</option>
+          {connection.models.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
+        </select>
+      </label>
+      <p className="text-xs leading-relaxed text-ui-muted">
+        Sends one math question using your API credits. Your project and chat stay private.
+      </p>
+      <button type="button" className={buttonClass + ' justify-self-start'} onClick={test}
+        disabled={running || disabled || !modelId}>{running ? 'Waiting for reply…' : 'Test reply'}</button>
+      {result && (
+        <p role="status" className={'break-words ' + (result.success ? 'text-ui-ink' : 'text-ui-danger')}>
+          {result.message}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function FreeModelTest({ models }: { models: WorkspaceModelConnection['models'] }) {
   const { user } = useAuth();
@@ -470,6 +533,14 @@ function ModelConnections() {
                 Get a key from {providerName(activeProvider)}
                 <ArrowUpRight size={14} aria-hidden="true" />
               </a>
+              {activeProvider === 'openai' && (
+                <p className="text-xs leading-relaxed text-ui-muted">
+                  In your OpenAI project, choose Create new secret key. For restricted keys, allow listing
+                  models and creating responses. Paste the key here, never in chat.{' '}
+                  <a className="text-ui-accent underline" target="_blank" rel="noopener noreferrer"
+                    href="https://platform.openai.com/settings/organization/billing/overview">Check API credits</a>
+                </p>
+              )}
               {free && (
                 <p className="flex items-start gap-2 text-xs leading-relaxed text-ui-muted">
                   <LockKeyhole size={15} className="mt-0.5 shrink-0" />
@@ -509,7 +580,7 @@ function ModelConnections() {
           <section className="overflow-hidden rounded-2xl border border-ui-line bg-ui-panel">
             <div className="border-b border-ui-line p-5">
               <h2 className="font-semibold text-ui-ink">Your connections</h2>
-              <p className="mt-1 text-xs text-ui-muted">A successful reply marks the model as used.</p>
+              <p className="mt-1 text-xs text-ui-muted">Connecting checks the model list. Test a reply to confirm access.</p>
             </div>
             {pending && (
               <p role="status" className="p-5 text-sm text-ui-muted">
@@ -595,6 +666,10 @@ function ModelConnections() {
                       Cancel
                     </button>
                   </div>
+                )}
+                {connection.status === 'connected' && connection.models.length > 0 && (
+                  <PersonalModelTest connection={connection} reload={reload}
+                    disabled={busy || pending || changing?.id === connection.id || confirm === connection.id} />
                 )}
                 {connection.models.length ? (
                   <details className="text-sm text-ui-muted">
