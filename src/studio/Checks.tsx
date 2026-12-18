@@ -3,9 +3,9 @@ import type { DraftFile } from './files';
 
 import { auth, appCheck } from '../firebase/config';
 import { getToken } from 'firebase/app-check';
-import { workspaceApiFetch } from '../services/workspaceTransport';
+import { hasHostedWorkspace, workspaceApiFetch } from '../services/workspaceTransport';
 
-export const hosted = Boolean(import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim());
+export const hosted = hasHostedWorkspace;
 
 export async function stageRequest(path: string, body?: unknown, signal?: AbortSignal) {
   const timeout = signal

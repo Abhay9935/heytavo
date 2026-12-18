@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
-import { workspaceApiFetch } from '../src/services/workspaceTransport';
+import { workspaceApiFetch, workspaceOriginFor } from '../src/services/workspaceTransport';
 
+const live = 'https://tavoworkbench.web.app';
+assert.equal(workspaceOriginFor(live, '  '), 'https://heytavo-workspace-aa38bab2ad9b.abhaykumar77549.workers.dev');
+assert.equal(workspaceOriginFor(live, ' https://api.example.org '), 'https://api.example.org');
+for (const site of [undefined, 'http://localhost:5173', 'https://devblueprint-ai-abk-1022.web.app',
+  'https://tavoworkbench--preview.web.app', live + '.example.org']) {
+  assert.equal(workspaceOriginFor(site), '');
+}
 const originalFetch = globalThis.fetch;
 const originalTimeout = AbortSignal.timeout;
 let deadline = new AbortController();

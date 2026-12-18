@@ -1,4 +1,13 @@
-const configuredOrigin = import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim();
+// Only the production site is allowed to use this Worker. Keep local and preview
+// builds on their own origins unless a deployment explicitly supplies an API.
+export function workspaceOriginFor(siteOrigin: string | undefined, override?: string) {
+  return override?.trim() || (siteOrigin === 'https://tavoworkbench.web.app'
+    ? 'https://heytavo-workspace-aa38bab2ad9b.abhaykumar77549.workers.dev'
+    : '');
+}
+
+const configuredOrigin = workspaceOriginFor(globalThis.location?.origin, import.meta.env?.VITE_WORKSPACE_API_ORIGIN);
+export const hasHostedWorkspace = Boolean(configuredOrigin);
 const READ_TIMEOUT_MS = 15_000;
 
 export class WorkspaceApiRouteError extends Error {
