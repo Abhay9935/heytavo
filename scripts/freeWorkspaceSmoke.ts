@@ -10,6 +10,14 @@ const project = 'devblueprint-ai-abk-1022';
 const now = Math.floor(Date.now() / 1000);
 const id = 'proj_' + randomUUID();
 const providerKey = 'sb_secret_' + randomUUID();
+const models = new Map([
+  ['llama-3.3-70b','@cf/meta/llama-3.3-70b-instruct-fp8-fast'],
+  ['qwen-coder-32b','@cf/qwen/qwen2.5-coder-32b-instruct'],
+  ['mistral-small-24b','@cf/mistralai/mistral-small-3.1-24b-instruct'],
+  ['llama-4-scout','@cf/meta/llama-4-scout-17b-16e-instruct'],
+  ['granite-4-micro','@cf/ibm-granite/granite-4.0-h-micro'],
+]);
+let requested = '';
 let calls = 0,
   dbCalls = 0;
 const env = {
@@ -18,7 +26,7 @@ const env = {
   SUPABASE_SECRET_KEY: providerKey,
   AI: {
     async run(name: string, opts: any) {
-      assert.equal(name, '@cf/meta/llama-3.3-70b-instruct-fp8-fast');
+      requested = name;
       assert(!JSON.stringify(opts).includes(providerKey));
       calls++;
       return { response: 'Review the form.' };
@@ -104,7 +112,7 @@ try {
   await call('models', undefined, 401, signed('owner', { aud: 'another' }));
   const list = await call('models');
   assert.equal(list.connections[0].provider, 'cloudflare');
-  await call('models', { provider: 'openai' }, 403);
+  await call('models', { provider: 'openai' }, 503);
   await call('runs/configuration', undefined, 501);
   await call('mentor', { selection: { connectionId: 'paid' } }, 400);
   const selection = { connectionId: 'workers-free', modelId: 'llama-3.3-70b' };
@@ -115,6 +123,17 @@ try {
     'Review the form.',
   );
   assert.equal(calls, 1);
+  assert.equal(requested, models.get(selection.modelId));
+  assert.deepEqual(health.freeModels, [...models.keys()]);
+  assert.equal(health.personalKeysConfigured, false);
+  if (!db) {
+    for (const [modelId, target] of models) {
+      await call('mentor', { selection: { ...selection, modelId }, prompt:'Review this route' });
+      assert.equal(requested,target);
+    }
+    await call('mentor', { selection:{ ...selection, modelId:'unlisted' },prompt:'Review' }, 400);
+    assert.equal(calls, 6);
+  }
   const route = 'studio/' + id + '/';
   const before = dbCalls;
   await call(route + 'list', {}, 404, signed('other'));

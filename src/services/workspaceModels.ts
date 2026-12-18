@@ -1,8 +1,8 @@
 import { auth } from '../firebase/config';
-import type { WorkspaceModelConnection, WorkspaceProvider } from '../types/workspaceModels';
+import type { WorkspaceModelConnection, PersonalProvider } from '../types/workspaceModels';
 import { workspaceApiFetch } from './workspaceTransport';
 
-export type { WorkspaceModelConnection, WorkspaceModelSelection, WorkspaceProvider } from '../types/workspaceModels';
+export type { WorkspaceModelConnection, WorkspaceModelSelection, WorkspaceProvider, PersonalProvider } from '../types/workspaceModels';
 
 export class WorkspaceModelsRequestError extends Error {
   constructor(message: string, public readonly code: string) {
@@ -45,7 +45,7 @@ export async function listWorkspaceConnections() {
   return connections;
 }
 
-export async function connectWorkspaceModel(input: { provider: WorkspaceProvider; label: string; apiKey: string }) {
+export async function connectWorkspaceModel(input: { provider: PersonalProvider; label: string; apiKey: string }) {
   return (await modelsRequest<{ connection: WorkspaceModelConnection }>(endpoint, 'POST', input)).connection;
 }
 

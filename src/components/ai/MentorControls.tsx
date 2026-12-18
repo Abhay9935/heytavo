@@ -57,7 +57,7 @@ export function MentorModelPicker({ source, model, select, busy, attached }: {
         <p>Other connections</p>
         <button type="button" className="mentor-choice" aria-label="Linked model" aria-pressed={source === 'linked'}
           onClick={() => choose('linked')}>
-          <Plug size={19} /><span>Linked model<small>Choose a model available in your workspace</small></span>
+          <Plug size={19} /><span>Linked model<small>Free Cloudflare models or your own API key</small></span>
           {source === 'linked' && <Check size={18} />}
         </button>
         <button type="button" className="mentor-choice" aria-label="On-device Mentor" aria-pressed={source === 'device'}

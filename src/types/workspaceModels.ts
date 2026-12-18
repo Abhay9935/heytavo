@@ -5,6 +5,15 @@ export const workspaceProviderLabels: Record<WorkspaceProvider, string> = {
   anthropic: 'Anthropic',
 };
 
+export const personalProviderLabels = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic · Claude',
+  deepseek: 'DeepSeek',
+  mistral: 'Mistral',
+  groq: 'Groq',
+};
+export type PersonalProvider = keyof typeof personalProviderLabels;
+
 export interface WorkspaceModelSelection {
   connectionId: string;
   modelId: string;
@@ -19,7 +28,8 @@ export interface WorkspaceModel {
 export interface WorkspaceModelConnection {
   id: string;
   label: string;
-  provider: WorkspaceProvider | 'cloudflare';
+  provider: PersonalProvider | 'cloudflare';
+  keyProviders?: PersonalProvider[];
   models: WorkspaceModel[];
   status: 'connected' | 'reconnect_required';
 }

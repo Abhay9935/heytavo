@@ -79,7 +79,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   });
   const [cloudMessages, setMessages] = useState<ChatMessage[]>([]);
   const [deviceMessages, setDeviceMessages] = useState<ChatMessage[]>([]);
-  const [provider, setProvider] = useState<MentorSource>('gemini');
+  const [initialFreeModel] = useState(() => new URLSearchParams(location.search).get('freeModel'));
+  const [provider, setProvider] = useState<MentorSource>(initialFreeModel ? 'linked' : 'gemini');
   const onDevice = provider === 'device';
   const linked = provider === 'linked';
   const [model, setModel] = useState<MentorModel>(() => {
@@ -107,7 +108,10 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   const [historyError, setHistoryError] = useState('');
   const [connectionError, setConnectionError] = useState(false);
 
-  const [selection, setSelection] = useState<WorkspaceModelSelection | null>(null);
+  const [selection, setSelection] = useState<WorkspaceModelSelection | null>(
+    initialFreeModel && initialFreeModel !== 'choose' ? {connectionId:'workers-free',modelId:initialFreeModel} : null
+  );
+  const [lastVerified, setLastVerified] = useState<WorkspaceModelSelection>();
   const [question, setQuestion] = useState('');
   const [unsent, setUnsent] = useState<UnsentDraft | null>(null);
   const [preview, setPreview] = useState('');
@@ -334,6 +338,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           conversation: messages.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 1200) })),
         }),
       });
+      setLastVerified(data.selection);
       const assistantMessage: ChatMessage = {
         role: 'assistant',
         text: data.answer,
@@ -464,7 +469,9 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   const limit = onDevice ? 4000 : linked ? 8000 : 30000;
   const tooLong = question.length > limit;
   const hasChat = messages.length > 0;
-  const textOnly = linked && selection?.connectionId === 'workers-free';
+  const freeModel = linked && selection?.connectionId === 'workers-free';
+  const personalKey = linked && selection?.connectionId.startsWith('byok-');
+  const textOnly = freeModel || personalKey;
   const ready = !(textOnly && imageDataUrl) && !pending && !tooLong && (!linked || !!selection) && (!!question.trim() || !!imageDataUrl);
   const failure = linked ? historyError : onDevice ? deviceError : geminiFailure;
   const modeOptions = [
@@ -586,7 +593,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           <button type="button" aria-label="Dismiss previous draft" onClick={() => setUnsent(null)}><X size={16} /></button>
         </div>}
         {linked && <div className="mentor-linked">
-          <WorkspaceModelPicker value={selection} onChange={setSelection} disabled={loading}
+          <WorkspaceModelPicker lastVerified={lastVerified} value={selection} onChange={setSelection} disabled={loading}
             missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
         </div>}
         {onDevice && <p className="mentor-device">Qwen2.5 Coder 0.5B · Text only. Your first message downloads about 670 MB from Hugging Face and HeyTavo unless cached.</p>}
@@ -654,7 +661,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan, enabled project memory and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
           </details> : onDevice
             ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
-            : textOnly ? 'Cloudflare receives your message and project context. Chat is saved to your account. Free daily limits apply.'
+            : personalKey ? 'Sending uses your provider’s API credits and shares your message, project context and recent linked chat with that provider. Chat is saved to your account.'
+            : freeModel ? 'Cloudflare receives your message and project context. Chat is saved to your account. Free daily limits apply.'
             : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}
         </div>
         {provider === 'gemini' && !!question.trim() && !loading &&

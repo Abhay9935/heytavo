@@ -1,4 +1,4 @@
-import type { WorkspaceModel, WorkspaceModelUsage, WorkspaceProvider } from '../src/types/workspaceModels';
+import type { WorkspaceModel, WorkspaceModelUsage, PersonalProvider } from '../src/types/workspaceModels';
 
 export class WorkspaceModelError extends Error {
   constructor(public readonly code: string, message: string, public readonly statusCode: number) {
@@ -20,9 +20,12 @@ export interface WorkspaceModelResponse {
 }
 
 export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
-  async function request(provider: WorkspaceProvider, key: string, path: string, body?: object) {
-    const base = provider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.anthropic.com/v1';
-    const headers: Record<string, string> = provider === 'openai'
+  async function request(provider: PersonalProvider, key: string, path: string, body?: object) {
+    const base = {
+      openai:'https://api.openai.com/v1', anthropic:'https://api.anthropic.com/v1',
+      deepseek:'https://api.deepseek.com', mistral:'https://api.mistral.ai/v1', groq:'https://api.groq.com/openai/v1',
+    }[provider];
+    const headers: Record<string, string> = provider !== 'anthropic'
       ? { Authorization: `Bearer ${key}` }
       : { 'x-api-key': key, 'anthropic-version': '2023-06-01' };
     if (body) headers['Content-Type'] = 'application/json';
@@ -32,7 +35,7 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
         method: body ? 'POST' : 'GET',
         headers,
         body: body ? JSON.stringify(body) : undefined,
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(45_000),
       });
     } catch {
@@ -58,27 +61,30 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
     throw new WorkspaceModelError('provider_unavailable', 'The model provider did not complete the request. Try again or choose another model.', 502);
   }
 
-  async function list(provider: WorkspaceProvider, key: string): Promise<WorkspaceModel[]> {
+  async function list(provider: PersonalProvider, key: string): Promise<WorkspaceModel[]> {
     const models = new Map<string, WorkspaceModel>();
     let after = '';
     for (let page = 0; page < 10; page += 1) {
-      const path = provider === 'openai' ? '/models' : `/models?limit=100${after ? `&after_id=${encodeURIComponent(after)}` : ''}`;
+      const path = provider !== 'anthropic' ? '/models' : `/models?limit=100${after ? `&after_id=${encodeURIComponent(after)}` : ''}`;
       const result = await request(provider, key, path);
       if (!Array.isArray(result.data))
         throw new WorkspaceModelError('provider_unavailable', 'The provider returned an invalid model catalog.', 502);
       for (const model of result.data) {
-        if (typeof model?.id !== 'string' || !/^[a-z0-9_.:-]{1,160}$/i.test(model.id)) continue;
+        if (typeof model?.id !== 'string' || !/^[a-z0-9_.:/-]{1,160}$/i.test(model.id)) continue;
         if (provider === 'openai' && (
-          !/^(gpt-4(?:\.[1-9]|o)|gpt-5|o[1-9]|codex|ft:gpt-)/i.test(model.id)
+          !/^(gpt-4(?:\.[1-9]|o)|gpt-[5-9]|o[1-9]|codex|ft:gpt-)/i.test(model.id)
           || /audio|realtime|transcribe|tts|search|image|deep-research|computer-use/i.test(model.id)
         )) continue;
+        if (provider === 'anthropic' && !model.id.startsWith('claude-')) continue;
+        if (provider === 'mistral' && model.capabilities?.completion_chat === false) continue;
+        if (model.active === false || /whisper|embed|moderation|guard|transcri|speech|tts|ocr|rerank|safeguard|audio|compound/i.test(model.id)) continue;
         models.set(model.id, {
           id: model.id,
           name: typeof model.display_name === 'string' ? model.display_name.slice(0, 160) : model.id,
           verified: false,
         });
       }
-      if (provider === 'openai' || !result.has_more) {
+      if (provider !== 'anthropic' || !result.has_more) {
         return [...models.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
       }
       if (typeof result.last_id !== 'string' || result.last_id === after) break;
@@ -87,7 +93,15 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
     throw new WorkspaceModelError('provider_unavailable', 'The full provider model catalog could not be loaded. Try again.', 502);
   }
 
-  async function invoke(provider: WorkspaceProvider, key: string, model: string, payload: WorkspaceModelRequest): Promise<WorkspaceModelResponse> {
+  async function invoke(provider: PersonalProvider, key: string, model: string, payload: WorkspaceModelRequest): Promise<WorkspaceModelResponse> {
+    if (provider !== 'openai' && provider !== 'anthropic') {
+      const result = await request(provider,key,'/chat/completions',{
+        model, messages:[{role:'system',content:payload.system},{role:'user',content:payload.prompt}],
+        max_tokens:payload.maxOutputTokens,
+      });
+      const text=result?.choices?.[0]?.message?.content;
+      return {text: typeof text === 'string' ? text : ''};
+    }
     const isOpenAI = provider === 'openai';
     const image = payload.imageDataUrl
       ? /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/]+={0,2})$/i.exec(payload.imageDataUrl)
