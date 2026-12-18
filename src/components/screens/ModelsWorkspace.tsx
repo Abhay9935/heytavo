@@ -17,7 +17,7 @@ import { WorkspaceApiRouteError } from '../../services/workspaceTransport';
 const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-lg border border-ui-line bg-ui-panel px-3 py-2 text-sm font-medium text-ui-ink hover:bg-ui-hover disabled:opacity-60';
 const inputClass = 'w-full rounded-lg border border-ui-line bg-ui-panel px-3 py-2 text-sm text-ui-ink';
 const providers = Object.keys(workspaceProviderLabels) as WorkspaceProvider[];
-const connectionName = (connection: WorkspaceModelConnection) => connection.label === workspaceProviderLabels[connection.provider]
+const connectionName = (connection: WorkspaceModelConnection) => connection.provider === 'cloudflare' || connection.label === workspaceProviderLabels[connection.provider]
   ? connection.label : `${connection.label} · ${workspaceProviderLabels[connection.provider]}`;
 
 function useConnections() {
@@ -88,7 +88,7 @@ export function WorkspaceModelPicker({ value, onChange, disabled = false, missin
           </optgroup>
         ))}
       </select>
-      {selected && <span className="text-xs text-ui-muted">API billing connection · {connectionName(selected)}</span>}
+      {selected && <span className="text-xs text-ui-muted">{selected.provider === 'cloudflare' ? 'Free daily allowance · Text only' : 'API billing connection'} · {connectionName(selected)}</span>}
       <div className="flex flex-wrap gap-x-3 text-xs">
         <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2">Manage connections</a>
         {error && <button type="button" onClick={reload} className="text-ui-accent underline">Retry loading</button>}
@@ -132,6 +132,19 @@ function ModelConnections() {
       setBusy(false);
     }
   };
+
+  const free = connections.find(item => item.provider === 'cloudflare');
+  if (free) return <section className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <h1 className="text-3xl font-semibold tracking-tight text-ui-ink">Models</h1>
+    <WorkspaceHealth />
+    <div className="rounded-2xl border border-ui-line bg-ui-panel p-5 space-y-3">
+      <p className="text-sm text-ui-muted">Cloudflare Workers AI · Free workspace</p>
+      <h2 className="text-xl font-semibold">{free.models[0]?.name}</h2>
+      <p>Open Tavo AI, choose Linked model and select this model for text questions. No API key or payment card is needed.</p>
+      <p className="text-sm text-ui-muted">Cloudflare processes your prompt and project context. The free daily allowance is shared across the workspace. Requests stop when the quota runs out.</p>
+      <a className={buttonClass} href="?screen=ai_copilot">Open Tavo AI</a>
+    </div>
+  </section>;
 
   const connect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

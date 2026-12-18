@@ -41,6 +41,7 @@ function DataStudio({ project }: { project: Project }) {
   const [status, setStatus] = useState('Connecting to staging…');
   const [path, setPath] = useState('');
   const [version, setVersion] = useState(0);
+  const [supabase, setSupabase] = useState(false);
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const preview = useRef<HTMLIFrameElement>(null);
@@ -97,6 +98,7 @@ function DataStudio({ project }: { project: Project }) {
       const values = form ? Object.fromEntries(new FormData(form)) : {};
       const data = await stageRequest(project.id + '/data', { operation, config, version, ...values });
       setAvailable(true);
+      setSupabase(data.storage === 'Supabase');
       if (data.config) {
         saved.current = data.config;
         change(data.config);
@@ -113,7 +115,11 @@ function DataStudio({ project }: { project: Project }) {
       if (!response.ok || health.database !== true || health.schema !== 1)
         throw new Error('Database check failed.');
       setStatus(
-        'Connected · SQLite schema 1 · preview revision ' + data.version + ' · public hosting off',
+        'Connected · ' +
+          (data.storage === 'Supabase' ? 'Supabase PostgreSQL' : 'SQLite schema 1') +
+          ' · preview revision ' +
+          data.version +
+          ' · public hosting off',
       );
     } catch (error) {
       setAvailable(false);
@@ -150,7 +156,9 @@ function DataStudio({ project }: { project: Project }) {
   return (
     <div className="workspace-tool mt-4">
       <section className="tool-card space-y-4">
-        <h3 className="font-bold text-xl">Request inbox · Node 24 + SQLite</h3>
+        <h3 className="font-bold text-xl">
+          Request inbox · {supabase ? 'Supabase PostgreSQL' : 'Node 24 + SQLite'}
+        </h3>
         <p className="text-sm text-ui-muted">
           A starter for one workflow. Visitors send a request. Staff sign in to review it. Managers can
           add reviewers. The rest of the blueprint stays planned. Use fictional data only.
@@ -169,7 +177,9 @@ function DataStudio({ project }: { project: Project }) {
             </label>
           ))}
           <details>
-            <summary>Review migration · schema.sql</summary>
+            <summary>
+              {supabase ? 'Export only · SQLite starter schema' : 'Review migration · schema.sql'}
+            </summary>
             <pre className="text-xs whitespace-pre-wrap break-words p-3">{schema}</pre>
           </details>
           <div className="tool-actions">
@@ -210,7 +220,10 @@ function DataStudio({ project }: { project: Project }) {
                 />
               </label>
               <label className="block">
-                <input required type="checkbox" /> Apply the reviewed migration to a new staging database
+                <input required type="checkbox" />{' '}
+                {supabase
+                  ? 'Create a private test inbox in Supabase'
+                  : 'Apply the reviewed migration to a new staging database'}
               </label>
             </>
           )}

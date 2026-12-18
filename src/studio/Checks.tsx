@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DraftFile } from './files';
 
-import { auth } from '../firebase/config';
+import { auth, appCheck } from '../firebase/config';
+import { getToken } from 'firebase/app-check';
 import { workspaceApiFetch } from '../services/workspaceTransport';
 
 export const hosted = Boolean(import.meta.env?.VITE_WORKSPACE_API_ORIGIN?.trim());
@@ -13,9 +14,14 @@ export async function stageRequest(path: string, body?: unknown, signal?: AbortS
   if (hosted) {
     if (!auth?.currentUser) throw new Error('Sign in and save this project to use the workspace.');
     const token = await auth.currentUser.getIdToken();
+    const appToken = appCheck ? (await getToken(appCheck).catch(() => null))?.token : undefined;
     const response = await workspaceApiFetch('/api/workspace/studio/' + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token,
+        ...(appToken && { 'X-Firebase-AppCheck': appToken }),
+      },
       body: JSON.stringify(body),
       cache: 'no-store',
       signal: timeout,
@@ -53,6 +59,18 @@ export function Checks({
   restore?: (files: DraftFile[]) => void;
 }) {
   const [message, show] = useState('');
+  const [free, setFree] = useState(false);
+  useEffect(() => {
+    if (!hosted) return;
+    const controller = new AbortController();
+    void workspaceApiFetch('/api/workspace/health', { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!controller.signal.aborted) setFree(data.freeOnly === true);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [busy, setBusy] = useState(false);
   const [versions, setVersions] = useState<string[]>([]);
   const source = useRef(files);
@@ -90,15 +108,23 @@ export function Checks({
     <details className="tool-card" open>
       <summary className="cursor-pointer font-bold">Staging · files and tests</summary>
       <p className="text-sm text-ui-muted my-2">
-        Send these files to{' '}
-        {hosted ? 'the workspace for this saved project' : 'your private staging server'}. Tests use Node
-        24 in an isolated container without network access. Add a .test.mjs file to run tests. Keep
-        secrets out of source files.
+        {free ? (
+          'Supabase stores the 10 newest checkpoints per saved project. Export files for local tests. Keep secrets out of source files.'
+        ) : (
+          <>
+            Send these files to{' '}
+            {hosted ? 'the workspace for this saved project' : 'your private staging server'}. Tests use
+            Node 24 in an isolated container without network access. Add a .test.mjs file to run tests.
+            Keep secrets out of source files.
+          </>
+        )}
       </p>
       <div className="tool-actions">
-        <button className="tool-button" disabled={busy} onClick={() => run('test')}>
-          Run checks
-        </button>
+        {!free && (
+          <button className="tool-button" disabled={busy} onClick={() => run('test')}>
+            Run checks
+          </button>
+        )}
         {restore && (
           <button className="tool-button" disabled={busy} onClick={() => run('save')}>
             Save checkpoint

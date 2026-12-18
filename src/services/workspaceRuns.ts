@@ -46,6 +46,7 @@ export async function workspaceRunRequest<T>(suffix: string, body?: unknown, sig
   });
   const result = await response.json().catch(() => null);
   if (!result) throw new Error('The workspace server returned invalid data. Try again shortly.');
+  if (response.status === 501 && result.code === 'guided_only') throw Object.assign(new Error(result.error), {name:'GuidedOnly'});
   if (!response.ok) throw new Error(result.error || 'The build workspace could not complete this request.');
   return result as T;
 }

@@ -464,7 +464,8 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
   const limit = onDevice ? 4000 : linked ? 8000 : 30000;
   const tooLong = question.length > limit;
   const hasChat = messages.length > 0;
-  const ready = !pending && !tooLong && (!linked || !!selection) && (!!question.trim() || !!imageDataUrl);
+  const textOnly = linked && selection?.connectionId === 'workers-free';
+  const ready = !(textOnly && imageDataUrl) && !pending && !tooLong && (!linked || !!selection) && (!!question.trim() || !!imageDataUrl);
   const failure = linked ? historyError : onDevice ? deviceError : geminiFailure;
   const modeOptions = [
     { id: 'guided', label: 'Guided', icon: GraduationCap, hint: 'Step-by-step explanations with checks' },
@@ -607,7 +608,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             onChange={event => { setQuestion(event.target.value); resetFeedback(); }}
             onPaste={event => {
               const file = event.clipboardData.files[0];
-              if (file && !onDevice && !loading) { event.preventDefault(); handleImage(file); }
+              if (file && !onDevice && !textOnly && !loading) { event.preventDefault(); handleImage(file); }
             }}
             onKeyDown={event => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !event.repeat) {
@@ -619,7 +620,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
             onChange={event => { handleImage(event.target.files?.[0]); event.target.value = ''; }} />
           <div className="mentor-toolbar">
-            {!onDevice && <button className="mentor-attach" type="button" aria-label="Attach screenshot" title="Attach screenshot · PNG, JPEG or WebP"
+            {!onDevice && !textOnly && <button className="mentor-attach" type="button" aria-label="Attach screenshot" title="Attach screenshot · PNG, JPEG or WebP"
               onClick={() => fileRef.current?.click()} disabled={loading || readingFile}>
               <Paperclip size={18} />
             </button>}
@@ -645,6 +646,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
                 </button>}
           </div>
         </form>
+        {textOnly && imageDataUrl && <p role="alert" className="mentor-alert">Remove your screenshot or choose Tavo AI to send an image.</p>}
         {tooLong && <p role="alert" className="mentor-alert">Remove {(question.length - limit).toLocaleString()} characters to send with this model.</p>}
         <div id="mentor-disclosure" className="mentor-privacy">
           {provider === 'gemini' ? <details>
@@ -652,6 +654,7 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             <p>Simple greetings stay on your device. For cloud replies, Tavo AI sends your message, attachment, project plan, enabled project memory and recent chat to Google. Leave out private data. Free usage limits apply. Your chat clears when you leave Mentor.</p>
           </details> : onDevice
             ? 'Your messages stay on this device. This chat clears when you leave Mentor.'
+            : textOnly ? 'Cloudflare receives your message and project context. Chat is saved to your account. Free daily limits apply.'
             : 'Your provider receives the message, attachment and project context. Linked conversations are saved to your account.'}
         </div>
         {provider === 'gemini' && !!question.trim() && !loading &&

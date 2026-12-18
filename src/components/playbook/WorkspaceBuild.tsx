@@ -171,7 +171,7 @@ export function WorkspaceBuild({ projectId, task, onComplete, onNavigate, ownerI
       </div>
       {loading && <p role="status">Loading the build workspace…</p>}
       {loadError && <div className="space-y-3">
-        <p role="status">{loadError instanceof WorkspaceApiRouteError
+        <p role="status">{loadError.name === 'GuidedOnly' ? loadError.message : loadError instanceof WorkspaceApiRouteError
           ? 'Automatic checks are offline here. Follow these steps in your editor and verify the result yourself.'
           : 'Automatic checks could not load. You can still work through this task in your editor.'}</p>
         <p>{task.goal}</p>

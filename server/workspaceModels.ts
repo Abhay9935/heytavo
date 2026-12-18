@@ -19,6 +19,7 @@ import {
 export { WorkspaceModelError } from './workspaceModelProviders';
 
 interface ConnectionRecord extends WorkspaceModelConnection {
+  provider: WorkspaceProvider;
   ownerId: string;
   revision: string;
   encryptedKey: string;

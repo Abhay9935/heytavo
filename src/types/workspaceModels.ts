@@ -19,7 +19,7 @@ export interface WorkspaceModel {
 export interface WorkspaceModelConnection {
   id: string;
   label: string;
-  provider: WorkspaceProvider;
+  provider: WorkspaceProvider | 'cloudflare';
   models: WorkspaceModel[];
   status: 'connected' | 'reconnect_required';
 }

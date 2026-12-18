@@ -4,8 +4,8 @@ import type { RunConfiguration } from '../src/services/workspaceRuns';
 
 export type WorkspaceEdit = { path: string; content: string };
 const shaPattern = /^[a-f0-9]{40}$/;
-const credential = /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|$)|\b(?:gh[pousr]_|github_pat_|sk-(?:proj-|ant-)?)\S{20,}|\bAIza[0-9A-Za-z_-]{35}\b/;
-export const redactRunText = (text: string) => text.replace(new RegExp(credential.source, 'g'), '[credential removed]');
+import { credential, redactRunText } from './redactRunText';
+export { redactRunText };
 export function safePath(path: unknown): path is string {
   return typeof path === 'string' && path.length <= 200 &&
     path.split('/').every(part => /^[\w-][\w.-]*$/.test(part) && !/^(node_modules|vendor|dist)$/i.test(part)) &&

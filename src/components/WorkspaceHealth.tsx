@@ -10,13 +10,19 @@ export function WorkspaceHealth() {
     void workspaceApiFetch('/api/workspace/health', { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         const data = await response.json();
+        if (response.status === 503 && data.error) {
+          if (!controller.signal.aborted) set(['Unavailable', data.error]);
+          return;
+        }
         if (!response.ok || data.service !== 'heytavo-workspace') throw new Error();
         if (!controller.signal.aborted)
           set([
             'Connected',
-            data.runnerConfigured
-              ? 'Runner configured. Run a check to test execution. Verify providers separately.'
-              : 'Automated checks unavailable. The host needs an isolated runner. Model access requires a separate test.',
+            data.freeOnly
+              ? 'Checkpoints and test inboxes use Supabase. Guided builds are available. Run code locally.'
+              : data.runnerConfigured
+                ? 'Runner configured. Run a check to test execution. Verify providers separately.'
+                : 'Automated checks unavailable. The host needs an isolated runner. Model access requires a separate test.',
           ]);
       })
       .catch((error) => {

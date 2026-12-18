@@ -36,7 +36,7 @@
     "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts",
     "test:landing": "tsx scripts/landingBrowser.ts",
     "studio": "tsx server/studio.ts",
-    "test:studio": "tsx scripts/studioSmoke.ts && tsx scripts/workspaceStudioSmoke.ts && node --test src/studio/records/records.test.mjs"
+    "test:studio": "tsx scripts/studioSmoke.ts && tsx scripts/workspaceStudioSmoke.ts && tsx scripts/freeWorkspaceSmoke.ts && node --test src/studio/records/records.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
