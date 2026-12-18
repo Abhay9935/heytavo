@@ -15,7 +15,7 @@ npx --yes wrangler@4.176.0 deploy --config infra/free/wrangler.jsonc --dry-run
 npx --yes wrangler@4.176.0 deploy --config infra/free/wrangler.jsonc --name YOUR_EXISTING_WORKER --keep-vars
 ```
 
-4. In a browser, open the new Worker URL followed by /api/workspace/health. Look for service heytavo-workspace, freeOnly true, studioConfigured true, mentorConfigured true, personalKeysConfigured true, five freeModels and runnerConfigured false. The legacy freeOnly flag describes the hosting and guided-build tier. It does not describe the cost of an individual user’s own provider API. Verify routing from a terminal with the following command, replacing the example origin.
+4. In a browser, open the new Worker URL followed by /api/workspace/health. Look for service heytavo-workspace, freeOnly true, studioConfigured true, mentorConfigured true, personalKeysConfigured true, seven freeModels and runnerConfigured false. The legacy freeOnly flag describes the hosting and guided-build tier. It does not describe the cost of an individual user’s own provider API. Verify routing from a terminal with the following command, replacing the example origin.
 
 ```sh
 node infra/free/verify.mjs https://heytavo-workspace.example.workers.dev

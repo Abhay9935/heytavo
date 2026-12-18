@@ -42,6 +42,8 @@ const modelTips: Record<string, string> = {
   'qwen-coder-32b': 'Write and debug code',
   'mistral-small-24b': 'Review a change',
   'llama-4-scout': 'Explore a project plan',
+  'gpt-oss-20b': 'Fast text replies · 10 GPT-OSS requests per day across both models',
+  'gpt-oss-120b': 'Reasoning · Shares the 10-request daily GPT-OSS limit (UTC)',
   'granite-4-micro': 'Short, focused questions',
 };
 

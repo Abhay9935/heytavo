@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { accountModels, freeModels, providers, ModelVault } from '../infra/free/modelVault';
 
 const stores = new Map<string, unknown>();
+const usages = new Map<string, { day: string; used: number }>();
 const env = {
   MODEL_VAULT_KEY: randomBytes(32).toString('hex'),
   MODEL_VAULT: {
@@ -13,6 +14,12 @@ const env = {
       const uid = String(id);
       const vault = new ModelVault({
         storage: {
+          async transaction(callback) {
+            return callback({
+              get: async () => usages.get(uid),
+              put: async (_, value) => { usages.set(uid, value); },
+            });
+          },
           async get() {
             return structuredClone(stores.get(uid)) as any;
           },
@@ -103,12 +110,17 @@ try {
     await alice.remove(next.id);
     assert.equal((await alice.list()).connections.length, 1);
   }
-  assert.equal(freeModels.length, 5);
   const alice = accountModels(env, 'alice');
+  assert.equal(freeModels.length, 7);
+  for (let i = 0; i < 10; i++) await alice.reserveOss();
+  await assert.rejects(alice.reserveOss(), /Daily GPT-OSS limit/);
+  await accountModels(env, 'bob').reserveOss();
+  usages.set('alice', { day: '2000-01-01', used: 10 });
+  await alice.reserveOss();
   await alice.verified('workers-free', freeModels[1].id);
   assert.deepEqual(
     (await alice.list()).connections[0].models.map((m) => m.verified),
-    [false, true, false, false, false],
+    [false, true, false, false, false, false, false],
   );
   console.log(
     'All five personal providers passed with fixtures. Encrypted storage, owner isolation, replacement, removal, billing errors and verification passed.',

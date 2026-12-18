@@ -16,6 +16,8 @@ const models = new Map([
   ['mistral-small-24b','@cf/mistralai/mistral-small-3.1-24b-instruct'],
   ['llama-4-scout','@cf/meta/llama-4-scout-17b-16e-instruct'],
   ['granite-4-micro','@cf/ibm-granite/granite-4.0-h-micro'],
+  ['gpt-oss-20b','@cf/openai/gpt-oss-20b'],
+  ['gpt-oss-120b','@cf/openai/gpt-oss-120b'],
 ]);
 let requested = '';
 let calls = 0,
@@ -24,6 +26,10 @@ const env = {
   SITE_ORIGIN: origin,
   SUPABASE_URL: 'https://test.supabase.co',
   SUPABASE_SECRET_KEY: providerKey,
+  MODEL_VAULT: {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => Response.json({ allowed: true }) }),
+  },
   AI: {
     async run(name: string, opts: any) {
       requested = name;
@@ -132,7 +138,7 @@ try {
       assert.equal(requested,target);
     }
     await call('mentor', { selection:{ ...selection, modelId:'unlisted' },prompt:'Review' }, 400);
-    assert.equal(calls, 6);
+    assert.equal(calls, 8);
   }
   const route = 'studio/' + id + '/';
   const before = dbCalls;

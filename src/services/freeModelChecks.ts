@@ -87,7 +87,7 @@ export async function checkFreeModels(
       } catch (error) {
         if (signal.aborted) return;
         const status = (error as { status?: number })?.status;
-        if (status === 429 && !retried) {
+        if (status === 429 && (error as { code?: string }).code !== 'daily_oss_limit' && !retried) {
           retried = true;
           used = 4;
           reset = Date.now() + 62_000;

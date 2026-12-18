@@ -9,7 +9,7 @@ type Env = VaultEnv & {
   SITE_ORIGIN: string;
   SUPABASE_URL: string;
   SUPABASE_SECRET_KEY: string;
-  AI: { run: (name: string, options: object) => Promise<{ response?: string }> };
+  AI: { run: (name: string, options: object) => Promise<{ response?: string; choices?: { message?: { content?: string } }[] }> };
 };
 type Payload = Record<string, any>;
 class Failure extends Error {
@@ -176,6 +176,7 @@ async function mentor(env: Env, uid: string, body: Payload) {
   const models = accountModels(env, uid);
   let answer: string;
   if (free) {
+    if (target!.target.startsWith('@cf/openai/')) await models.reserveOss();
     try {
       const result = await env.AI.run(target!.target, {
         max_tokens: 1000,
@@ -184,7 +185,7 @@ async function mentor(env: Env, uid: string, body: Payload) {
           { role: 'user', content: prompt },
         ],
       });
-      answer = result?.response?.trim() || '';
+      answer = (result?.response ?? result?.choices?.[0]?.message?.content ?? '').trim();
     } catch {
       throw new Failure(503, 'The free model is unavailable or out of quota. Try later or select Tavo AI.');
     }

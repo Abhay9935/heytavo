@@ -50,12 +50,12 @@ async function run(test: string) {
 try {
   assert.equal(await run('normal'), 1);
   assert.deepEqual(calls, models.map(m => m.id));
-  assert.equal(results.filter(r => r.outcome === 'Passed').length, 5);
-  assert.equal(new Set(results.map(r => r.question)).size, 5);
+  assert.equal(results.filter(r => r.outcome === 'Passed').length, models.length);
+  assert.equal(new Set(results.map(r => r.question)).size, models.length);
   assert.equal(await run('quota'), 2);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, models.length + 1);
   assert.equal(calls[0], calls[1]);
-  assert.equal(results.filter(r => r.outcome === 'Passed').length, 5);
+  assert.equal(results.filter(r => r.outcome === 'Passed').length, models.length);
   await run('failures');
   assert.deepEqual(results.map(r => r.outcome), ['Failed', 'Failed', 'Review answer', 'Failed', 'Failed']);
   assert.match(results[3].detail, /HTTP 503/);

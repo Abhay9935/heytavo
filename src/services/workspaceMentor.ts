@@ -58,6 +58,8 @@ export function linkedModelFailure(error: unknown, selection: WorkspaceModelSele
     case 'model_unavailable':
     case 'choose_model':
       return `This connection cannot use ${model}. Select a model with API access or check the key’s model permissions.`;
+    case 'daily_oss_limit':
+      return 'Your 10 daily GPT-OSS requests have been used. Try again after 00:00 UTC.';
     case 'rate_limited': {
       if (limit?.kind === 'zero')
         return `${model} has a zero API limit for this connection. Check the key’s project limits or choose another model.`;

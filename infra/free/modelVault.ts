@@ -17,16 +17,23 @@ export const freeModels = [
   },
   { id: 'llama-4-scout', name: 'Llama 4 Scout', target: '@cf/meta/llama-4-scout-17b-16e-instruct' },
   { id: 'granite-4-micro', name: 'Granite 4.0 Micro', target: '@cf/ibm-granite/granite-4.0-h-micro' },
+  { id: 'gpt-oss-20b', name: 'OpenAI GPT-OSS 20B', target: '@cf/openai/gpt-oss-20b' },
+  { id: 'gpt-oss-120b', name: 'OpenAI GPT-OSS 120B', target: '@cf/openai/gpt-oss-120b' },
 ];
 export const providers = Object.keys(personalProviderLabels) as PersonalProvider[];
 type Stored = WorkspaceModelConnection & { provider: PersonalProvider; sealed: string };
 type Account = { keys: Stored[]; verified: string[] };
 type Change =
+  | { action: 'reserve-oss' }
   | { action: 'list' }
   | { action: 'save'; record: Stored; previousId?: string }
   | { action: 'remove'; id: string }
   | { action: 'verified' | 'invalid'; id: string; model: string };
 type Storage = {
+  transaction<T>(callback: (tx: {
+    get(key: string): Promise<{ day: string; used: number } | undefined>;
+    put(key: string, value: { day: string; used: number }): Promise<void>;
+  }) => Promise<T>): Promise<T>;
   get(key: string): Promise<Account | undefined>;
   put(key: string, value: Account): Promise<void>;
 };
@@ -45,6 +52,17 @@ export class ModelVault {
   async fetch(request: Request) {
     const change: Change = await request.json();
     const storage = this.state.storage;
+    if (change.action === 'reserve-oss') {
+      const allowed = await storage.transaction(async tx => {
+        const day = new Date().toISOString().slice(0, 10);
+        const previous = await tx.get('oss-usage');
+        const used = previous?.day === day ? previous.used : 0;
+        if (used >= 10) return false;
+        await tx.put('oss-usage', { day, used: used + 1 });
+        return true;
+      });
+      return Response.json({ allowed });
+    }
     const account: Account = (await storage.get('connections')) ?? { keys: [], verified: [] };
     if (change.action === 'list') return Response.json(account);
     const done = () => Response.json({ ok: true });
@@ -216,5 +234,10 @@ export function accountModels(env: VaultEnv, uid: string) {
   async function verified(id: string, model: string) {
     if (enabled(env)) await update({ action: 'verified', id, model }).catch(() => {});
   }
-  return { list, connect, remove, invoke, verified };
+  async function reserveOss() {
+    const result = await update({ action: 'reserve-oss' });
+    if (result.allowed !== true)
+      throw new WorkspaceModelError('daily_oss_limit', 'Daily GPT-OSS limit reached (10 requests). Resets at 00:00 UTC.', 429);
+  }
+  return { list, connect, remove, invoke, verified, reserveOss };
 }

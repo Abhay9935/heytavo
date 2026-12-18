@@ -18,7 +18,7 @@ for (const feature of ['studioConfigured','freeOnly','mentorConfigured']) assert
 assert.equal(health.runnerConfigured,false);
 assert.equal(health.personalKeysConfigured,true,'Missing personal key vault');
 assert.equal(health.storage,'Supabase');
-assert.deepEqual(health.freeModels,['llama-3.3-70b','qwen-coder-32b','mistral-small-24b','llama-4-scout','granite-4-micro']);
+assert.deepEqual(health.freeModels,['llama-3.3-70b','qwen-coder-32b','mistral-small-24b','llama-4-scout','granite-4-micro','gpt-oss-20b','gpt-oss-120b']);
 await check('mentor',204,'OPTIONS');
 await check('models',401);
 await check('mentor',401,'POST');
