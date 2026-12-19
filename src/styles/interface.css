@@ -416,10 +416,9 @@ html[data-devmentor-theme="dark"] {
 
 .sign-in-grid {
   display: grid;
-  grid-template-columns: 44% 1fr;
+  grid-template-columns: 46% minmax(0, 1fr);
   overflow: hidden;
   margin: 0 auto;
-  max-width: 840px;
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
   box-shadow: var(--ui-shadow);
@@ -427,28 +426,37 @@ html[data-devmentor-theme="dark"] {
 }
 .sign-in-landscape {
   background: linear-gradient(#0c092a40, transparent), #0c092a url('/engineer/horizon-portrait.webp') center / cover;
-  padding: 42px 28px;
+  padding: clamp(42px, 7svh, 86px) 24px;
   text-align: center;
   color: white;
   font-weight: 700;
-  font-size: clamp(1.4rem, 2.5vw, 2.4rem);
+  font-size: clamp(1.5rem, 3.2vw, 3.25rem);
   line-height: 1.2;
   letter-spacing: -.05em;
 }
-.sign-in-form .google-login { border-radius: 12px; background: #fff; color: #231c30; }
+.sign-in-form .google-login {
+  min-height: clamp(3.5rem, 4.6vw, 4.25rem);
+  font-size: clamp(1rem, 1.25vw, 1.1875rem);
+  border-radius: 12px;
+  background: #fff;
+  color: #231c30;
+}
+.sign-in-form .google-login svg { width: 1.2em; height: 1.2em; }
+.sign-in-form > p:first-of-type { font-size: clamp(1rem, 1.3vw, 1.25rem); line-height: 1.55; }
+.sign-in-form .dm-logo { width: clamp(3rem, 4vw, 4.25rem); height: auto; aspect-ratio: 1; }
 .sign-in-form .google-login:hover { background: #ece8ff; }
 [data-public-page] main { isolation: isolate; }
 .spatial-app[data-public-page] {
   background: var(--ui-canvas);
 }
 .sign-in-form {
-  padding: clamp(24px, 4vw, 48px);
-  min-height: 26rem;
+  padding: clamp(30px, 5vw, 80px);
+  min-height: clamp(460px, min(71svh, 68vw), 800px);
   align-content: center;
 }
-.sign-in-form h1 { margin-top: 24px; font-size: clamp(26px, 3vw, 38px); line-height: 1.15; letter-spacing: -.05em; font-weight: 680; }
+.sign-in-form h1 { margin-top: 24px; font-size: clamp(1.75rem, 3.5vw, 3.25rem); line-height: 1.15; letter-spacing: -.05em; font-weight: 680; }
 @media (max-width: 767px) {
-  .sign-in-grid { max-width: 480px; grid-template-columns: 1fr; }
+  .sign-in-grid { max-width: 36rem; grid-template-columns: 1fr; }
   .sign-in-landscape { height: clamp(110px, 21svh, 190px); background: #0c092a url('/engineer/horizon.webp') center bottom / cover; padding: 0; }
   .sign-in-form { padding: 30px 22px; min-height: auto; }
   .sign-in-form .dm-logo, .sign-in-landscape > div { display: none; }

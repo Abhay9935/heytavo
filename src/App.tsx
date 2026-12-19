@@ -589,7 +589,7 @@ function AppContent() {
       {isStandaloneScreen ? (
         <main
           data-screen={currentScreen}
-          className={`flex-1 w-full ${currentScreen === 'login' ? 'mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6 lg:px-10' : ''}`}
+          className={`flex-1 w-full ${currentScreen === 'login' ? 'mx-auto max-w-[85rem] px-4 pt-4 pb-6 sm:px-6 lg:px-10' : ''}`}
         >
           {currentScreen === 'login' && (
             <PageNavigationBar
