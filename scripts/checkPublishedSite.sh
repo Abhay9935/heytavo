@@ -5,6 +5,9 @@ legacy_site='https://devblueprint-ai-abk-1022.web.app'
 workbench_site='https://tavoworkbench.web.app'
 deep_path='/?screen=project_overview&project=legacy-link-check'
 site="${HEY_TAVO_PUBLIC_SITE_URL:-$workbench_site/}"
+# The Actions variable value can pick up invisible characters during
+# copy-paste; strip them the same way publishedSite() does at build time.
+site=$(printf '%s' "$site" | perl -CSD -pe 's/[\x{00A0}\x{200B}-\x{200D}\x{202F}\x{2060}\x{FEFF}]//g; s/^\s+|\s+$//g')
 site="${site%/}"
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
