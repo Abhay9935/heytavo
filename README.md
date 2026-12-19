@@ -198,3 +198,7 @@ Potential next steps include broader automated browser/e2e coverage, production 
 This repository is intended to remain private unless its owner explicitly chooses a different distribution model. No open-source license is included by default.
 
 The production URL and transition steps are documented in the [HeyTavo hosting guide](docs/heytavo-domain.md).
+
+## Contributors
+
+HeyTavo is built by **Abhay Kumar** ([@Abhay9935](https://github.com/Abhay9935)), with help from **"Bhai"** — Abhay's Muse AI assistant (by Meta). Bhai contributes through pull requests under Abhay's direction, including SEO and Google indexing fixes, security hardening, and legal pages (Privacy Policy and Terms). Bhai is an AI assistant, not a separate GitHub account — the work lands here because Abhay reviews and approves it.
