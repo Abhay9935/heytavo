@@ -584,11 +584,6 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
             }}>Insert previous draft</button>
           <button type="button" aria-label="Dismiss previous draft" onClick={() => setUnsent(null)}><X size={16} /></button>
         </div>}
-        {linked && <div className="mentor-linked">
-          <WorkspaceModelPicker lastVerified={lastVerified} value={selection} onChange={next => { setSelection(next); setSendError(''); }}
-            offerFreeModel={!!sendError && !!personalKey} disabled={loading}
-            missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />
-        </div>}
         {onDevice && <p className="mentor-device">Qwen2.5 Coder 0.5B · Text only. Your first message downloads about 670 MB from Hugging Face and HeyTavo unless cached.</p>}
         <form className="mentor-compose" onSubmit={event => {
           event.preventDefault();
@@ -633,6 +628,10 @@ export const AICopilotScreen: React.FC<AICopilotScreenProps> = ({ project, onSav
                 setModel(next);
                 storage.setItem('heytavo_mentor_model', next);
               }} />
+            {linked && <WorkspaceModelPicker compact lastVerified={lastVerified} value={selection}
+              onChange={next => { setSelection(next); setSendError(''); }}
+              offerFreeModel={!!sendError && !!personalKey} disabled={loading}
+              missingRouteHint="Linked models are offline here. Choose Tavo AI to continue without a download." />}
             <span className="mentor-shortcut"><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
             {loading && !linked
               ? <button key="stop" className="mentor-send" type="button" title="Stop response" aria-label="Stop response"

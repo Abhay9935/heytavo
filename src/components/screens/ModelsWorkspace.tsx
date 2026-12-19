@@ -299,6 +299,7 @@ export function WorkspaceModelPicker({
   missingRouteHint,
   lastVerified,
   offerFreeModel,
+  compact = false,
 }: {
   value: WorkspaceModelSelection | null;
   onChange: (selection: WorkspaceModelSelection) => void;
@@ -306,6 +307,7 @@ export function WorkspaceModelPicker({
   missingRouteHint?: string;
   lastVerified?: WorkspaceModelSelection;
   offerFreeModel?: boolean;
+  compact?: boolean;
 }) {
   const id = useId();
   const { connections, pending, error, reload } = useConnections();
@@ -331,13 +333,13 @@ export function WorkspaceModelPicker({
     );
   }
   return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ui-ink">
+    <div className={compact ? 'mentor-model-select' : 'grid gap-1.5'}>
+      <label htmlFor={id} className={compact ? 'sr-only' : 'text-sm font-medium text-ui-ink'}>
         Model and API connection
       </label>
       <select
         id={id}
-        className={inputClass}
+        className={compact ? 'mentor-model-pill' : inputClass}
         disabled={disabled || pending || !usable.length}
         value={chosen}
         onChange={(event) => {
@@ -366,7 +368,7 @@ export function WorkspaceModelPicker({
           </optgroup>
         ))}
       </select>
-      {selected && (
+      {selected && !compact && (
         <span className="text-xs text-ui-muted">
           {selected.provider === 'cloudflare'
             ? 'Free daily allowance · Text only'
@@ -390,8 +392,9 @@ export function WorkspaceModelPicker({
             Switch to {alternative.name} for free
           </button>
         )}
-        <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2">
-          Manage connections
+        <a href="?screen=models" className="font-medium text-ui-accent underline underline-offset-2"
+          aria-label="Manage model connections">
+          {compact ? 'Manage' : 'Manage connections'}
         </a>
         {error && (
           <button type="button" onClick={reload} className="text-ui-accent underline">
