@@ -1,0 +1,30 @@
+<title>Good Measure · Coffee calculator</title>
+<header><strong><span>◒</span> Good Measure</strong><a href="https://tavoworkbench.web.app/?screen=vibe_workspace">Made in HeyTavo Studio ↗</a></header>
+<main>
+<section>
+<small>BREW GUIDE &nbsp; / &nbsp; 01</small>
+<h1>Better coffee,<br><em>by the gram.</em></h1>
+<p>Pick a method and a batch size. We’ll do the math.</p>
+<fieldset><legend>Brewing method</legend>
+<div class="methods"><button aria-pressed="true">Pour-over</button><button aria-pressed="false">French press</button><button aria-pressed="false">Cold brew</button></div>
+</fieldset>
+<div class="size"><label for="amount">Water</label><output id="volume" for="amount">500 ml</output></div>
+<input id="amount" type="range" min="100" max="1500" step="50" value="500"/>
+<div class="ends"><span>100 ml</span><span>1,500 ml</span></div>
+</section>
+<article aria-live="polite">
+<div class="tag"><small>YOUR RECIPE</small><b id="ratio"></b></div>
+<svg viewBox="0 0 320 216" aria-hidden="true">
+<ellipse cx="162" cy="191" rx="126" ry="14" fill="#cc773e"/>
+<path d="M63 91 Q76 192 159 192 T255 91Z" fill="#ffedcf" stroke="#342523" stroke-width="5"/>
+<path d="M251 105 C320 81 300 157 233 158 L243 136 C271 136 279 114 250 122Z" stroke="#342523" stroke-width="5" fill="#ffedcf"/>
+<ellipse cx="159" cy="90" rx="96" ry="26" fill="#ffedcf" stroke="#342523" stroke-width="5"/>
+<ellipse cx="159" cy="95" rx="81" ry="16" fill="#342523"/>
+<path d="M135 68 Q111 53 136 38 T137 9 M172 66 Q153 52 172 39 T172 15" stroke="#fff2dc" stroke-linecap="round" stroke-width="6" fill="none"/>
+<path d="M28 40v32m-16-16h32M254 20v26m-13-13h26" stroke="#342523" stroke-width="4"/>
+</svg>
+<div class="dose"><strong id="grams"></strong> g of coffee</div>
+<p id="guide"></p>
+</article>
+</main>
+<footer>One gram of water is approximately one millilitre. Adjust to taste.</footer>

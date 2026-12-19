@@ -60,6 +60,10 @@ const server = await createServer(mergeConfig(config.config, {
           throw Object.assign(new Error('private quota fixture'),{status:429});
       }
       export async function generateStudioSite(model,prompt){
+        if(prompt.startsWith('Return only a JSON object with one key')){
+          window.__AUDIT_STUDIO_CALLS__.push(model);
+          return {text:JSON.stringify({'index.html':'<h1>'+prompt.match(/Brew [0-9]+/)[0]+'</h1><p>Coffee</p>'})};
+        }
         checkStudioQuota(model);
         if(!prompt.includes('Audit Alpha'))throw Error('missing context');
         return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};

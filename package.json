@@ -10,7 +10,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "node node_modules/typescript/lib/tsc.js --noEmit",
     "validate:academy": "tsx scripts/validateAcademy.ts",
-    "build:client": "vite build",
+    "build:client": "vite build && tsx scripts/buildStudioDemo.ts",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "start": "NODE_ENV=production node server.js",
     "dev:server": "tsx server/index.ts",

@@ -16,3 +16,11 @@ Studio uses an explicit list of Firebase AI Logic models on Google AI's Spark fr
 ## Verification
 
 Run npm run lint, npm test, npm run build:client and npm run test:studio:browser with Chromium available. The browser test uses isolated accounts and AI fixtures. The API smoke tests simulate GitHub, including a competing update. These checks do not call live AI providers, create public repositories or verify provider accounts.
+
+### Checking the deployed Studio
+
+The [coffee calculator](https://tavoworkbench.web.app/studio-demo.html) is a reviewed example from `examples/brew`. The client build packages it with Studio’s normal three-file bundler. The release checks compare the published HTML on both Firebase sites with the build output. The browser audit exercises the calculator inside Studio, captures the export using a simulated GitHub API, and opens the standalone page at desktop and mobile widths.
+
+For a live provider check, sign in, select a project and open [Studio model checks](https://tavoworkbench.web.app/?screen=vibe_workspace&checkModels=1). Expand **Check 10 free models**. Confirm the projects are on Firebase Spark and Workers Free before starting. Each request asks for a tiny page with a unique heading. The check validates the returned file structure and content without executing it, changing the project, or using fallback. Keep Build open until completion. The checker waits between Worker batches to respect the shared request window.
+
+To reproduce the controlled ten-route test locally, run `VITE_WORKSPACE_API_ORIGIN=https://studio-worker.invalid npm run test:studio:browser`. The test intercepts provider requests. It covers fallback, exhaustion and individual selection independently of real provider availability.

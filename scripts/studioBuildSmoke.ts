@@ -69,3 +69,10 @@ try {
   globalThis.fetch = original;
 }
 console.log('Studio build, isolated preview policy, GitHub publication and conflict checks passed.');
+const fenced = '```json\n' + JSON.stringify({ 'index.html': '<main>Demo</main>' }) + '\n```';
+assert.equal(
+  read(proposal('Here is the site.\n' + fenced + '\nCheck the preview.', []), 'index.html'),
+  '<main>Demo</main>',
+);
+assert.throws(() => proposal(fenced + '\n' + fenced, []));
+assert.throws(() => proposal(fenced.slice(0, -3), []));

@@ -38,3 +38,11 @@ fetch_brand_page "$legacy_site$deep_path" "$tmp_dir/legacy.html" "$expected_entr
 curl --silent --show-error --fail --location --max-time 15 "$site/manifest.webmanifest" | grep -q '"name": "HeyTavo"'
 curl --silent --show-error --fail --location --max-time 15 "$site/favicon.svg" | grep -q 'aria-label="HeyTavo"'
 printf 'Verified the HeyTavo manifest and favicon over HTTPS.\n'
+
+# A SPA fallback also returns 200. Compare the actual Studio export byte-for-byte.
+fetch_brand_page "$workbench_site/?screen=vibe_workspace" "$tmp_dir/studio.html" "$expected_entry"
+for origin in "$workbench_site" "$legacy_site"; do
+  curl --silent --show-error --fail --max-time 20 "$origin/studio-demo.html" -o "$tmp_dir/demo.html"
+  cmp dist/studio-demo.html "$tmp_dir/demo.html"
+  printf '::notice title=Verified Studio export::%s/studio-demo.html matches the tested bundle\n' "$origin"
+done

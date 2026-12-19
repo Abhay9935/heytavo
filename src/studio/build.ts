@@ -34,10 +34,12 @@ export function mergeFiles(files: DraftFile[], patch: DraftFile[]) {
 }
 
 export function proposal(answer: string, files: DraftFile[]) {
-  const json = answer
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
+  // Some chat models surround one fenced JSON payload with explanation.
+  // Reject incomplete and ambiguous responses instead of combining blocks.
+  const fence = '```';
+  const parts = answer.trim().startsWith('{') ? [answer] : answer.split(fence);
+  if (parts.length !== 1 && parts.length !== 3) throw Error('Unexpected response blocks');
+  const json = parts.length === 3 ? parts[1].trim().replace(/^json\s*/i, '') : answer.trim();
   const data = JSON.parse(json);
   if (!data || Array.isArray(data) || Object.keys(data).some((k) => !entries.some((n) => k === n)))
     throw Error('Unexpected file');

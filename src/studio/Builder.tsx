@@ -11,6 +11,7 @@ import { validFiles, type DraftFile } from './files';
 import { bundle, check, entries, mergeFiles, proposal, read, sensitive } from './build';
 import { github } from './publish';
 import { hosted, stageRequest } from './Checks';
+import { ModelChecks } from './ModelChecks';
 import './builder.css';
 
 type Props = {
@@ -424,6 +425,9 @@ export function Builder({ model, pick, project, files, storageKey, commit, run, 
             plan, recent requests and three site files are shared with the models used
             {allowWorker ? ' through Google or Cloudflare.' : ' through Google.'}
           </p>
+          {user && new URLSearchParams(location.search).get('checkModels') === '1' && (
+            <ModelChecks user={user} hosted={allowWorker} />
+          )}
         </>
       )}
       {panel === 'Terminal' && (

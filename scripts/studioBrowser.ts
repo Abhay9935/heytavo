@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { entries, bundle, unpack } from '../src/studio/build';
 import type { Page } from 'playwright-core';
 
 export async function studioBrowser(page: Page, base: string) {
@@ -14,7 +16,13 @@ export async function studioBrowser(page: Page, base: string) {
   const workerCalls: unknown[] = [];
   let exhausted = true;
   await page.route('**/api/workspace/mentor', (route) => {
-    const { selection } = route.request().postDataJSON();
+    const { selection, prompt } = route.request().postDataJSON();
+    if (prompt.startsWith('Return only a JSON object with one key')) {
+      assert.ok(!prompt.includes('Audit Alpha'));
+      workerCalls.push(selection);
+      const markup = '<h1>' + prompt.match(/Brew [0-9]+/)[0] + '</h1><p>Coffee</p>';
+      return route.fulfill({ json: { selection, answer: JSON.stringify({ 'index.html': markup }) } });
+    }
     workerCalls.push(selection);
     return route.fulfill(
       exhausted
@@ -104,5 +112,71 @@ export async function studioBrowser(page: Page, base: string) {
   await page.locator('header select').selectOption('audit-beta');
   await page.waitForFunction(() => location.search.includes('audit-beta'));
   assert.notEqual(await editor.inputValue(), original);
+  await page.goto(base + '/?screen=vibe_workspace&project=audit-alpha&checkModels=1');
+  const sources = await Promise.all(
+    entries.map(async (name) => ({
+      name,
+      language: name.split('.')[1],
+      content: await readFile('examples/brew/' + name, 'utf8'),
+    })),
+  );
+  for (const f of sources) {
+    await button(f.name).click();
+    await page.getByLabel('Edit ' + f.name, { exact: true }).fill(f.content);
+  }
+  await frame.getByText('31.3', { exact: true }).waitFor();
+  await frame.getByRole('button', { name: 'French press' }).click();
+  assert.equal(await frame.locator('#grams').innerText(), '33.3');
+  await frame.getByRole('button', { name: 'Cold brew' }).click();
+  await frame.getByRole('slider').press('ArrowRight');
+  assert.equal(await frame.locator('#grams').innerText(), '68.8');
+  let exported = '';
+  await page.route('https://api.github.com/**', (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'PUT') {
+      exported = Buffer.from(req.postDataJSON().content, 'base64').toString();
+      return route.fulfill({ json: { content: { sha: 'sample' } } });
+    }
+    if (req.method() === 'POST') return route.fulfill({ status: 201, json: {} });
+    if (path.endsWith('/fixture/demo'))
+      return route.fulfill({ json: { default_branch: 'main', private: false } });
+    return route.fulfill({ status: 404, json: {} });
+  });
+  await page.locator('.ht-builder').getByRole('button', { name: 'Deploy', exact: true }).click();
+  await page.getByLabel('GitHub repository').fill('fixture/demo');
+  await page.getByLabel('GitHub token').fill('fixture-only');
+  page.once('dialog', (dialog) => dialog.accept());
+  await button('Publish site').click();
+  await page.getByText(/Committed. Check Pages/).waitFor();
+  assert.equal(exported, bundle(sources));
+  assert.equal(bundle(unpack(exported)), exported);
+  const demo = await page.context().newPage();
+  await demo.setContent(exported);
+  await demo.screenshot({ path: '/tmp/brew-desktop.png' });
+  await demo.setViewportSize({ width: 360, height: 800 });
+  await demo.getByRole('button', { name: 'Cold brew' }).click();
+  await demo.getByRole('slider').press('End');
+  assert.equal(await demo.locator('#grams').innerText(), '187.5');
+  assert.ok(await demo.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await demo.screenshot({ path: '/tmp/brew-mobile.png', fullPage: true });
+  await demo.close();
+  await page.locator('.ht-builder').getByRole('button', { name: 'Build', exact: true }).click();
+  workerCalls.length = 0;
+  await page.getByText(/^Check [0-9]+ free models$/).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await button('Run live checks').click();
+  await page.getByText('Checks complete', { exact: true }).waitFor({ timeout: 85000 });
+  assert.equal(
+    await page.locator('.ht-builder li').filter({ hasText: 'Valid sample export' }).count(),
+    options.length,
+  );
+  assert.equal(new Set(await calls()).size, 3);
+  assert.equal(new Set(workerCalls.map((s) => JSON.stringify(s))).size, options.length - 3);
+  console.log(
+    'Verified sample site and',
+    options.length,
+    'individual model routes with controlled responses.',
+  );
   console.log('Studio browser workflow passed');
 }
