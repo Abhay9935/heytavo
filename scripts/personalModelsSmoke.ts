@@ -38,6 +38,7 @@ const supported = {
   deepseek: ['https://api.deepseek.com', 'deepseek-chat', 'chat/completions'],
   groq: ['https://api.groq.com/openai/v1', 'openai/gpt-oss-20b', 'chat/completions'],
   mistral: ['https://api.mistral.ai/v1', 'mistral-small-latest', 'chat/completions'],
+  openrouter: ['https://openrouter.ai/api/v1', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'chat/completions'],
 };
 const original = globalThis.fetch;
 const secret = () => randomBytes(28).toString('hex');

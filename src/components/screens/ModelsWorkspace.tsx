@@ -1,10 +1,9 @@
-import '../../styles/workspace-tools.css';
 import { askProjectMentor, linkedModelFailure } from '../../services/workspaceMentor';
 import { checkFreeModels, checkSummary, type ModelCheck } from '../../services/freeModelChecks';
 import { copyTextSafely } from '../../utils/copyText';
 import { WorkspaceHealth } from '../WorkspaceHealth';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Cloud, KeyRound, LockKeyhole } from 'lucide-react';
+import { ArrowUpRight, Check, Cloud, KeyRound, LockKeyhole } from 'lucide-react';
 import { useAuth } from '../../firebase/authContext';
 import {
   connectWorkspaceModel,
@@ -37,6 +36,7 @@ const providerKeyPages: Record<PersonalProvider, string> = {
   mistral: 'https://console.mistral.ai/api-keys/',
   deepseek: 'https://platform.deepseek.com/api_keys',
   groq: 'https://console.groq.com/keys',
+  openrouter: 'https://openrouter.ai/settings/keys',
 };
 const modelTips: Record<string, string> = {
   'llama-3.3-70b': 'Architecture and trade-offs',
@@ -217,15 +217,31 @@ function FreeModels({ connection }: { connection: WorkspaceModelConnection }) {
         </h2>
         <span className="text-xs text-ui-muted">Cloudflare Workers AI · Text only</span>
       </div>
-      <p className="text-sm text-ui-body">The free daily allowance is shared. If it runs out, requests stop without using your personal keys.</p>
-      <div className="model-list">
-        <div className="model-labels"><span>Model</span><span>Best for</span><span>Last use</span><span>Action</span></div>
-        {connection.models.map(m => <a key={m.id} href={`?screen=ai_copilot&freeModel=${encodeURIComponent(m.id)}`}>
-          <strong>{m.name}</strong><span>{modelTips[m.id] || 'Ask Tavo AI'}</span>
-          <span>{m.verified ? 'Used successfully' : 'No verified use'}</span>
-          <span className="flex items-center text-ui-accent">Open Tavo AI <ArrowUpRight size={16} /></span>
-        </a>)}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {connection.models.map((m) => (
+          <a
+            key={m.id}
+            href={`?screen=ai_copilot&freeModel=${encodeURIComponent(m.id)}`}
+            className="group flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-ui-line bg-ui-panel p-4 hover:border-ui-accent focus-visible:outline-ui-accent"
+          >
+            <div>
+              <h3 className="font-semibold text-ui-ink">{m.name}</h3>
+              <p className="mt-1 text-sm text-ui-muted">{modelTips[m.id] || 'Ask Tavo AI'}</p>
+              {m.verified && (
+                <span className="mt-2 inline-flex items-center gap-1 text-xs text-ui-accent">
+                  <Check size={13} />
+                  Used successfully
+                </span>
+              )}
+            </div>
+            <ArrowUpRight size={16} className="shrink-0 text-ui-accent" aria-hidden="true" />
+          </a>
+        ))}
       </div>
+      <p className="text-xs leading-relaxed text-ui-muted">
+        Choose a model to open Tavo AI. The free daily allowance is shared. If it runs out, requests stop
+        without using your personal keys.
+      </p>
       {connection.id === 'workers-free' && connection.models.length > 0 && (
         <FreeModelTest models={connection.models} />
       )}
@@ -404,8 +420,6 @@ export function ModelsWorkspace() {
 
 function ModelConnections() {
   const { connections, error, pending, reload } = useConnections();
-  const [section, setSection] = useState<'free' | 'api'>('free');
-  const [adding, setAdding] = useState(false);
   const [provider, setProvider] = useState<PersonalProvider>('openai');
   const [changing, setChanging] = useState<WorkspaceModelConnection | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -422,7 +436,6 @@ function ModelConnections() {
       await work();
       setChanging(null);
       setConfirm(null);
-      setAdding(false);
       setNotice(success);
       reload();
     } catch (cause) {
@@ -433,8 +446,7 @@ function ModelConnections() {
   };
 
   const free = connections.find((item) => item.provider === 'cloudflare');
-  const personal = connections.filter((c) => c.provider !== 'cloudflare')
-    .sort((a,b) => Number(b.status === 'connected') - Number(a.status === 'connected'));
+  const personal = connections.filter((c) => c.provider !== 'cloudflare');
   const choices = free
     ? (free.keyProviders ?? []).filter((p) => Object.hasOwn(personalProviderLabels, p))
     : providers;
@@ -468,13 +480,7 @@ function ModelConnections() {
         </p>
       </header>
       <WorkspaceHealth />
-      <div className="tool-options" role="group" aria-label="Model source">
-        <button disabled={busy} aria-pressed={section === 'free'} onClick={() => {setSection('free'); setAdding(false); setChanging(null); setConfirm(null); setFailure('');}}>Free models</button>
-        <button disabled={busy} aria-pressed={section === 'api'} onClick={() => setSection('api')}>API connections</button>
-      </div>
-      {section === 'free' && (free ? <FreeModels connection={free} /> :
-        <p role="status">{pending ? 'Loading free models…' : error?.message || 'No free models available.'}
-          {!pending && <button className={buttonClass} onClick={reload}>Retry</button>}</p>)}
+      {free && <FreeModels connection={free} />}
       {free && !choices.length && (
         <p role="status" className="rounded-xl border border-ui-line p-4 text-sm text-ui-muted">
           Personal API keys are unavailable on this workspace. You can still use the free models above.
@@ -493,10 +499,9 @@ function ModelConnections() {
           {failure}
         </p>
       )}
-      {section === 'api' && (!free || choices.length > 0 || personal.length > 0) && (
-        <div className="flex flex-col gap-4">
-          {canConnect && !adding && !changing && <button className={buttonClass} onClick={() => setAdding(true)}>Connect an API account</button>}
-          {canConnect && (adding || changing) && (
+      {(!free || choices.length > 0) && (
+        <div className={!canConnect ? 'grid gap-5' : 'grid items-start gap-5 lg:grid-cols-2'}>
+          {canConnect && (
             <form onSubmit={connect} className="grid gap-4 rounded-2xl border border-ui-line bg-ui-panel p-5">
               <h2 className="flex items-center gap-2 font-semibold text-ui-ink">
                 <KeyRound size={17} aria-hidden="true" />
@@ -555,6 +560,13 @@ function ModelConnections() {
                 Get a key from {providerName(activeProvider)}
                 <ArrowUpRight size={14} aria-hidden="true" />
               </a>
+              {activeProvider === 'openrouter' && (
+                <p className="text-xs leading-relaxed text-ui-muted">
+                  OpenRouter is connected for its free models only, such as NVIDIA Nemotron 3 Ultra (Free)
+                  and GLM 5.3 (Free) when available. Free models allow 50 requests a day (1,000 after buying
+                  $10 of credits) and can be slow at peak times. Paste the key here, never in chat.
+                </p>
+              )}
               {activeProvider === 'openai' && (
                 <p className="text-xs leading-relaxed text-ui-muted">
                   In your OpenAI project, choose Create new secret key. For restricted keys, allow listing
@@ -582,7 +594,7 @@ function ModelConnections() {
                 >
                   {busy ? 'Saving…' : changing ? 'Replace API key' : 'Connect'}
                 </button>
-                {(adding || changing) && (
+                {changing && (
                   <button
                     type="button"
                     disabled={busy}
@@ -590,7 +602,6 @@ function ModelConnections() {
                     onClick={() => {
                       if (secretInput.current) secretInput.current.value = '';
                       setChanging(null);
-                      setAdding(false);
                       setFailure('');
                     }}
                   >
@@ -651,7 +662,6 @@ function ModelConnections() {
                         setChanging(connection);
                         setConfirm(null);
                         setNotice('');
-                        setAdding(false);
                         setFailure('');
                         requestAnimationFrame(() => secretInput.current?.focus());
                       }}
