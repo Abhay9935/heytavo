@@ -58,6 +58,8 @@ export function LandingScreen({ onNavigate }: { onNavigate: (screen: ScreenId) =
     </section>
     <footer className="engineer-footer engineer-wrap">
       <DevMentorLogo variant="full" size="sm" />
+      <a href="/privacy" onClick={(event) => { event.preventDefault(); navigate('privacy'); }}>Privacy Policy</a>
+      <a href="/terms" onClick={(event) => { event.preventDefault(); navigate('terms'); }}>Terms of Service</a>
       <a href="#top">Back to top <ArrowUp size={15} aria-hidden="true" /></a>
       <button type="button" onClick={open}>Open workspace</button>
     </footer>

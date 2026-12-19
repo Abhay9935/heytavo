@@ -4,8 +4,20 @@ import { resolveScreenId, type CanonicalScreenId } from './screenRegistry';
 import { storage } from '../utils/browserStorage';
 
 const depth = () => Number.isSafeInteger(history.state?.devmentorDepth) ? Math.max(0, history.state.devmentorDepth) : 0;
+// Legal pages live at clean shareable URLs (/privacy, /terms); every other
+// screen keeps the existing ?screen=... form at the root path.
+const legalPaths: Partial<Record<CanonicalScreenId, string>> = { privacy: '/privacy', terms: '/terms' };
+const screenFromPath = (): CanonicalScreenId | null => {
+  const path = location.pathname.replace(/\/+$/, '');
+  if (path === '/privacy') return 'privacy';
+  if (path === '/terms') return 'terms';
+  return null;
+};
 const updateScreenUrl = (url: URL, screen: CanonicalScreenId) => {
-  url.searchParams.set('screen', screen);
+  const legalPath = legalPaths[screen];
+  url.pathname = legalPath ?? '/';
+  if (legalPath) url.searchParams.delete('screen');
+  else url.searchParams.set('screen', screen);
   if (screen !== 'ai_copilot' && screen !== 'login') url.searchParams.delete('freeModel');
   if (screen !== 'build_guide' && screen !== 'login') url.searchParams.delete('build');
   for (const key of ['q', 'difficulty', 'topic', 'language', 'status', 'page', 'problem', 'course', 'lesson']) {
@@ -15,7 +27,8 @@ const updateScreenUrl = (url: URL, screen: CanonicalScreenId) => {
 
 const initialScreen = () => {
   const params = new URLSearchParams(location.search);
-  return resolveScreenId(params.has('screen') ? params.get('screen') : storage.getItem('devmentor_current_screen')) || 'landing';
+  if (params.has('screen')) return resolveScreenId(params.get('screen')) || 'landing';
+  return screenFromPath() || resolveScreenId(storage.getItem('devmentor_current_screen')) || 'landing';
 };
 
 export function useScreenNavigation() {
@@ -27,7 +40,7 @@ export function useScreenNavigation() {
     updateScreenUrl(url, initialScreen());
     history.replaceState({ ...history.state, devmentorDepth: depth() }, '', url);
     const onPop = () => {
-      updateScreen(resolveScreenId(new URLSearchParams(location.search).get('screen')) || 'landing');
+      updateScreen(resolveScreenId(new URLSearchParams(location.search).get('screen')) || screenFromPath() || 'landing');
       setDepth(depth());
     };
     window.addEventListener('popstate', onPop);
@@ -38,7 +51,7 @@ export function useScreenNavigation() {
     const target = resolveScreenId(screen);
     if (!target) return;
     const url = new URL(location.href);
-    if (!replace && resolveScreenId(url.searchParams.get('screen')) === target) return;
+    if (!replace && (resolveScreenId(url.searchParams.get('screen')) === target || screenFromPath() === target)) return;
     if (target !== 'login' && !(replace && (target === 'create_project' || target === 'build_guide')) && !(target === 'project_overview' || target === 'architecture_spec' || target === 'roadmap' || target === 'ai_copilot')) {
       url.searchParams.delete('project');
       url.searchParams.delete('item');

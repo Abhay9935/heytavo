@@ -50,6 +50,8 @@ const FeatureBuilderScreen = lazyRoute(() => import('../components/screens/Featu
 const VibeWorkspaceScreen = lazyRoute(() => import('../components/screens/VibeWorkspaceScreen').then((m) => ({ default: m.VibeWorkspaceScreen })));
 const NotificationsScreen = lazyRoute(() => import('../components/screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen })));
 const WhatsNewScreen = lazyRoute(() => import('../components/screens/WhatsNewScreen').then((m) => ({ default: m.WhatsNewScreen })));
+const PrivacyPolicyScreen = lazyRoute(() => import('../components/screens/LegalScreen').then((m) => ({ default: m.PrivacyPolicyScreen })));
+const TermsOfServiceScreen = lazyRoute(() => import('../components/screens/LegalScreen').then((m) => ({ default: m.TermsOfServiceScreen })));
 
 // Legacy URLs are normalized at the navigation boundary, never rendered as extra screens.
 export const screenAliases = {
@@ -98,6 +100,8 @@ export const screenRegistry = {
   vibe_workspace: { component: VibeWorkspaceScreen, title: 'HeyTavo Studio', parent: 'projects', requiresProject: true, public: false },
   notifications: { component: NotificationsScreen, title: 'Notifications', parent: 'dashboard', requiresProject: false, public: false },
   whats_new: { component: WhatsNewScreen, title: "What's New", parent: 'notifications', requiresProject: false, public: false },
+  privacy: { component: PrivacyPolicyScreen, title: 'Privacy Policy', parent: 'landing', requiresProject: false, public: true },
+  terms: { component: TermsOfServiceScreen, title: 'Terms of Service', parent: 'landing', requiresProject: false, public: true },
 } satisfies Record<CanonicalScreenId, { component: React.ElementType; title: string; parent: ScreenId; requiresProject: boolean; public: boolean }>;
 
 export function resolveScreenId(value: unknown): CanonicalScreenId | null {

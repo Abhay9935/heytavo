@@ -369,5 +369,7 @@ export type ScreenId =
   | 'feature_builder'
   | 'vibe_workspace'
   | 'notifications'
-  | 'whats_new';
+  | 'whats_new'
+  | 'privacy'
+  | 'terms';
 

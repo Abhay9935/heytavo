@@ -60,6 +60,13 @@ export function LoginScreen({ redirectNotice }: LoginScreenProps) {
           )}
         </button>
 
+        <p className="mt-4 text-center text-xs leading-relaxed text-ui-muted">
+          By signing in, you agree to our{' '}
+          <a href="/terms" className="text-ui-accent underline underline-offset-2 hover:opacity-80">Terms of Service</a>
+          {' '}and{' '}
+          <a href="/privacy" className="text-ui-accent underline underline-offset-2 hover:opacity-80">Privacy Policy</a>.
+        </p>
+
         {!isConfigured && (
           <p className="mt-5 p-3.5 bg-ui-accent-tint text-ui-body rounded-xl flex items-start gap-2.5 text-xs leading-relaxed">
             <Key className="size-4 shrink-0 text-ui-accent" aria-hidden="true" />
