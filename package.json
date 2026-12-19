@@ -36,7 +36,8 @@
     "test:practice": "tsx scripts/practiceIntegrationsSmoke.ts",
     "test:landing": "tsx scripts/landingBrowser.ts",
     "studio": "tsx server/studio.ts",
-    "test:studio": "tsx scripts/studioSmoke.ts && tsx scripts/workspaceStudioSmoke.ts && tsx scripts/freeWorkspaceSmoke.ts && tsx scripts/personalModelsSmoke.ts && tsx scripts/freeModelChecksSmoke.ts && node --test src/studio/records/records.test.mjs"
+    "test:studio:browser": "AUDIT_STUDIO_ONLY=1 tsx scripts/browserAudit.ts",
+    "test:studio": "tsx scripts/studioBuildSmoke.ts && tsx scripts/studioSmoke.ts && tsx scripts/workspaceStudioSmoke.ts && tsx scripts/freeWorkspaceSmoke.ts && tsx scripts/personalModelsSmoke.ts && tsx scripts/freeModelChecksSmoke.ts && node --test src/studio/records/records.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

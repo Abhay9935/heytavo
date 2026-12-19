@@ -53,6 +53,10 @@ const server = await createServer(mergeConfig(config.config, {
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      export async function generateStudioSite(model,prompt){
+        if(!prompt.includes('Audit Alpha'))throw Error('missing context');
+        return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};
+      }
       export async function askCloudMentor(request){
         window.__AUDIT_MENTOR_COUNT__ = (window.__AUDIT_MENTOR_COUNT__ || 0) + 1;
         window.__AUDIT_HISTORY_SIZE__ = request.conversation?.length;
@@ -274,7 +278,22 @@ async function auditPagesPlanner() {
 }
 
 try {
-  if (process.env.AUDIT_PAGES_ONLY === '1') {
+  if (process.env.AUDIT_STUDIO_ONLY === '1') {
+    const context = await browser.newContext({viewport:{width:1440,height:960}});
+    await context.addInitScript(projects=>{if(window.top===window.self)Object.assign(window,{__AUDIT_PROJECTS__:projects})},fixtures);
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror',e=>errors.push(e.message));
+    try {
+      const {studioBrowser}=await import('./studioBrowser');
+      await studioBrowser(page,base);
+      assert.deepEqual(errors,[]);
+    } catch(e) {
+      await page.screenshot({path:'/tmp/studio-fail.png'});
+      console.log((await page.locator('main').innerText()).slice(0,1200));
+      throw e;
+    } finally {await context.close()}
+  } else if (process.env.AUDIT_PAGES_ONLY === '1') {
     await auditPagesPlanner();
   } else if (process.env.AUDIT_WORKSPACE_LOOP_ONLY === '1') {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

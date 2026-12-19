@@ -551,7 +551,7 @@ function AppContent() {
       case 'feature_builder':
         return <FeatureBuilderScreen project={activeProject} onUpdateProject={handleUpdateActiveProject} onNavigate={navigateTo} />;
       case 'vibe_workspace':
-        return <VibeWorkspaceScreen project={activeProject} />;
+        return <VibeWorkspaceScreen project={activeProject} save={handleUpdateActiveProject} />;
       case 'notifications':
         return <NotificationsScreen onNavigate={navigateTo} />;
       case 'whats_new':

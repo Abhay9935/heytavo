@@ -316,7 +316,7 @@ export default function Studio({ project }: { project: Project }) {
           aria-pressed={tab === 'editor'}
           onClick={() => select(tab === 'editor' ? '' : 'editor')}
         >
-          Open file editor
+          Open HeyTavo Studio
         </button>
         <button
           className="tool-button"

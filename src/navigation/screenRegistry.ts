@@ -95,7 +95,7 @@ export const screenRegistry = {
   project_doctor: { component: ProjectDoctorScreen, title: 'Project Doctor', parent: 'projects', requiresProject: true, public: false },
   error_center: { component: ErrorCenterScreen, title: 'Error Center', parent: 'projects', requiresProject: false, public: false },
   feature_builder: { component: FeatureBuilderScreen, title: 'Feature Builder', parent: 'projects', requiresProject: true, public: false },
-  vibe_workspace: { component: VibeWorkspaceScreen, title: 'Local Draft Files', parent: 'projects', requiresProject: true, public: false },
+  vibe_workspace: { component: VibeWorkspaceScreen, title: 'HeyTavo Studio', parent: 'projects', requiresProject: true, public: false },
   notifications: { component: NotificationsScreen, title: 'Notifications', parent: 'dashboard', requiresProject: false, public: false },
   whats_new: { component: WhatsNewScreen, title: "What's New", parent: 'notifications', requiresProject: false, public: false },
 } satisfies Record<CanonicalScreenId, { component: React.ElementType; title: string; parent: ScreenId; requiresProject: boolean; public: boolean }>;
