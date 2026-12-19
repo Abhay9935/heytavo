@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Beaker, History, Plus, Sparkles } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import type { Project, ScreenId } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { storage } from '../../utils/browserStorage';

@@ -232,6 +232,7 @@ export const ProjectDoctorScreen: React.FC<{ project: Project; onNavigate: (scre
     'Below 80': scored.filter((d) => d.score < 80).sort((a, b) => a.score - b.score),
     Unscored: dimensions.filter((d) => d.score === null),
   };
+  const priority = groups['Below 80'][0] ?? groups.Unscored[0];
   const [filter, setFilter] = React.useState<keyof typeof groups>('All areas');
   return (
     <div className="workspace-tool">
@@ -257,6 +258,11 @@ export const ProjectDoctorScreen: React.FC<{ project: Project; onNavigate: (scre
           </span>
         </div>
       </header>
+      {priority && <section className="border-l-2 border-ui-accent pl-4">
+        <h2 className="font-semibold">{priority.score === null ? 'Missing evidence' : 'Lowest coverage'} · {priority.name}</h2>
+        <p className="my-2 text-sm text-ui-body">{priority.evidence[0]}</p>
+        <button className="tool-button" onClick={() => onNavigate(priority.screen)}>Review {priority.name}</button>
+      </section>}
       <ProjectPulse project={project} view="doctor" />
       <div className="tool-actions">
         <div className="tool-options" role="group" aria-label="Filter project checks">

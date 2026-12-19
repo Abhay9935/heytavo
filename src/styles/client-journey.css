@@ -34,7 +34,7 @@
 .journey-card :is(button,a), .journey-nav :is(a,button), .journey-technical > summary { cursor:pointer; }
 .journey-card a { color:var(--ui-accent); }
 .journey-actions, .journey-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.journey-nav { padding:6px; gap:4px; border-radius:14px; }
+.journey-nav { padding:6px; gap:4px; border-radius: var(--ui-radius); }
 .journey-actions { margin-top:16px; }
 .journey-actions span { font-size:.78rem; color:var(--ui-muted); }
 .journey-nav :is(button,a), .journey-actions a, .journey-card button:not(.journey-summary), .journey-dialog button {
@@ -85,7 +85,7 @@
 .journey-kicker svg, .journey-audience svg { flex:none; }
 .journey-progress, .journey-audience {
   padding:16px 18px;
-  border-radius:14px;
+  border-radius: var(--ui-radius);
   background:color-mix(in srgb,var(--ui-inset) 72%,transparent);
   border:1px solid var(--ui-line);
   flex:0 0 clamp(230px,30%,340px);
@@ -114,7 +114,7 @@
 .journey-list + h2 { margin-top:24px; }
 .journey-list > li {
   display:flex; flex-direction:column; padding:18px; border:1px solid var(--ui-line);
-  border-radius:14px; background:var(--ui-inset); scroll-margin-top:calc(var(--app-bar-height) + 12px);
+  border-radius: var(--ui-radius); background:var(--ui-inset); scroll-margin-top:calc(var(--app-bar-height) + 12px);
 }
 .journey-list .journey-actions { margin-top:auto; padding-top:12px; }
 .journey-list .journey-actions span:first-child { flex-basis:100%; color:var(--ui-muted); }
@@ -152,7 +152,7 @@
 .journey-technical > summary { padding:18px 22px; font-weight:680; color:var(--ui-ink); }
 .journey-technical > summary::marker { color:var(--ui-accent); }
 .journey-technical > :not(summary) { padding:16px; min-width:0; }
-.journey-dialog { position:fixed; margin:auto; width:min(95vw,540px); padding:24px; border:1px solid var(--ui-line-strong); border-radius:18px; color:var(--ui-body); background:var(--ui-panel); }
+.journey-dialog { position:fixed; margin:auto; width:min(95vw,540px); padding:24px; border:1px solid var(--ui-line-strong); border-radius: var(--ui-radius); color:var(--ui-body); background:var(--ui-panel); }
 .journey-dialog::backdrop { background:#050410b0; backdrop-filter:blur(5px); }
 @container (max-width:840px) {
   .journey-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }

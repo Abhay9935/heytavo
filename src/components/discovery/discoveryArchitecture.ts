@@ -1,7 +1,6 @@
 import type {
   ApiEndpoint,
   Blueprint,
-  DbField,
   DbTable,
   RoadmapPhase,
   SecurityGuideline,

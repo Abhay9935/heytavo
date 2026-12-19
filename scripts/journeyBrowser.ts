@@ -42,7 +42,7 @@ export async function runJourneyChecks(page: Page, base: string) {
   page.setDefaultTimeout(12_000);
   await page.addInitScript(() => { Reflect.set(window, '__AUDIT_INTAKE_PROVIDER__', true); });
   await page.goto(`${base}/?screen=landing`);
-  await page.locator('.engineer-copy').getByRole('button', { name: 'Plan my project' }).click();
+  await page.locator('.engineer-copy').getByRole('button', { name: 'Start a project' }).click();
   await page.getByText('What would you like to build?', { exact: true }).waitFor();
   await page.evaluate(() => sessionStorage.setItem('__audit_intake_retry', 'once'));
   await answer(page, 'I want students to book a demo class.');

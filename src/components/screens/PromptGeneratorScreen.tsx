@@ -103,7 +103,7 @@ export function PromptGeneratorScreen({ project }: { project: Project }) {
   return <div className="min-w-0 w-full max-w-7xl mx-auto pt-4 pb-14 space-y-5">
     <header>
       <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-ui-ink"><TerminalSquare className="size-5 text-ui-accent" /> Prompt Studio</h2>
-      <p className="mt-1 text-sm text-ui-muted">Build a prompt from your blueprint instantly. You can refine the draft with Tavo AI before saving.</p>
+      <p className="mt-1 text-sm text-ui-muted">{project.title} · {selectedTask?.title || tasks[task]}</p>
     </header>
     {error && <div role="alert" className="rounded-xl border border-ui-warning/25 p-3 text-xs text-ui-warning">{error}{' '}
       <button className="underline" onClick={() => { setError(''); setLoadAttempt(value => value + 1); }}>Retry loading prompts</button>

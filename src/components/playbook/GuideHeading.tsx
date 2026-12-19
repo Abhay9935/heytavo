@@ -1,4 +1,3 @@
-import SpotlightCard from "../bits/SpotlightCard";
 import type { ReactNode } from "react";
 import {
   Blocks, BookOpen, BrainCircuit, Cable, Database, Fingerprint, FlaskConical,
@@ -36,12 +35,7 @@ export function GuideHeading({
   const Heading = embedded ? "h3" : "h1";
   return (
     <header className="product-header">
-      <SpotlightCard
-        className="product-hero"
-        spotlightColor={color}
-        intensity={0.13}
-        style={{ "--module-color": color } as React.CSSProperties}
-      >
+      <div className="product-hero" style={{ "--module-color": color } as React.CSSProperties}>
         <div className="product-intro">
           <div className="product-heading">
             <span className="product-mark" aria-hidden="true"><Icon size={26} /></span>
@@ -53,7 +47,7 @@ export function GuideHeading({
           {children}
         </div>
         {aside}
-      </SpotlightCard>
+      </div>
     </header>
   );
 }

@@ -1,3 +1,4 @@
+import { reviewScreens } from './designReview';
 import { checkPagesPlanner } from './pagesPlannerBrowser';
 import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
 import {runImplementationGuideChecks} from './implementationGuideBrowser';
@@ -291,7 +292,7 @@ try {
       await context.close();
     }
   } else {
-  const onlyFlows = process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1';
+  const onlyFlows = process.env.AUDIT_DESIGN_ONLY === '1' || process.env.AUDIT_FEATURE_ONLY==='1' || process.env.AUDIT_GUIDE_ONLY==='1' || process.env.AUDIT_ONLY_FLOWS === '1' || process.env.AUDIT_PRODUCT_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1';
   const productOnly = process.env.AUDIT_PRODUCT_ONLY === '1';
   if (!onlyFlows) await auditPagesPlanner();
   const ids = onlyFlows ? [] : Object.keys(screenRegistry) as CanonicalScreenId[];
@@ -321,6 +322,12 @@ try {
     });
     await context.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//, (route) => route.fulfill({ body: '' }));
     const page = await context.newPage(); watch(page);
+    if (process.env.AUDIT_DESIGN_ONLY === '1') {
+      await reviewScreens(page, base, ready);
+      assert.deepEqual(errors, []);
+      await context.close();
+      break;
+    }
     if(process.env.AUDIT_FEATURE_ONLY==='1'){try{await runFeatureWorkspaceChecks(page,base);}catch(error){await page.screenshot({path:'.debug/feature-workspace/failure.png',fullPage:true});await writeFile('.debug/feature-workspace/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if(process.env.AUDIT_GUIDE_ONLY==='1'){try{await runImplementationGuideChecks(page,base);}catch(error){await page.screenshot({path:'.debug/implementation-guide/failure.png',fullPage:true});await writeFile('.debug/implementation-guide/failure.txt',await page.locator('body').innerText());throw error;}await context.close();continue;}
     if (process.env.AUDIT_JOURNEY_ONLY === '1') {
@@ -344,7 +351,7 @@ try {
       await page.goto(`${base}/?screen=${id}`, { waitUntil: 'domcontentloaded' });
       await ready(page, id === 'login' ? 'dashboard' : id);
       if (mode === 'empty' && id === 'error_center') assert.equal(await page.evaluate(() => Reflect.get(window, '__AUDIT_PROJECT_STATE_READ__') ?? null), null, 'Global Error Center must not request project state without a selected project');
-      const widths = mode === 'populated' ? [1920, 1440, 1280, 1024, 768, 430, 390, 360] : [1440];
+      const widths = mode === 'populated' ? [1920, 1440, 1280, 1024, 768, 430, 390, 360, 320] : [1440];
       for (const width of widths) {
         await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
         const overflow = await page.evaluate(() => {
@@ -450,7 +457,7 @@ try {
       await page.evaluate(() => Object.assign(window, { __AUDIT_BLUEPRINT_MODE__: 'success' }));
 
       await page.goto(`${base}/?screen=dashboard`); await ready(page, 'dashboard');
-      await page.getByRole('button', { name: 'Open workspace' }).click(); await ready(page, 'project_overview');
+      await page.getByRole('button', { name: 'Resume project' }).click(); await ready(page, 'project_overview');
       await page.getByRole('button', { name: 'Search HeyTavo', exact: true }).click();
       await page.getByRole('textbox', { name: 'Search HeyTavo' }).fill('Audit Beta');
       await page.getByRole('button', { name: /Audit Beta.*Workspace/ }).click();
@@ -504,7 +511,7 @@ try {
     }
     await context.close();
   }
-  if (process.env.AUDIT_JOURNEY_ONLY === '1') process.exitCode = 0;
+  if (process.env.AUDIT_DESIGN_ONLY === '1' || process.env.AUDIT_JOURNEY_ONLY === '1') process.exitCode = 0;
   else {
   // Sign-in destination restoration and storage restrictions are tested separately.
   const context = await browser.newContext();
@@ -548,7 +555,7 @@ try {
   const guestPage = await guest.newPage(); watch(guestPage);
   await runLandingChecks(guestPage, base);
   await guestPage.goto(`${base}/?screen=landing`); await ready(guestPage, 'landing');
-  await guestPage.locator('.engineer-nav').getByRole('button', { name: 'Open workspace', exact: true }).click();
+  await guestPage.locator('.engineer-nav').getByRole('button', { name: 'Sign in', exact: true }).click();
   await ready(guestPage, 'login');
   assert.equal(await guestPage.evaluate(() => sessionStorage.getItem('devmentor_post_login_screen')), 'dashboard');
   await guestPage.getByRole('button', { name: /Google/ }).click();
@@ -585,7 +592,7 @@ try {
   assert.deepEqual(errors, [], 'Unexpected browser errors');
   await mkdir('.debug', { recursive: true });
   await writeFile(onlyFlows ? '.debug/workspace-interactions.json' : '.debug/application-audit.json', JSON.stringify({ testedAt: new Date().toISOString(), screens: ids.length, results, errors, note: 'Authentication, project persistence, AI responses, and fonts use controlled test doubles. Live Firebase/Google sign-in and Gemini require external configuration.' }, null, 2));
-  console.log(`Browser audit passed: ${onlyFlows ? 'focused interaction checks' : `${ids.length} screens, 3 project-data modes, 8 viewport widths`}, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
+  console.log(`Browser audit passed: ${onlyFlows ? 'focused interaction checks' : `${ids.length} screens, 3 project-data modes, 9 viewport widths`}, all sidebar destinations, history/refresh, project switching, save failures, feature acceptance, permanent deletion/refresh/offline recovery, Lab comparisons/history/actions, Error Center persistence, QA/release persistence, modal keyboard access, sign-in destinations and restricted storage. Live cloud credentials were not used.`);
   }
   }
 } finally {

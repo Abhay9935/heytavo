@@ -1,3 +1,6 @@
+import { newDiscovery } from '../src/components/discovery/discoveryEngine';
+import { projectFromDiscovery } from '../src/components/discovery/discoveryProject';
+
 import assert from "node:assert/strict";
 import { implementationProjects } from "./implementationFixtures";
 import {
@@ -5,6 +8,7 @@ import {
   implementationAreas,
 } from "../src/project/implementationGuide";
 import {
+  planningBlueprint,
   applyProductPlan,
   completeBuildTask,
   getProductPlan,
@@ -233,3 +237,50 @@ assert.ok(
   ).size >= 5,
   "Domain-specific page files differ, not just heading labels",
 );
+
+function sample(idea: string, features: string) {
+  const draft = newDiscovery();
+  draft.details.title = idea;
+  draft.answers = { idea, features, users: 'Visitors and staff', accounts: 'No login' };
+  return projectFromDiscovery(draft, 'audit-user');
+}
+const clinic = sample('Clinic appointment requests', 'Choose a doctor and request a time');
+const courses = sample('Online learning platform', 'Lessons, practice and progress');
+const shop = sample('Handmade goods shop', 'Cart and checkout');
+const oldClinic = applyProductPlan(clinic, { ...getProductPlan(clinic).requirements, domain: 'education' });
+const stored = JSON.stringify(oldClinic);
+assert.ok(oldClinic.blueprint.pages.some(page => page.path === '/dashboard'));
+for (const project of [clinic, oldClinic, courses, shop, courses, oldClinic, clinic]) {
+  const blueprint = planningBlueprint(project);
+  if (project === shop || project === courses) {
+    assert.equal(blueprint, project.blueprint);
+    if (project === courses) assert.ok(blueprint.pages.some(page => page.path === '/learn'));
+    continue;
+  }
+  assert.ok(!blueprint.pages.some(page => page.path === '/dashboard'));
+  const request = blueprint.productPlan?.pages.find(page => page.route === '/appointments');
+  assert.ok(request && request.acceptanceCriteria.some(text => text.includes('Pending staff review')));
+  assert.doesNotMatch(request.states.success, /confirmed booking/i);
+}
+assert.equal(JSON.stringify(oldClinic), stored);
+const edited = structuredClone(oldClinic);
+edited.blueprint.pages[0].purpose = 'Keep this custom purpose';
+assert.equal(planningBlueprint(edited).pages[0].purpose, 'Keep this custom purpose');
+const longPlan = structuredClone(getProductPlan(clinic));
+const firstTask = implementationGuide(clinic, 'frontend', longPlan).tasks[0];
+assert.ok(firstTask);
+firstTask.implementation = Array.from({ length: 15 }, (_, i) => 'Instruction ' + i);
+longPlan.tasks.push({ ...firstTask, id: 'another-task', implementation: ['Another instruction'] });
+const steps = implementationGuide(clinic, 'frontend', longPlan).steps;
+assert.deepEqual(steps.find(step => step.taskId === firstTask.id)?.instructions, firstTask.implementation);
+assert.deepEqual(steps.find(step => step.taskId === 'another-task')?.instructions, ['Another instruction']);
+
+const storedPlan = oldClinic.blueprint.productPlan!;
+const checkpoint = storedPlan.tasks[0];
+const marked = completeBuildTask(oldClinic, checkpoint.id, true);
+assert.deepEqual(marked.blueprint.productPlan, {
+  ...storedPlan,
+  tasks: storedPlan.tasks.map(task => task.id === checkpoint.id ? { ...task, completed: true } : task),
+});
+assert.equal(getProductPlan(marked).tasks.find(task => task.id === checkpoint.id)?.completed, true);
+assert.equal(JSON.stringify(oldClinic), stored);

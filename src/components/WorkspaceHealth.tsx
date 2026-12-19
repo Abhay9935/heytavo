@@ -39,8 +39,8 @@ export function WorkspaceHealth() {
     return () => controller.abort();
   }, [attempt]);
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-ui-border p-4 text-sm">
-      <div className="flex-1 min-w-48" role="status">
+    <section className="flex flex-wrap items-center gap-3 border-b border-ui-line py-2 text-sm">
+      <div className="flex flex-1 min-w-48 flex-wrap gap-x-3 items-baseline" role="status">
         <strong>Workspace · {status[0]}</strong>
         <p className="text-ui-muted">{status[1]}</p>
       </div>

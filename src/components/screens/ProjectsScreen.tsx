@@ -36,7 +36,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
   }
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
-  const [layout, setLayout] = useState(() => storage.getItem('heytavo_workspace_layout') === 'list' ? 'list' : 'grid');
+  const [layout, setLayout] = useState(() => storage.getItem('heytavo_workspace_layout') === 'grid' ? 'grid' : 'list');
   const [editing, setEditing] = useState<Project | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftIdea, setDraftIdea] = useState('');
@@ -133,8 +133,8 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({ projects, active
               </div>
               <dl className="workspace-entry-facts">
                 <div>
-                  <dt><CalendarDays size={14} aria-hidden="true" />Created</dt>
-                  <dd>{project.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'Unknown'}</dd>
+                  <dt><CalendarDays size={14} aria-hidden="true" />{project.updatedAt ? 'Updated' : 'Created'}</dt>
+                  <dd>{(project.updatedAt || project.createdAt) ? new Date(project.updatedAt || project.createdAt).toLocaleDateString() : 'Unknown'}</dd>
                 </div>
                 <div>
                   <dt><CheckCircle2 size={14} aria-hidden="true" />Roadmap</dt>

@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import {
   answerQuestion,
   newDiscovery,
-  nextQuestion,
   isResolved,
   questionRecommendation,
   discoveryQuestions,
-  discoveryProgress,
 } from "../src/components/discovery/discoveryEngine";
 import { requirementsFromDiscovery } from "../src/project/requirements";
 import {

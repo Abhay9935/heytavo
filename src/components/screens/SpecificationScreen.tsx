@@ -1,33 +1,11 @@
 import '../../styles/workspace-tools.css';
 import React, { useMemo } from 'react';
-import { Braces, CheckCircle2, Database, FileCheck2, Route, ShieldAlert, UserRound } from 'lucide-react';
+import { Braces, CheckCircle2, Database, FileCheck2, Route, ShieldAlert } from 'lucide-react';
+import { planningBlueprint } from '../../project/productPlan';
 import type { Project } from '../../types/blueprint';
 
 export const SpecificationScreen: React.FC<{ project: Project }> = ({ project }) => {
-  const bp = project.blueprint;
-  const functional = useMemo(
-    () =>
-      bp.pages
-        .flatMap((page) => [
-          page.purpose ? `${page.name}: ${page.purpose}` : '',
-          ...(page.actionsAvailable || []).map((action) => `${page.name}: user can ${action}`),
-        ])
-        .filter(Boolean),
-    [bp.pages],
-  );
-
-  const userStories = useMemo(
-    () =>
-      bp.pages
-        .map((page) => ({
-          actor: page.whoUsesIt || bp.overview.targetUser || 'Project user',
-          goal: page.userGoal || page.purpose,
-          outcome: page.purpose,
-        }))
-        .filter((item) => item.goal),
-    [bp.pages, bp.overview.targetUser],
-  );
-
+  const bp = useMemo(() => planningBlueprint(project), [project]);
   const nonFunctional = useMemo(
     () => [
       ...bp.uiux.accessibilityChecklist.map((value) => ({ type: 'Accessibility', value })),
@@ -58,8 +36,7 @@ export const SpecificationScreen: React.FC<{ project: Project }> = ({ project })
           </span>
           <h1>Project Specification</h1>
           <p>
-            Review what <strong className="text-ui-body">{project.title}</strong> should do and how you’ll
-            verify it.
+            {project.appIdea || bp.overview.summary}
           </p>
         </div>
       </header>
@@ -73,36 +50,32 @@ export const SpecificationScreen: React.FC<{ project: Project }> = ({ project })
         </div>
       </div>
       {(view === 'Requirements' || view === 'All sections') && (
-        <section className="grid items-start xl:grid-cols-2 gap-4">
-          <SpecCard
-            icon={FileCheck2}
-            title="Functional requirements"
-            empty="No functional requirements were saved for this project yet."
-          >
-            {functional.map((item, index) => (
-              <SpecRow key={`${item}:${index}`} index={index + 1} text={item} />
-            ))}
-          </SpecCard>
-          <SpecCard
-            icon={UserRound}
-            title="User stories"
-            empty="No user stories can be derived until project pages include user goals."
-          >
-            {userStories.map((story, index) => (
-              <div
-                key={`${story.goal}:${index}`}
-                className="rounded-xl border border-ui-line bg-ui-inset p-3"
-              >
-                <div className="text-xs uppercase tracking-wider text-ui-accent">
-                  STORY {String(index + 1).padStart(2, '0')}
-                </div>
-                <p className="text-sm text-ui-body mt-2 leading-6">
-                  As <strong>{story.actor}</strong>, I want to <strong>{story.goal}</strong>, so that{' '}
-                  {story.outcome}.
-                </p>
+        <section className="max-w-4xl">
+          <h2 className="text-xl font-semibold mb-4">Requirements by page</h2>
+          {bp.pages !== project.blueprint.pages && <details className="mb-4 text-ui-warning">
+            <summary>Suggested routes differ from the saved blueprint. Review original pages</summary>
+            {project.blueprint.pages.map(page => <p key={page.id}>{page.name} · {page.path} — {page.purpose}</p>)}
+          </details>}
+          {!bp.pages.length && <p>No requirements have been saved yet.</p>}
+          {bp.pages.map((page, index) => {
+            const spec = bp.productPlan?.pages.find(candidate => candidate.route === page.path);
+            const goal = page.userGoal || page.purpose;
+            const actor = page.whoUsesIt || bp.overview.targetUser;
+            const checks = spec?.acceptanceCriteria || [];
+            return <details key={project.id + page.id} open={index === 0} className="requirement">
+              <summary><code className="text-ui-accent mr-4">{page.path}</code>{page.name}</summary>
+              <div className="p-5 space-y-3 text-ui-body">
+                {actor && actor !== goal && <p><strong>Audience</strong> · {actor}</p>}
+                {goal && <p>{goal}</p>}
+                {page.purpose && page.purpose !== goal && <p>{page.purpose}</p>}
+                {!!page.actionsAvailable?.length && <p>Actions · {page.actionsAvailable.join(' · ')}</p>}
+                <h3 className="font-semibold text-ui-ink">Acceptance criteria</h3>
+                {checks.length ? <ul className="list-disc pl-5 space-y-2">
+                  {checks.map((check,i) => <li key={i}>{check}</li>)}
+                </ul> : <p>No route-specific checks saved. Review the project’s quality checks.</p>}
               </div>
-            ))}
-          </SpecCard>
+            </details>;
+          })}
         </section>
       )}
 

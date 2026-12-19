@@ -13,7 +13,7 @@ import type {
   ScreenId,
 } from '../types/blueprint';
 
-const clean = (value: unknown) => String(value ?? '').trim();
+
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'feature';
 const pascal = (value: string) => value.replace(/[^a-zA-Z0-9]+(.)/g, (_, char: string) => char.toUpperCase()).replace(/^./, (char) => char.toUpperCase());
 

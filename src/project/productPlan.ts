@@ -20,7 +20,6 @@ import type {
   BuildGuidance,
   DbTable,
   Project,
-  RoadmapTask,
   ScreenId,
 } from "../types/blueprint";
 import type {
@@ -344,7 +343,9 @@ export function productPages(
       buttons: actions.map((label) => ({
         label,
         action: `Validate the current ${name.toLowerCase()} input and perform only the authorized ${label.toLowerCase()} operation.`,
-        result: `Show the confirmed ${label.toLowerCase()} result; preserve input on failure.`,
+        result: r.domain === "healthcare" && route === "/appointments"
+          ? "Show Pending staff review. Preserve the preferred time on failure."
+          : `Show the confirmed ${label.toLowerCase()} result; preserve input on failure.`,
       })),
       dataRead: r.domain !== "booking" ? data
         : route === "/availability" ? [fields[0], "Available time slots", "Unavailable times without other users’ details"]
@@ -365,7 +366,9 @@ export function productPages(
       states: {
         loading: `Keep the ${name.toLowerCase()} layout stable; label loading and prevent duplicate mutations.`,
         empty: `No ${name.toLowerCase()} information yet. Explain how to ${actions[0]?.toLowerCase() || "start"}.`,
-        success: `Show the confirmed result and the next permitted action.`,
+        success: r.domain === "healthcare" && route === "/appointments"
+          ? "Show the requested time and Pending staff review until staff respond."
+          : "Show the confirmed result and the next permitted action.",
         error: `Explain what failed, preserve ${fields[0] || "the current context"}, and offer a safe retry.`,
         permission: authRequired
           ? "Explain missing access without revealing private records; offer sign-in or return to an allowed view."
@@ -377,6 +380,8 @@ export function productPages(
       acceptanceCriteria: [
         `${pageRole} can ${actions[0]?.toLowerCase() || "use this view"} using the keyboard.`,
         `${route} has a meaningful empty state and a recoverable error state.`,
+        ...(r.domain === "healthcare" && route === "/appointments"
+          ? ['The receipt says “Pending staff review” and does not promise a confirmed booking.'] : []),
         ...(route === "/availability" ? ["If the slot becomes unavailable before submit, keep the selections and show fresh alternatives."] : []),
         ...(route === "/reservations" ? ["Only the reservation owner can view their booking details. Verify ownership before loading records."] : []),
         ...(route === "/approvals" ? ["Only authorized reviewers may decide. Refresh a stale request before attempting a second decision."] : []),
@@ -1462,7 +1467,7 @@ const learningPaths = new Map([
   ["page_practice_feedback", "/practice"], ["page_progress", "/progress"],
 ]);
 
-function bookingRoutes(blueprint: Blueprint, generated: PageSpecification[]) {
+function adaptTemplateRoutes(blueprint: Blueprint, generated: PageSpecification[]) {
   const retained = blueprint.pages.filter(p => learningPaths.get(p.id) !== p.path);
   return [
     ...generated.filter(g => !retained.some(p => p.path === g.route || p.id === g.id)).map(routePage),
@@ -1476,16 +1481,30 @@ export function planningBlueprint(project: Project): Blueprint {
   const b = project.blueprint;
   const plan = b.productPlan;
   const staleRoutes = b.pages.some(p => p.id === "page_learning_dashboard" && p.path === "/dashboard");
-  if (!plan && staleRoutes && classifyProduct(project.appIdea) === "booking") {
+  const domain = classifyProduct(project.appIdea);
+  if (staleRoutes && domain === "healthcare" && (!plan || (isProductPlan(plan) && plan.requirements.domain === domain))) {
+    const generated = plan?.pages ?? productPages({ ...requirementsFromProject(project), domain }, []);
+    return { ...b, pages: adaptTemplateRoutes(b, generated) };
+  }
+  if (!plan && staleRoutes && domain === "booking") {
     const requirements = { ...requirementsFromProject(project), domain: "booking" as const };
-    return { ...b, pages: bookingRoutes(b, productPages(requirements, [])) };
+    return { ...b, pages: adaptTemplateRoutes(b, productPages(requirements, [])) };
   }
   if (plan?.requirements?.domain === "booking" && staleRoutes && isProductPlan(plan))
-    return { ...b, pages: bookingRoutes(b, plan.pages) };
-  if (plan?.requirements?.domain !== "education" ||
-      classifyProduct(plan.requirements.idea) !== "booking" || !isProductPlan(plan) ||
+    return { ...b, pages: adaptTemplateRoutes(b, plan.pages) };
+  if (!isProductPlan(plan) || plan.requirements.domain !== "education" ||
+      (domain !== "booking" && domain !== "healthcare") || classifyProduct(plan.requirements.idea) !== domain ||
       !plan.pages.some(p => p.id === "page_learning_dashboard" && p.route === "/dashboard")) return b;
-  const requirements: ProjectRequirements = { ...plan.requirements, domain: "booking" };
+  // A changed legacy route is user work. Keep the original plan available for review.
+  const template = productPages(plan.requirements, plan.decisions);
+  if (b.pages.some(page => {
+    if (learningPaths.get(page.id) !== page.path) return false;
+    const source = template.find(item => item.id === page.id);
+    if (!source) return true;
+    const original = routePage(source);
+    return page.purpose !== original.purpose || page.name !== original.name || page.userGoal !== original.userGoal;
+  })) return b;
+  const requirements: ProjectRequirements = { ...plan.requirements, domain };
   const { decisions } = plan;
   const generated = productPages(requirements, decisions);
   const pages = [...generated, ...plan.pages.filter(p =>
@@ -1501,11 +1520,12 @@ export function planningBlueprint(project: Project): Blueprint {
     !keepEndpoints.some(k => k.path === e.path && k.method === e.method))];
   const relationships = [
     ...b.database.relationships.filter(link => !obsolete.has(link.fromTable) && !obsolete.has(link.toTable)),
-    ...contracts.relationships.filter(link => link.fromTable === "reservations"),
+    ...contracts.relationships.filter(link => !b.database.relationships.some(old =>
+      old.fromTable === link.fromTable && old.toTable === link.toTable)),
   ];
   return {
     ...b,
-    pages: bookingRoutes(b, pages),
+    pages: adaptTemplateRoutes(b, pages),
     productPlan: { ...plan, requirements, pages, tasks, dashboard: dashboardConfig(requirements) },
     database: { ...b.database, tables, relationships },
     backend: { ...b.backend, endpoints },
@@ -2392,7 +2412,12 @@ export function completeBuildTask(
         },
       ],
     });
-  const tasks = plan.tasks.map((t) =>
+  // A read-time compatibility view must not become a migration on check-off.
+  const savedPlan = project.blueprint.productPlan;
+  const checkpointPlan = isProductPlan(savedPlan) && planningBlueprint(project).productPlan !== savedPlan
+    ? savedPlan
+    : plan;
+  const tasks = checkpointPlan.tasks.map((t) =>
     t.id === taskId ? { ...t, completed } : t,
   );
   return {
@@ -2400,7 +2425,7 @@ export function completeBuildTask(
     updatedAt: new Date().toISOString(),
     blueprint: {
       ...project.blueprint,
-      productPlan: { ...plan, tasks: persistedBuildTasks(project, tasks) },
+      productPlan: { ...checkpointPlan, tasks: persistedBuildTasks(project, tasks) },
       roadmap,
       buildGuidance: project.blueprint.buildGuidance
         ? {

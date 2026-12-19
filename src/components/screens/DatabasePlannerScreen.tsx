@@ -1,12 +1,13 @@
+import { planningBlueprint } from '../../project/productPlan';
 import React, { useMemo, useState } from 'react';
-import { Database, Table2, KeyRound, Link2, Network, FileCode2, Copy, Check, AlertTriangle, ListChecks, Search } from 'lucide-react';
+import { Database, Table2, Link2, Network, FileCode2, Copy, Check, AlertTriangle, ListChecks, Search } from 'lucide-react';
 import type { DbTable, Project } from '../../types/blueprint';
 import { copyTextSafely } from '../../utils/copyText';
 
 type View = 'model' | 'fields' | 'relations' | 'schema';
 
 export const DatabasePlannerScreen: React.FC<{ project: Project }> = ({ project }) => {
-  const db = project.blueprint.database;
+  const db = planningBlueprint(project).database;
   const tables = db.tables || [];
   const relations = db.relationships || [];
   const [view, setView] = useState<View>('model');
@@ -46,7 +47,7 @@ export const DatabasePlannerScreen: React.FC<{ project: Project }> = ({ project 
         <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-end">
           <div>
             <div className="text-[10px] uppercase tracking-[.25em] text-ui-accent">DATA MODEL STUDIO</div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-ui-ink mt-2">Database Schema</h1>
+            <h2 className="text-xl font-bold text-ui-ink mt-2">Database Schema</h2>
             <p className="text-xs text-ui-muted mt-3 max-w-3xl leading-6">Only persistence lives here: entities, fields, keys, relationships, sample records and schema output. Routes, UI components, AI tools and deployment steps are intentionally excluded.</p>
           </div>
           <div className="grid grid-cols-2 gap-2 min-w-[260px]">
@@ -126,4 +127,4 @@ export const DatabasePlannerScreen: React.FC<{ project: Project }> = ({ project 
 
 const Metric = ({ value, label }: { value: number; label: string }) => <div className="rounded-xl border border-ui-line bg-ui-inset p-3 text-center"><div className="text-lg font-bold text-ui-ink">{value}</div><div className="text-[8px] uppercase text-ui-muted">{label}</div></div>;
 const Missing = ({ text }: { text: string }) => <div className="rounded-2xl border border-dashed border-ui-line p-6 text-[10px] text-ui-muted flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0"/>{text}</div>;
-const EmptyState = ({ engine }: { engine: string }) => <div className="max-w-4xl mx-auto py-16 px-4"><div className="rounded-[30px] border border-dashed border-ui-accent/25 bg-blue-500/[.025] p-10 text-center"><Database className="w-8 h-8 text-ui-accent mx-auto"/><h1 className="text-2xl font-bold text-ui-ink mt-4">No database entities defined</h1><p className="text-xs text-ui-muted mt-2">The blueprint selected {engine || 'a database'}, but it does not yet contain entity/table definitions. This workspace will not invent them.</p></div></div>;
+const EmptyState = ({ engine }: { engine: string }) => <div className="max-w-4xl mx-auto py-16 px-4"><div className="rounded-[30px] border border-dashed border-ui-accent/25 bg-blue-500/[.025] p-10 text-center"><Database className="w-8 h-8 text-ui-accent mx-auto"/><h2 className="text-2xl font-bold text-ui-ink mt-4">No database entities defined</h2><p className="text-xs text-ui-muted mt-2">The blueprint selected {engine || 'a database'}, but it does not yet contain entity/table definitions. This workspace will not invent them.</p></div></div>;

@@ -1,5 +1,5 @@
 import { DomainSchematic } from "./DomainSchematic";
-import React, { useId } from "react";
+import { useId } from "react";
 import type { DesignConcept } from "../../data/designs/types";
 const structures: Record<string, Array<[number, number, number, number]>> = {
   editorial: [

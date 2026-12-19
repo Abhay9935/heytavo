@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   designConcepts,
   designCategories,
@@ -53,7 +53,7 @@ const aiActions: TutorAction[] = [
 export function DesignLibrary({ projectTitle }: { projectTitle?: string }) {
   const params = new URLSearchParams(location.search),
     workspace = useDesignWorkspace(),
-    { state, pending, loading, error, update, user } = workspace;
+    { state, pending, loading, error, update } = workspace;
   const [view, setView] = useState<
       "gallery" | "learn" | "challenges" | "saved"
     >("gallery"),

@@ -193,7 +193,7 @@ export const ErrorCenterScreen: React.FC<{ project: Project; onNavigate: (screen
           {errors.length} active
         </div>
       </header>
-      <section className="grid lg:grid-cols-[.75fr_1.25fr] items-start gap-5">
+      <section className="grid lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] items-start gap-5">
         <div className="tool-card">
           <h2 className="flex items-center gap-2 font-semibold">
             <TerminalSquare size={19} className="text-ui-accent" /> Add an error manually

@@ -69,9 +69,10 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
       if (tab === "Build Steps") {
         await guide
           .getByRole("tabpanel")
-          .locator("details>summary")
+          .locator("details[open]>summary")
           .first()
           .click();
+        await guide.getByRole("tabpanel").locator("details>summary").first().click();
         assert.ok(
           (await guide.getByRole("tabpanel").innerText()).includes(
             "Expected output",
@@ -236,15 +237,18 @@ export async function runImplementationGuideChecks(page: Page, base: string) {
   const integrations = page.locator(
     '[data-implementation-area="integrations"]',
   );
-  await integrations
-    .getByRole("tab", { name: "Architecture", exact: true })
-    .click();
+  await integrations.waitFor();
+  async function selectGuideView(view: string) {
+    const tab = integrations.getByRole("tab", { name: view, exact: true });
+    if (await tab.isVisible()) await tab.click();
+    else await integrations.locator(".guide-picker select:visible, .guide-more select:visible").selectOption(view);
+    await integrations.locator(`[data-guide-view="${view}"]`).waitFor();
+  }
+  await selectGuideView("Architecture");
   assert.ok(
     await integrations.getByRole("tabpanel").locator("summary").count(),
   );
-  await integrations
-    .getByRole("tab", { name: "Overview", exact: true })
-    .click();
+  await selectGuideView("Overview");
   await integrations
     .getByRole("button", { name: "Start task in Guided Build", exact: true })
     .click();

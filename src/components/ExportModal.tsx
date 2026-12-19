@@ -1,3 +1,4 @@
+import { planningBlueprint } from '../project/productPlan';
 import { copyTextSafely } from '../utils/copyText';
 import React, { useState } from 'react';
 import { X, Copy, Check, FileText, Code2, Download } from 'lucide-react';
@@ -17,7 +18,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose, proje
   if (!isOpen) return null;
 
   const generateMarkdown = () => {
-    const bp = project.blueprint;
+    const bp = planningBlueprint(project);
     return `# Development Blueprint: ${project.title}
 **Prepared in HeyTavo**
 **App Idea**: ${project.appIdea}

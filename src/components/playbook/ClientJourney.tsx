@@ -129,7 +129,6 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
           </div>
           {milestoneProgress}
         </div>
-        <MasterPrompt project={project} />
         <div className="journey-next">
           <div>
             <h2>{current ? 'Current milestone' : 'Project roadmap'}</h2>
@@ -144,7 +143,12 @@ export function ClientJourney({ page, project, onSave, children }: Props) {
         </div>
         {state.checkpoint?.issue && <p className="journey-error">Last issue: {state.checkpoint.issue}</p>}
       </header>
+      <nav aria-label="Project stages" className="sequence">
+        {([['architecture_spec','Blueprint'],['build_guide','Build'],['testing','Verify'],['deployment','Launch']] as const).map(([screen, label]) =>
+          <a key={screen} href={projectLink(project, screen)}>{label}</a>)}
+      </nav>
       <ProjectPulse project={project} view="overview"/>
+      <section className="journey-card"><MasterPrompt project={project} /></section>
       <div className="journey-shortcuts">
         <a className="journey-card" href={projectLink(project, 'architecture_spec')}>
           <Layers size={21} aria-hidden="true" /><ArrowUpRight size={17} aria-hidden="true" />

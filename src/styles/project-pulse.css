@@ -1,5 +1,5 @@
 .project-pulse {
-  background:linear-gradient(115deg,var(--ui-accent-tint),transparent 62%),var(--ui-panel);
+  background:var(--ui-panel);
   color:var(--ui-ink); border:1px solid var(--ui-line); border-radius:var(--ui-radius);
   padding:clamp(16px,2vw,26px); display:grid; gap:18px; overflow-wrap:anywhere;
   container-type:inline-size; font-size:.91rem; line-height:1.55; margin-block:16px;
@@ -11,7 +11,7 @@
 .pulse-kicker { font-size:.74rem; letter-spacing:.08em; font-weight:700; text-transform:uppercase; color:var(--ui-accent); }
 .pulse-heading p,.pulse-footer,.pulse-findings { color:var(--ui-muted); font-size:.86rem; }
 .pulse-tracks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.pulse-tracks a { padding:14px; border-radius:12px; background:var(--ui-inset); border:1px solid var(--ui-line); font-size:.85rem; }
+.pulse-tracks a { padding:12px; border-bottom:1px solid var(--ui-line); font-size:.85rem; }
 .pulse-tracks a:hover { border-color:var(--ui-accent); }
 .pulse-tracks svg,.pulse-footer a,.pulse-findings a { color:var(--ui-accent); }
 .pulse-tracks b { margin-left:auto; font-variant-numeric:tabular-nums; }

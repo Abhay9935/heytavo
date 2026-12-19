@@ -55,7 +55,7 @@
 .appearance-choice legend { margin-bottom: 12px; }
 .theme-choice {
   padding: 5px;
-  border-radius: 13px;
+  border-radius: var(--ui-radius);
   border: 1px solid var(--ui-line);
   font-size: .825rem;
   font-weight: 600;
@@ -91,12 +91,9 @@
 .accent-list button:hover { transform: translateY(-2px); }
 .accent-list span { color: var(--ui-muted); font-size: .84rem; text-transform: capitalize; }
 .identity-cover {
-  height: 106px;
-  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) -45px;
-  background:
-    repeating-radial-gradient(ellipse at 90% 150%, transparent 0 5px, #fff3 5.5px 6px, transparent 6.5px 10px),
-    radial-gradient(ellipse at 10% 102%, #b79dff, transparent 75%),
-    linear-gradient(125deg, #282865, #7a58fb 68%, #9864ff);
+  height: 72px;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) -36px;
+  background: var(--ui-accent-tint);
 }
 .identity-card .identity-photo { position: relative; width: 88px; height: 88px; object-fit: cover; border-radius: 50%; border: 4px solid var(--ui-panel); font-size: 2rem; }
 .identity-card h2 { font-size: 1.4rem; margin-top: 12px; }
@@ -104,7 +101,7 @@
 .identity-info:not(:empty) { margin-top: 14px; }
 .identity-info span { display: flex; align-items: center; gap: 6px; }
 .profile-track { margin-top: 10px; border-radius: 4px; overflow: hidden; height: 7px; background: var(--ui-hover); }
-.profile-track div { height: 100%; background: linear-gradient(90deg, var(--ui-solid), var(--ui-accent)); transition: width .3s; }
+.profile-track div { height: 100%; background: var(--ui-solid); transition: width .3s; }
 .privacy-toggle { width: 100%; gap: 7px; margin-top: 22px; border-top: 1px solid var(--ui-line); padding-block: 18px 8px; display: flex; align-items: center; font-size: .82rem; font-weight: 600; }
 .privacy-toggle span { border-radius: 20px; margin-left: auto; background: var(--ui-line-strong); width: 39px; padding: 4px; }
 .privacy-toggle span::after { content: ''; display: block; background: white; height: 14px; width: 14px; border-radius: 50%; transition: transform .15s; }
@@ -112,22 +109,18 @@
 .privacy-toggle[aria-checked=true] span::after { transform: translateX(17px); }
 .account-page .account-empty {
   text-align: center;
-  padding: 78px 12px 68px;
-  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--ui-accent-tint) 72%, transparent), transparent 60%);
+  padding: 3rem 1rem;
+  background: var(--ui-panel);
 }
 .empty-orbit {
-  width: 68px;
-  height: 68px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  margin: 0 auto 38px;
-  box-shadow: 0 0 0 10px var(--ui-panel), 0 0 0 11px var(--ui-line), 0 0 0 23px color-mix(in srgb, var(--ui-accent-tint) 45%, transparent);
-  background: var(--ui-accent-tint);
+  margin-bottom: 1rem;
   color: var(--ui-accent);
 }
+.release-list .account-panel { padding: 0 0 1rem; border: 0; background: transparent; }
 .empty-orbit svg { width: 30px; height: 30px; }
-.release-link { width: 100%; padding: 22px; display: flex; align-items: center; gap: 12px; font-size: .9rem; font-weight: 620; border-radius: 15px; background: var(--ui-accent-tint); color: var(--ui-accent); text-align: left; }
+.release-link { width: 100%; padding: 22px; display: flex; align-items: center; gap: 12px; font-size: .9rem; font-weight: 620; border-radius: var(--ui-radius); background: var(--ui-accent-tint); color: var(--ui-accent); text-align: left; }
 .release-link:hover, .release-list summary:hover { color: var(--ui-ink); }
 .release-list li { display: grid; gap: 12px; position: relative; padding: 0 0 24px 26px; border-inline-start: 1px solid var(--ui-line); }
 .release-list li::before { content: ''; position: absolute; inset: 6px auto auto -6px; height: 11px; width: 11px; border-radius: 50%; background: var(--ui-accent); }

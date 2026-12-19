@@ -21,6 +21,7 @@ import type { ScreenId } from '../../types/blueprint';
 import '../../styles/account.css';
 
 const accents = {
+  blue: '#2459d8',
   violet: '#8d69ff',
   cyan: '#06b5d7',
   emerald: '#12b487',

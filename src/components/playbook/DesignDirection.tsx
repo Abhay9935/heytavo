@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import type { ProductPlan } from "../../types/projectRequirements";
 import type { Blueprint } from "../../types/blueprint";
 export function DesignDirection({

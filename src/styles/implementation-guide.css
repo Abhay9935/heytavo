@@ -76,7 +76,7 @@
   background: var(--ui-inset);
   border: 1px solid var(--ui-line);
   padding: 18px;
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
 }
 .implementation-next strong {
   display: block;
@@ -98,39 +98,27 @@
 }
 .implementation-guide .guide-open:hover { border-color: var(--ui-accent); }
 .implementation-guide:has(> .guide-tabs) { container-type: inline-size; }
-.implementation-guide .guide-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(min-content, 1fr);
-  padding: 5px;
-  gap: 2px;
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-line);
-  border-radius: 16px;
-}
+.guide-more, .guide-picker { display: none; }
+:is(.guide-picker, .guide-more) select { background: var(--ui-panel); border: 1px solid var(--ui-line-strong); border-radius: 8px; padding: .75rem; min-width: 0; }
+.implementation-guide .guide-tabs { border-bottom: 1px solid var(--ui-line); gap: 0; }
 .implementation-guide .guide-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  text-align: center;
-  scroll-margin-top: calc(var(--app-bar-height) + 16px);
-  gap: 7px;
   background: transparent;
-  border: 1px solid transparent;
-  padding: 10px 7px;
-  line-height: 1.35;
-  font-size: 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   color: var(--ui-muted);
+  font-size: .875rem;
+  padding-inline: .625rem;
 }
-.implementation-guide .guide-tabs button:hover {
-  color: var(--ui-ink);
-  background: var(--ui-hover);
+.implementation-guide .guide-tabs button:hover { background: var(--ui-hover); }
+.implementation-guide .guide-tabs [aria-selected="true"] { color: var(--ui-accent); border-bottom-color: currentColor; }
+@container (42rem < width < 60rem) {
+  .guide-tabs [data-secondary="true"] { display: none; }
+  .guide-more { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 }
-.implementation-guide .guide-tabs [aria-selected="true"] {
-  color: var(--ui-accent);
-  background: var(--ui-accent-tint);
-  border-color: color-mix(in srgb, var(--ui-accent) 24%, transparent);
+@container (max-width: 42rem) {
+  .implementation-guide .guide-tabs { display: none; }
+  .guide-picker { display: grid; gap: .5rem; margin-block: 1rem; }
 }
 .implementation-panel[data-guide-view="Overview"] h2:has(svg) {
   display: flex;
@@ -141,18 +129,6 @@
 .implementation-panel > :first-child { animation: product-enter .2s ease-out; }
 .implementation-panel > .implementation-grid:first-child { margin-top: 0; }
 .implementation-panel > .implementation-grid .product-card h3:first-child { margin-top: 0; }
-@container (max-width: 840px) {
-  .implementation-guide .guide-tabs {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .implementation-guide .guide-tabs button { flex-direction: row; padding: 8px 4px; }
-}
-@container (max-width: 500px) {
-  .implementation-guide .guide-tabs { grid-template-columns: 1fr 1.35fr 1fr; }
-  .implementation-guide .guide-tabs button { font-size: 11px; overflow-wrap: anywhere; }
-  .implementation-guide .guide-tabs button svg { display: none; }
-}
 .implementation-tabs {
   display: flex;
   flex-wrap: wrap;

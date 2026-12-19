@@ -11,7 +11,6 @@ import {
   codeforcesLinks,
   codeforcesLanguage,
   matchCodeforcesSubmissions,
-  type CompetitiveSubmission,
 } from "../src/utils/competitivePlatforms";
 import {
   createGitHubIntegration,

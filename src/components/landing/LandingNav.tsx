@@ -41,7 +41,7 @@ export function LandingNav({ onOpen }: { onOpen: () => void }) {
         <a href="#faq">FAQ</a>
       </div>
       <button type="button" className="engineer-nav-workspace" onClick={onOpen}>
-        Open workspace <ArrowUpRight size={16} aria-hidden="true" />
+        Sign in <ArrowUpRight size={16} aria-hidden="true" />
       </button>
     </div>
   </nav>;

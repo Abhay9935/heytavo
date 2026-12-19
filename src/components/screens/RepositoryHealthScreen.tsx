@@ -136,7 +136,7 @@ export const RepositoryHealthScreen: React.FC<{
             Public GitHub projects
           </span>
           <h1>Repository Scanner</h1>
-          <p>Review source files, dependency metadata and configuration with a static scan.</p>
+          <p>{report ? `${report.repository.fileCount} files in the last static scan. Changes since the scan are unverified.` : 'No saved scan. Review public source files, dependencies and configuration.'}</p>
         </div>
         {report && (
           <div className="tool-score">

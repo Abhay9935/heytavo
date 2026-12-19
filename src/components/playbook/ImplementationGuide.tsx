@@ -1,9 +1,7 @@
 import { ProjectPulse } from "./ProjectPulse";
 import React, { useId, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Copy, Boxes, CircleHelp, ClipboardList, FileCode2, FlaskConical,
-  Layers, LayoutDashboard, ListChecks, Network, PanelsTopLeft, Sparkles,
-  SquareTerminal, Wrench,
+  ArrowRight, Copy, Boxes, ClipboardList, Layers, PanelsTopLeft, Sparkles,
 } from "lucide-react";
 import { GuideHeading } from "./GuideHeading";
 import type { Project, ScreenId } from "../../types/blueprint";
@@ -37,17 +35,6 @@ const tabs = [
   "Troubleshooting",
 ] as const;
 type Tab = (typeof tabs)[number] | "Workspace";
-const tabIcons = {
-  Overview: LayoutDashboard,
-  "Build Steps": ListChecks,
-  Tools: Wrench,
-  Architecture: Network,
-  Files: FileCode2,
-  "AI Prompt": SquareTerminal,
-  Testing: FlaskConical,
-  Troubleshooting: CircleHelp,
-  Workspace: PanelsTopLeft,
-};
 const workspaceLabels: Record<ImplementationArea, string> = {
   uiux: "Design library & visual workspace",
   frontend: "Component & route explorer",
@@ -177,11 +164,16 @@ export function ImplementationGuide({
   }
   const helper = guide.facts.find(([key]) => key === "AI helper")?.[1];
   const finished = guide.tasks.length > 0 && guide.tasks.length === completed;
-  const allTabs: Tab[] = children ? [...tabs, "Workspace"] : [...tabs];
+  const allTabs: Tab[] = ["Overview", "Build Steps", "Files", ...(children ? ["Workspace" as const] : []),
+    ...tabs.filter(t => t !== "Overview" && t !== "Build Steps" && t !== "Files")];
   function showView(view: Tab) {
     setTab(view);
     const button = document.getElementById(`${id}-tab-${allTabs.indexOf(view)}`);
-    button?.focus({ preventScroll: true });
+    if (!button?.offsetWidth) {
+      document.getElementById(id + "-picker")?.focus();
+      return;
+    }
+    button.focus({ preventScroll: true });
     button?.scrollIntoView({ block: "nearest" });
   }
   return (
@@ -281,15 +273,21 @@ export function ImplementationGuide({
           Saving the tool change and updating related guidance…
         </p>
       )}
+      <label className="guide-picker">Guide view
+        <select id={id + "-picker"} value={tab} onChange={event => setTab(event.target.value as Tab)}>
+          {allTabs.map(label => <option key={label} value={label}>{label === "Workspace" ? workspaceLabels[area] : label}</option>)}
+        </select>
+      </label>
       <div
         className="implementation-tabs guide-tabs"
         role="tablist"
         aria-label={`${guide.title} guide views`}
       >
         {allTabs.map((label, index) => {
-          const Icon = tabIcons[label];
+
           return (
             <button
+              data-secondary={tabs.includes(label as typeof tabs[number]) && !["Overview","Build Steps","Files"].includes(label)}
               key={label}
               type="button"
               role="tab"
@@ -307,16 +305,23 @@ export function ImplementationGuide({
                 else if (e.key === "End") next = allTabs.length - 1;
                 else return;
                 e.preventDefault();
+                const target = document.getElementById(`${id}-tab-${next}`);
+                if (!target?.offsetWidth) next = e.key === "ArrowRight" ? 0 : children ? 3 : 2;
                 setTab(allTabs[next]);
                 document.getElementById(`${id}-tab-${next}`)?.focus();
               }}
             >
-              <Icon size={17} aria-hidden="true" />
+
               {label === "Workspace" ? workspaceLabels[area] : label}
             </button>
           );
         })}
       </div>
+      <label className="guide-more">More
+        <select value={tab} onChange={event => setTab(event.target.value as Tab)}>
+          {allTabs.map(label => <option key={label} value={label}>{label === "Workspace" ? workspaceLabels[area] : label}</option>)}
+        </select>
+      </label>
       <div
         className="implementation-panel"
         data-guide-view={tab}
@@ -431,11 +436,13 @@ export function ImplementationGuide({
             </p>
             {guide.steps.length ? (
               guide.steps.map((step, i) => (
-                <details key={i} className="implementation-step">
+                <details key={step.taskId ?? i} open={step.taskId ? step.taskId === activeTask?.id : i === 0} className="implementation-step">
                   <summary>
                     <span>{String(i + 1).padStart(2, "0")}</span> {step.title}
                   </summary>
-                  <p>{step.explanation}</p>
+                  {step.instructions?.length ? <ol className="list-decimal pl-6 space-y-2">
+                    {step.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}
+                  </ol> : <p>{step.explanation}</p>}
                   <dl className="implementation-facts">
                     <div>
                       <dt>Tool</dt>
@@ -450,8 +457,16 @@ export function ImplementationGuide({
                       <dd>{step.output}</dd>
                     </div>
                   </dl>
+                  {!!step.files?.length && <>
+                    <h3>Suggested files</h3>
+                    <ul>{step.files.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+                  </>}
                   <h3>Done when</h3>
                   <List items={step.done} />
+                  {step.prompt && <details>
+                    <summary>Task prompt</summary>
+                    <pre className="product-code whitespace-pre-wrap">{step.prompt}</pre>
+                  </details>}
                 </details>
               ))
             ) : (

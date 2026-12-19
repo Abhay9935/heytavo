@@ -5,7 +5,7 @@ import type {
   PublicCaseResult,
 } from "../../src/services/executionTypes.ts";
 import type { PracticeProblem } from "../../src/data/academy/types";
-import { createNativeSuite, type JudgeCase } from "./suites.ts";
+import { createNativeSuite } from "./suites.ts";
 export const judge0Limits = Object.freeze({
   cpu_time_limit: 2,
   cpu_extra_time: 0.1,

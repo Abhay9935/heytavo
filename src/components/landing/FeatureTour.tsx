@@ -102,7 +102,7 @@ export function FeatureTour({ onNavigate }: { onNavigate: (screen: ScreenId) => 
       <div className="engineer-wrap">
         {tourGroups.map((group) => <a key={group.id} aria-current={current === group.id ? 'location' : undefined} href={`#${group.id}`}>{group.label}</a>)}
         <button type="button" className="engineer-nav-plan" onClick={() => onNavigate('create_project')}>
-          Plan my project <ArrowRight size={16} aria-hidden="true" />
+          Start a project <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>
     </nav>

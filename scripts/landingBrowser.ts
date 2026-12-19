@@ -23,7 +23,7 @@ const root = 'http://127.0.0.1:3313/';
 
 async function landing(page: Page, hash = '') {
   await page.goto(`${root}?screen=landing${hash}`);
-  await page.getByRole('heading', { name: 'Build from a blueprint. Verify every step.' }).waitFor();
+  await page.getByRole('heading', { name: 'Turn your app idea into a build plan.' }).waitFor();
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>('.engineer-poster img')?.naturalWidth);
 }
 
@@ -121,7 +121,7 @@ try {
   await page.locator('#faq summary').first().click();
   assert.equal(await page.locator('#faq details[open]').count(), 1);
   await page.getByRole('link', { name: 'Back to top' }).click();
-  await page.locator('.engineer-nav').getByRole('button', { name: 'Open workspace' }).click();
+  await page.locator('.engineer-nav').getByRole('button', { name: 'Sign in' }).click();
   await page.locator('main[data-screen="login"]').waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('devmentor_post_login_screen')), 'dashboard');
   await landing(page, '#mentor-demo');

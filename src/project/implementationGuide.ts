@@ -115,6 +115,10 @@ export const areaInfo: Record<
 export interface GuideStep {
   title: string;
   explanation: string;
+  taskId?: string;
+  instructions?: string[];
+  files?: string[];
+  prompt?: string;
   tool: string;
   helper: string;
   output: string;
@@ -462,18 +466,18 @@ export function implementationGuide(
   const steps =
     area === "uiux"
       ? designSteps
-      : scopeTasks
-          .flatMap((t) =>
-            t.implementation.map((explanation, i) => ({
-              title: `${i + 1}. ${t.title}`,
-              explanation,
-              tool: selected,
-              helper: coding,
-              output: t.expectedResult.join("; "),
-              done: t.tests,
-            })),
-          )
-          .slice(0, 12);
+      : scopeTasks.map((task) => ({
+          taskId: task.id,
+          title: task.title,
+          instructions: task.implementation,
+          files: [...new Set([...task.filesToCreate, ...task.filesToModify])],
+          prompt: task.prompt,
+          explanation: task.implementation.join(" ") || task.goal,
+          tool: selected,
+          helper: coding,
+          output: task.expectedResult.join("; "),
+          done: task.tests,
+        }));
   const flows: Record<ImplementationArea, string[]> = {
     uiux: [
       "Requirements",

@@ -1,5 +1,6 @@
+import { planningBlueprint } from '../../project/productPlan';
 import React, { useMemo } from 'react';
-import { Activity, AlertTriangle, ArrowRight, Boxes, Database, FileCode2, GitCompareArrows, KeyRound, Layers3, Network, Palette, Server, ShieldCheck, ListChecks, Gauge, Workflow } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, Boxes, Database, FileCode2, GitCompareArrows, KeyRound, Layers3, Network, Palette, Server, ListChecks, Gauge, Workflow } from 'lucide-react';
 import type { Project, ScreenId } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { readRepositoryReport } from '../../utils/repositoryStorage';
@@ -14,7 +15,7 @@ const cards:Array<{id:ScreenId;title:string;desc:string;icon:any}>=[
 ];
 
 export const ArchitectureSpecScreen:React.FC<{project:Project;onNavigate:(screen:ScreenId)=>void}>=({project,onNavigate})=>{
-  const {user}=useAuth(); const bp=project.blueprint; const report=readRepositoryReport(user?.uid,project.id);
+  const {user}=useAuth(); const bp=useMemo(() => planningBlueprint(project), [project]); const report=readRepositoryReport(user?.uid,project.id);
   const checks=useMemo(()=>[
     ['Routes defined',bp.pages.length>0],['Frontend component model',bp.frontend.componentTree.length>0],['Backend contract decided',Boolean(bp.backend.backendFramework)],['Data model defined',bp.database.tables.length>0],['Auth decision explicit',project.needsLogin===false||Boolean(bp.authentication)],['UI accessibility baseline',bp.uiux.accessibilityChecklist.length>0],['Security controls documented',bp.security.length>0],['QA strategy documented',bp.testing.length>0],['Release path documented',Boolean(bp.deployment?.primaryPlatform?.name)],
   ] as const,[bp,project.needsLogin]);
@@ -60,6 +61,9 @@ export const ArchitectureSpecScreen:React.FC<{project:Project;onNavigate:(screen
       ['User',project.blueprint.overview.targetUser],['Client',bp.frontend.recommendedFramework],['Trusted boundary',bp.backend.backendFramework],['Data',bp.database.databaseEngine],['Production',bp.deployment.primaryPlatform.name]
     ].map(([a,b],i)=><React.Fragment key={a}><div className="flex-1 rounded-2xl border border-ui-accent/25 bg-cyan-500/[.025] p-4"><div className="text-[9px] uppercase text-ui-accent-secondary">{a}</div><div className="text-xs font-semibold text-ui-ink mt-2 leading-5">{b}</div></div>{i<4&&<ArrowRight className="hidden lg:block w-4 h-4 text-ui-muted"/>}</React.Fragment>)}</div></section>
 
+    <nav aria-label="Request path" className="sequence">
+      {cards.slice(0, 4).map(({id, title}) => <button key={id} onClick={() => onNavigate(id)}>{title}</button>)}
+    </nav>
     <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{cards.map(({id,title,desc,icon:Icon})=><button key={id} onClick={()=>onNavigate(id)} className="rounded-3xl border border-ui-line bg-ui-inset p-5 text-left hover:border-ui-accent/25 transition"><Icon className="w-5 h-5 text-ui-accent"/><div className="text-sm font-bold text-ui-ink mt-4">{title}</div><p className="text-[10px] text-ui-muted mt-2 leading-5">{desc}</p><div className="text-[10px] text-ui-accent mt-4">Open specialist workspace →</div></button>)}</section>
 
     <section className="grid xl:grid-cols-[1.15fr_.85fr] gap-4"><div className="rounded-3xl border border-ui-line bg-ui-inset p-5"><div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><Layers3 className="w-4 h-4 text-ui-accent"/> Architecture decisions</div><div className="space-y-3 mt-4">{decisions.map(([title,decision,reason],i)=><div key={title} className="grid md:grid-cols-[90px_1fr] gap-3 rounded-2xl border border-ui-line bg-ui-panel p-4"><div className="text-[9px] font-mono text-ui-accent">ADR-{String(i+1).padStart(3,'0')}</div><div><div className="text-xs font-semibold text-ui-ink">{title}</div><div className="text-[10px] text-ui-accent-secondary mt-2">{decision}</div><p className="text-[10px] text-ui-muted mt-2 leading-5">{reason}</p></div></div>)}</div></div><div className="space-y-4"><div className="rounded-3xl border border-ui-warning/25 bg-amber-500/[.025] p-5"><div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><AlertTriangle className="w-4 h-4 text-ui-warning"/> Cross-cutting risks</div><div className="space-y-2 mt-4">{risks.map((r,i)=><div key={r} className="rounded-xl border border-ui-line bg-ui-inset p-3 text-[10px] text-ui-muted"><span className="text-ui-warning mr-2">R{i+1}</span>{r}</div>)}</div></div><div className="rounded-3xl border border-ui-success/25 bg-emerald-500/[.025] p-5"><div className="flex items-center gap-2 text-xs font-bold text-ui-ink"><Activity className="w-4 h-4 text-ui-success"/> Specification completeness</div><div className="space-y-2 mt-4">{checks.map(([label,ok])=><div key={label} className="flex items-center justify-between text-[10px]"><span className="text-ui-muted">{label}</span><span className={ok?'text-ui-success':'text-ui-warning'}>{ok?'READY':'MISSING'}</span></div>)}</div></div></div></section>

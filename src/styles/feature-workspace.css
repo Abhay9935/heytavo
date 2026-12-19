@@ -44,7 +44,7 @@
 }
 .feature-wireframe {
   border: 1px dashed var(--ui-line-strong);
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
   padding: 20px;
   margin: 20px 0;
   background: var(--ui-inset);

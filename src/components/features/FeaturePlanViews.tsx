@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import type { Project } from "../../types/blueprint";
 import type { FeatureImplementation } from "../../types/featureImplementation";
 import { GuidePromptCard } from "../playbook/GuidePromptCard";

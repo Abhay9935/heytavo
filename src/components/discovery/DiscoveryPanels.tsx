@@ -6,7 +6,6 @@ import {
   Pencil,
   Sparkles,
 } from "lucide-react";
-import { discoveryArchitecture } from "./discoveryArchitecture";
 import { requirementsFromDiscovery } from "../../project/requirements";
 import { createProductPlan, productTables } from "../../project/productPlan";
 import { ToolRecommendations } from "../playbook/ToolRecommendations";

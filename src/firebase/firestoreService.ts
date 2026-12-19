@@ -16,7 +16,6 @@ import {
   orderBy,
   limit,
   serverTimestamp,
-  Timestamp,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
 import { Project } from '../types/blueprint';

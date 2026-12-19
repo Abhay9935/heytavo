@@ -8,7 +8,6 @@ import {
   isAnswered,
   newDiscovery,
   nextQuestion,
-  type DiscoveryDraft,
   type QuestionId,
 } from '../src/components/discovery/discoveryEngine';
 import {

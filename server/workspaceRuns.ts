@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getFirestore } from 'firebase-admin/firestore';
-import type { RunCheck, RunConfiguration, RunUsage, WorkspaceRun } from '../src/services/workspaceRuns';
+import type { RunConfiguration, RunUsage, WorkspaceRun } from '../src/services/workspaceRuns';
 import type { WorkspaceModelSelection } from '../src/services/workspaceModels';
 import { normalizeProject } from '../src/utils/normalizeProject';
 import { getProductPlan } from '../src/project/productPlan';

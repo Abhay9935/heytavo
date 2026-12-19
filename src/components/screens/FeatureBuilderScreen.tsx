@@ -263,7 +263,7 @@ export const FeatureBuilderScreen: React.FC<{
     <>
       <div className="implementation-grid">
         <article className="product-card">
-          <span className="product-kicker">FEATURE SUMMARY</span>
+          <span className="product-kicker">Proposed feature</span>
           <h2>{plan.name}</h2>
           <p>{plan.purpose}</p>
           <dl className="implementation-facts">
@@ -298,7 +298,7 @@ export const FeatureBuilderScreen: React.FC<{
           </dl>
         </article>
         <article className="product-card">
-          <span className="product-kicker">RECOMMENDED BUILD TOOL</span>
+          <span className="product-kicker">Suggested build tool</span>
           <h2>{plan.tools.coding.name}</h2>
           <p>
             {plan.tools.coding.responsibility} for {plan.name}; the feature

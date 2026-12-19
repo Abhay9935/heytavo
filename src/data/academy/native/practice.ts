@@ -1,4 +1,4 @@
-import type { PracticeProblem, PracticeLanguage } from "../types.ts";
+import type { PracticeProblem } from "../types.ts";
 type Seed = [
   string,
   string,

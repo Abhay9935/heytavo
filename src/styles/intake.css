@@ -18,7 +18,7 @@
   min-height: min(560px, 68dvh);
   height: max(465px, calc(var(--intake-viewport, 100dvh) - 185px));
   border: 1px solid var(--intake-line);
-  border-radius: 22px;
+  border-radius: var(--ui-radius);
   box-shadow: var(--ui-shadow);
   overflow: hidden;
 }
@@ -115,7 +115,7 @@
   min-height: 39px;
   padding: 5px 13px;
   border: 1px solid var(--ui-line);
-  border-radius: 22px;
+  border-radius: var(--ui-radius);
   color: var(--ui-body);
   font-weight: 550;
   cursor: pointer;
@@ -134,7 +134,7 @@
   align-items: end;
   gap: 8px;
   border: 1px solid var(--ui-line-strong);
-  border-radius: 18px;
+  border-radius: var(--ui-radius);
   padding: 10px;
   background: var(--ui-inset);
 }
@@ -160,7 +160,7 @@
   min-height: 44px;
   padding: 7px 15px;
   border: 1px solid transparent;
-  border-radius: 24px;
+  border-radius: var(--ui-radius);
   background: var(--ui-solid);
   color: var(--ui-on-solid);
   font-size: .85rem;
@@ -206,7 +206,7 @@
 .intake-add { margin-top: 10px; }
 .intake-goal[data-highlight="true"], .intake-plan-item[data-highlight="true"] { border-color: var(--ui-accent); background: var(--ui-accent-tint); }
 .intake-brief-wrap { max-width: 810px; margin-inline: auto; }
-.intake-brief { padding: clamp(16px, 3vw, 32px); border: 1px solid var(--intake-line); border-radius: 14px; }
+.intake-brief { padding: clamp(16px, 3vw, 32px); border: 1px solid var(--intake-line); border-radius: var(--ui-radius); }
 .intake-brief header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .intake-brief header h2 { margin-right: auto; font-weight: 700; font-size: 1.12rem; }
 .intake-brief section { margin-top: 10px; }

@@ -27,7 +27,7 @@ export interface DeveloperPreferences {
   defaultCopilotMode: 'guided' | 'normal' | 'expert';
   compactNavigation: boolean;
   theme: 'dark' | 'light' | 'system';
-  accentColor: 'violet' | 'cyan' | 'emerald' | 'amber' | 'rose';
+  accentColor: 'blue' | 'violet' | 'cyan' | 'emerald' | 'amber' | 'rose';
   fontScale: 'small' | 'medium' | 'large';
   reducedAnimations: boolean;
   comfortableLayout: boolean;
@@ -102,7 +102,7 @@ export const defaultDeveloperPreferences: DeveloperPreferences = {
   defaultCopilotMode: 'guided',
   compactNavigation: false,
   theme: 'dark',
-  accentColor: 'violet',
+  accentColor: 'blue',
   fontScale: 'medium',
   reducedAnimations: false,
   comfortableLayout: true,
@@ -237,7 +237,7 @@ export async function getDeveloperPreferences(userId: string): Promise<Developer
     weakTopicRecommendations: prefs.weakTopicRecommendations !== false,
     defaultCopilotMode: choice(prefs.defaultCopilotMode, ['guided','normal','expert'] as const, 'guided'),
     theme: choice(prefs.theme, ['dark','light','system'] as const, defaultDeveloperPreferences.theme),
-    accentColor: choice(prefs.accentColor, ['violet','cyan','emerald','amber','rose'] as const, defaultDeveloperPreferences.accentColor),
+    accentColor: choice(prefs.accentColor, ['blue','violet','cyan','emerald','amber','rose'] as const, defaultDeveloperPreferences.accentColor),
     fontScale: choice(prefs.fontScale, ['small','medium','large'] as const, 'medium'),
     codeDetail: choice(prefs.codeDetail, ['concise','balanced','detailed'] as const, 'balanced'),
     operatingSystem: choice(prefs.operatingSystem, ['auto','macOS','Windows','Linux','Android','iOS'] as const, 'auto'),

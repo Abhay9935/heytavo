@@ -194,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {(currentScreen !== 'create_project' || user) && (
-            <button onClick={() => onNavigate('create_project')} aria-label="New Project" className="app-control app-control-primary">
+            <button onClick={() => onNavigate('create_project')} aria-label="New Project" className={guestHeader || currentScreen === 'projects' || currentScreen === 'dashboard' ? 'app-control app-control-primary' : 'app-control'}>
               <Plus className="w-3.5 h-3.5" /><span className={guestHeader ? '' : 'hidden lg:inline'}>New Project</span>
             </button>
           )}

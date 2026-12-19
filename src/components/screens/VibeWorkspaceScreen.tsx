@@ -149,7 +149,7 @@ export const VibeWorkspaceScreen: React.FC<{ project: Project }> = ({ project })
   const unmatched = active.name === 'script.js' ? missingIds(html, returnedCode)
     : active.name === 'index.html' ? missingIds(returnedCode, js) : [];
 
-  const [layout, setLayout] = useState<'Editor' | 'Split' | 'Preview'>('Split');
+  const [layout, setLayout] = useState<'Editor' | 'Split' | 'Preview'>(() => window.matchMedia('(max-width: 767px)').matches ? 'Editor' : 'Split');
   return (
     <div className="workspace-tool">
       <header className="tool-heading">
@@ -215,6 +215,7 @@ export const VibeWorkspaceScreen: React.FC<{ project: Project }> = ({ project })
                 </button>
               ))}
             </div>
+            <p className="text-sm text-ui-muted mb-2">This browser only · <code>{active.name}</code></p>
             <textarea
               aria-label={'Edit ' + active.name}
               readOnly={loading}

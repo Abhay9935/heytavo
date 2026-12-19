@@ -10,7 +10,6 @@ import { practiceProblems } from "../src/data/academy/practiceCatalog.ts";
 import { nativeProblemForLanguage } from "../src/data/academy/native/legacySupport.ts";
 import type {
   ExecutionRequest,
-  ExecutionResult,
 } from "../src/services/codeExecution.ts";
 export const nativeSandboxLimits = Object.freeze({
   wallTimeMs: 3000,

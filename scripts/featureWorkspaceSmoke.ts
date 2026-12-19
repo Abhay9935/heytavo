@@ -6,7 +6,6 @@ import {
   answerFeature,
   parseFeatureWorkspace,
   parseFeatureDraft,
-  featureKind,
 } from "../src/features/planning/featureDiscovery";
 import { featureSchema } from "../src/features/planning/featureSchema";
 import { planFeature } from "../src/features/planning/featurePlanner";

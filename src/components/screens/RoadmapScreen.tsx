@@ -4,13 +4,12 @@ import {
   MapPin,
   CheckCircle2,
   Circle,
-  Clock,
   AlertTriangle,
   ChevronDown,
   ChevronUp,
   Sparkles,
 } from 'lucide-react';
-import { Project, RoadmapPhase, RoadmapTask } from '../../types/blueprint';
+import { Project, RoadmapTask } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
 import { recordActivity } from '../../utils/activityStore';
 import { readRepositoryReport } from '../../utils/repositoryStorage';
@@ -23,7 +22,11 @@ interface RoadmapScreenProps {
 
 export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateProject }) => {
   const { user } = useAuth();
-  const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
+  const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>(() => {
+    const phases = project.blueprint.roadmap;
+    const first = phases.find(phase => phase.tasks.some(task => !task.completed)) ?? phases[0];
+    return Object.fromEntries(phases.map(phase => [phase.id, phase !== first && phase.tasks.every(task => task.completed)]));
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const repositoryReport = readRepositoryReport(user?.uid,project.id);
@@ -175,7 +178,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
               const current = index === currentPhaseIndex && !done;
               const percent = phase.tasks.length ? Math.round((phase.tasks.filter((task) => task.completed).length / phase.tasks.length) * 100) : 0;
               return (
-                <button key={phase.id} onClick={() => togglePhase(phase.id)} className={`relative z-10 rounded-2xl p-3 text-left border min-h-[108px] ${done ? 'bg-ui-success-tint border-ui-success/25 shadow-[0_0_24px_rgba(52,211,153,.06)]' : current ? 'bg-ui-accent-tint border-ui-accent/25 shadow-[0_0_32px_rgba(124,58,237,.12)]' : 'bg-ui-inset border-ui-line opacity-70'}`}>
+                <button key={phase.id} aria-expanded={!collapsedPhases[phase.id]} onClick={() => togglePhase(phase.id)} className={`relative z-10 rounded-2xl p-3 text-left border min-h-[108px] ${done ? 'bg-ui-success-tint border-ui-success/25' : current ? 'bg-ui-accent-tint border-ui-accent/25' : 'bg-ui-inset border-ui-line opacity-70'}`}>
                   <div className="flex items-center justify-between">
                     <span className={`w-7 h-7 rounded-lg grid place-items-center font-mono text-[10px] font-bold border ${done ? 'text-ui-success border-ui-success/25 bg-ui-success-tint' : current ? 'text-ui-accent border-ui-accent/25 bg-ui-accent-tint' : 'text-ui-muted border-ui-line bg-white/[.02]'}`}>P{phase.phaseNumber}</span>
                     <span className="text-[9px] font-mono text-ui-muted">{percent}%</span>
@@ -204,7 +207,7 @@ export const RoadmapScreen: React.FC<RoadmapScreenProps> = ({ project, onUpdateP
             >
               {/* Phase Header */}
               <div
-                onClick={() => togglePhase(phase.id)}
+                aria-expanded={!collapsedPhases[phase.id]} onClick={() => togglePhase(phase.id)}
                 className="p-4 sm:p-5 bg-ui-panel border-b border-ui-line flex items-center justify-between gap-3 cursor-pointer hover:bg-ui-panel transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">

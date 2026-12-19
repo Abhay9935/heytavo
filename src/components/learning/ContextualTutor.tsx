@@ -4,7 +4,7 @@ import {
   parseTutorHistory,
   prepareTutorTurn,
 } from "../../utils/tutorPolicy";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   askLearningTutor,
   type LearningTutorMessage,

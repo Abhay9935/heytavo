@@ -1,5 +1,5 @@
 import { PromptRefiner } from "../ai/TavoTools";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Copy } from "lucide-react";
 import type { GuidePrompt } from "../../project/implementationGuide";
 import { copyTextSafely } from "../../utils/copyText";

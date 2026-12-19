@@ -38,7 +38,7 @@
   padding: 1rem;
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
-  border-radius: 14px;
+  border-radius: var(--ui-radius);
   font-size: .85rem;
   line-height: 1.6;
 }
@@ -50,11 +50,11 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--ui-radius);
   border: 1px solid var(--ui-line);
   background: var(--ui-inset);
 }
-.mentor-modes button { border-radius: 10px; color: var(--ui-muted); min-height: 34px; padding: .3rem .78rem; }
+.mentor-modes button { border-radius: 10px; color: var(--ui-muted); min-height: 44px; padding: .3rem .78rem; }
 .mentor-modes button:hover { color: var(--ui-ink); }
 .mentor-modes button[aria-pressed="true"] { color: var(--ui-accent); background: var(--ui-accent-tint); }
 .mentor-desk {
@@ -76,15 +76,15 @@
 .mentor-welcome p { font-size: .97rem; color: var(--ui-muted); margin-top: .8rem; line-height: 1.6; }
 .mentor-compose {
   border: 1px solid var(--ui-line-strong);
-  border-radius: 24px;
+  border-radius: var(--ui-radius);
   background: var(--ui-panel);
   padding: 1.25rem 1rem .9rem;
-  box-shadow: 0 8px 32px #1c12350a, 0 2px 6px #12102305;
+  scroll-margin-bottom: max(1rem, env(safe-area-inset-bottom));
   transition: border-color .15s, box-shadow .15s;
 }
 .mentor-compose:focus-within {
   border-color: var(--ui-accent);
-  box-shadow: 0 0 0 3px var(--ui-accent-tint), 0 10px 34px #1712280a;
+  box-shadow: 0 0 0 3px var(--ui-accent-tint);
 }
 .mentor-page .mentor-compose textarea {
   display: block;
@@ -148,7 +148,7 @@
   padding: 0;
   background: var(--ui-panel);
   border: 1px solid var(--ui-line-strong);
-  border-radius: 22px;
+  border-radius: var(--ui-radius);
   box-shadow: 0 18px 76px #06041240;
 }
 .mentor-dialog::backdrop { background: #08061a70; backdrop-filter: blur(4px); }
@@ -179,7 +179,7 @@
 .mentor-starters button {
   padding: 1rem; text-align: left;
   color: var(--ui-ink); background: var(--ui-panel);
-  border: 1px solid var(--ui-line); border-radius: 16px;
+  border: 1px solid var(--ui-line); border-radius: var(--ui-radius);
   font-size: .87rem; font-weight: 630;
   justify-content: flex-start; gap: .75rem;
 }
@@ -249,7 +249,7 @@
   .mentor-welcome { padding: .9rem 0 .55rem; }
   .mentor-welcome p { font-size: .87rem; }
   .mentor-mark { width: 100px; margin-bottom: .6rem; }
-  .mentor-compose { border-radius: 19px; padding: 1rem .75rem .75rem; }
+  .mentor-compose { border-radius: var(--ui-radius); padding: 1rem .75rem .75rem; }
   .mentor-toolbar { gap: .4rem; }
   .mentor-shortcut { display: none; }
   .mentor-send { margin-left: auto; }

@@ -3,7 +3,6 @@ import { db, isFirebaseConfigured } from "./config";
 import type { DesignWorkspaceState } from "../data/designs/types";
 import { sanitizeForFirestore } from "./serialization";
 import {
-  emptyDesignWorkspace,
   parseDesignWorkspace,
   reduceDesignWorkspace,
 } from "../utils/designWorkspace";

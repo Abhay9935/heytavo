@@ -164,7 +164,9 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   await page.locator('[data-screen-link="models"]').click();
   await page.getByRole('heading', { name: 'Models', exact: true }).waitFor();
   await page.evaluate(() => sessionStorage.setItem('workspace-fixture-auth', 'signed-in'));
+  await page.getByRole('button', { name: 'API connections' }).click();
   for (const provider of ['openai', 'anthropic']) {
+    await page.getByRole('button', { name: 'Connect an API account' }).click();
     await page.getByLabel('Provider', { exact: true }).selectOption(provider);
     await page.getByLabel('Connection name (optional)').fill(`Studio ${provider}`);
     await page.getByLabel('Provider API key').fill(`fixture-key-for-${provider}`);
@@ -224,10 +226,11 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
 
   await page.goto(`${base}/?screen=prompt_generator&project=${projectId}`);
   const studio = page.locator('main[data-screen="prompt_generator"]');
+  await studio.getByText('Custom tasks and saved prompts', { exact: true }).click();
   await studio.getByLabel('Exact goal').fill(title);
   await studio.getByRole('button', { name: 'Generate Prompt Contract' }).click();
   const original = await studio.locator('pre').filter({ hasText: title }).innerText();
-  const editor = studio.locator('section').filter({ hasText: 'Code / refactor: ' + title }).first();
+  const editor = studio.locator('.journey-technical section').filter({ hasText: 'Code / refactor: ' + title }).first();
   await editor.locator('.chat-handoff summary').click();
   const rewrite = await editor.getByLabel('Text to copy into another chat').inputValue();
   assert.ok(rewrite.includes('DRAFT TO IMPROVE') && rewrite.endsWith(original));
@@ -240,6 +243,7 @@ export async function runWorkspaceLoopChecks(page: Page, base: string) {
   assert.equal(await editor.locator('pre').innerText(), original);
   await studio.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
+  await studio.getByText('Custom tasks and saved prompts', { exact: true }).click();
   await studio.getByRole('button', { name: /Code \/ refactor: Build the Field Notes route/ }).click();
   await studio.locator('pre').filter({ hasText: title }).first().waitFor();
   await page.getByRole('button', { name: 'Export Blueprint' }).click();

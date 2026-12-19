@@ -1,4 +1,3 @@
-import React from "react";
 import type { ImplementationArea } from "../../project/implementationGuide";
 export function SupportingTools({
   area,

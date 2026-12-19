@@ -3,7 +3,7 @@
   margin-inline: auto;
   padding-bottom: 48px;
   color: var(--ui-body);
-  font-size: 14px;
+  font-size: .9375rem;
   line-height: 1.65;
   min-width: 0;
 }
@@ -21,23 +21,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: clamp(18px, 2vw, 32px);
-  padding: clamp(18px, 2.5vw, 32px);
-  box-shadow: var(--ui-shadow);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background:
-    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--module-color) 11%, transparent), transparent 70%),
-    var(--ui-panel);
+  padding-block: 0 1.5rem;
+  border-bottom: 1px solid var(--ui-line);
+  background: transparent;
 }
-.product-hero .spotlight-card__border { display: none; }
-.product-hero::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(color-mix(in srgb, var(--module-color) 25%, transparent) 1px, transparent 1px) 0 0 / 16px 16px;
-  mask-image: linear-gradient(-100deg, black, transparent 45%);
-}
+
 .product-intro { flex: 2 1 385px; }
 .product-heading {
   display: flex;
@@ -48,13 +36,11 @@
 .product-mark {
   display: grid;
   place-items: center;
-  flex: 0 0 52px;
-  height: 52px;
-  color: color-mix(in srgb, var(--module-color) 64%, var(--ui-ink));
-  border-radius: 15px;
-  border: 1px solid color-mix(in srgb, var(--module-color) 38%, var(--ui-line));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--module-color) 24%, transparent), transparent);
-  box-shadow: inset 0 1px 1px #ffffff26, 0 5px 18px color-mix(in srgb, var(--module-color) 12%, transparent);
+  flex: 0 0 40px;
+  height: 40px;
+  color: var(--ui-accent);
+  border-radius: 8px;
+  background: var(--ui-accent-tint);
 }
 .product-heading :is(h1, h3) {
   color: var(--ui-ink);
@@ -85,7 +71,7 @@
 .product-card,
 .product-tool {
   border: 1px solid var(--ui-line);
-  border-radius: 18px;
+  border-radius: var(--ui-radius);
   background: var(--ui-panel);
   padding: 20px;
   margin-bottom: 14px;
@@ -206,7 +192,7 @@
 }
 .product-facts dt {
   color: var(--ui-muted);
-  font-size: 11px;
+  font-size: .8125rem;
   margin-bottom: 5px;
 }
 .product-facts dd {
@@ -265,7 +251,7 @@
 .product-progress > span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--ui-solid), var(--ui-accent));
+  background: var(--ui-solid);
   transition: width 0.3s;
 }
 .product-tool-heading {
@@ -289,7 +275,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 12px 0;
-  font-size: 11px;
+  font-size: .8125rem;
   color: var(--ui-accent);
 }
 .product-tool-meta span {
@@ -434,7 +420,7 @@
 .product-swatches > div {
   display: grid;
   gap: 7px;
-  font-size: 11px;
+  font-size: .8125rem;
 }
 .product-swatches i {
   height: 44px;
@@ -567,7 +553,7 @@
 .product-nav {
   background: var(--ui-panel);
   padding: 8px;
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
   border: 1px solid var(--ui-line);
   scrollbar-width: thin;
 }
@@ -580,7 +566,7 @@
   padding: 16px;
   background: var(--ui-inset);
   border: 1px solid var(--ui-line);
-  border-radius: 16px;
+  border-radius: var(--ui-radius);
 }
 .playbook-metrics div { display: flex; flex-direction: column-reverse; text-align: center; }
 .playbook-metrics dt { color: var(--ui-muted); font-size: 12px; }
@@ -636,4 +622,4 @@
   .product-workspace .product-mode-tabs button { font-size: 12px; padding-inline: 10px; }
 }
 .product-tool-jobs{display:grid;gap:10px;margin:14px 0;padding:12px;border-radius:10px;background:var(--ui-inset)}
-.product-tool-jobs dt{font-size:11px;color:var(--ui-muted)}.product-tool-jobs dd{font-size:13px;color:var(--ui-body);overflow-wrap:anywhere}
+.product-tool-jobs dt{font-size: .8125rem;color:var(--ui-muted)}.product-tool-jobs dd{font-size:13px;color:var(--ui-body);overflow-wrap:anywhere}

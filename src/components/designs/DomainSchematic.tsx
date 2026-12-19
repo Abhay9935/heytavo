@@ -1,4 +1,3 @@
-import React from "react";
 /** Domain-specific component structure inside the selected layout's primary
  * region. These schematic marks never claim to be measured/live product data. */
 export function DomainSchematic({

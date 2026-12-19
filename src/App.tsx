@@ -163,7 +163,7 @@ function AppContent() {
       ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : theme;
     root.dataset.devmentorTheme = resolvedTheme;
-    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'violet';
+    root.dataset.devmentorAccent = storage.getItem('devmentor_accent') || 'blue';
     root.dataset.devmentorCompactNav = storage.getItem('devmentor_compact_navigation') || 'off';
     root.dataset.devmentorDensity = storage.getItem('devmentor_density') || 'comfortable';
     root.classList.toggle('manual-reduced-motion', storage.getItem('devmentor_spatial_motion') === 'off');

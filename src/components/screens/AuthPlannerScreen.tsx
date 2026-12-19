@@ -1,6 +1,6 @@
 import { planningBlueprint } from '../../project/productPlan';
 import React, { useMemo } from 'react';
-import { LockKeyhole, KeyRound, ShieldCheck, Route, Users, AlertTriangle, Workflow, ListChecks, LogOut } from 'lucide-react';
+import { LockKeyhole, KeyRound, ShieldCheck, Route, Users, AlertTriangle, Workflow, ListChecks } from 'lucide-react';
 import type { Project } from '../../types/blueprint';
 
 export const AuthPlannerScreen:React.FC<{project:Project}>=({project})=>{
@@ -16,7 +16,7 @@ export const AuthPlannerScreen:React.FC<{project:Project}>=({project})=>{
   const lifecycle=['User chooses a configured sign-in method','Provider verifies identity and returns a trusted session/token','Client restores session state without treating it as authorization','Protected request sends/verifies identity at the trusted backend/data boundary','Resource ownership or role is checked before read/write','Logout/revocation clears local session state and blocks subsequent private requests'];
   const authChecklist=['Do not store plain-text passwords yourself when using a managed identity provider','Frontend route guards improve UX but never replace server/database authorization','Verify ownership/role on every sensitive read and mutation','Handle expired/revoked sessions with a clear re-authentication path','Prevent account enumeration through overly specific public auth errors','Require confirmation/re-authentication for destructive account/security changes'];
   return <div className="max-w-7xl mx-auto pb-14 space-y-5">
-    <header className="rounded-3xl border border-ui-warning/25 ui-page-banner p-6"><div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div><div className="text-[10px] tracking-[.24em] text-ui-warning uppercase">IDENTITY & ACCESS CONTROL</div><h1 className="text-3xl font-bold text-ui-ink mt-2">Authentication</h1><p className="text-xs text-ui-muted mt-2 max-w-2xl">Identity providers, protected routes, roles, and authorization boundaries. This screen no longer invents Firebase or Google sign-in when the blueprint does not specify them.</p></div><span className={`px-4 py-2 rounded-xl border text-xs font-semibold ${needed?'border-ui-success/25 bg-ui-success-tint text-ui-success':'border-ui-line bg-ui-inset text-ui-muted'}`}>{needed?'Authentication required':'Public application'}</span></div></header>
+    <header className="border-b border-ui-line pb-4"><div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div><div className="text-[10px] tracking-[.24em] text-ui-warning uppercase">IDENTITY & ACCESS CONTROL</div><h2 className="text-xl font-bold text-ui-ink mt-2">Authentication</h2><p className="text-xs text-ui-muted mt-2 max-w-2xl">Access rules for {project.title}. Check who can open each route and how expired sessions recover. Manage your own HeyTavo account in Settings.</p></div><span className={`px-4 py-2 rounded-xl border text-xs font-semibold ${needed?'border-ui-success/25 bg-ui-success-tint text-ui-success':'border-ui-line bg-ui-inset text-ui-muted'}`}>{needed?'Authentication required':'Public application'}</span></div></header>
     {!needed && routePaths.length > 0 ? (
       <section className="rounded-3xl border border-ui-warning/25 bg-ui-inset p-6">
         <h2 className="text-lg font-bold text-ui-ink">Decide how to verify access</h2>

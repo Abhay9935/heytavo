@@ -50,7 +50,7 @@ export function MaintenanceScreen({ project, onSave }: { project: Project; onSav
       <h1>Maintenance</h1>
       <p>After every release, check the live site in a fresh session. Use a test account and sample data.</p>
       <div className="journey-tip">
-        <h3>First check after launch</h3>
+        <h3>Recurring check after each release</h3>
         <p>{first?.checks[0] || 'Open the main page and complete the primary action.'}</p>
         <p>If it fails, pause the rollout, compare with the last working version and record the issue. Repeat the check after a fix.</p>
         <div className="journey-actions">

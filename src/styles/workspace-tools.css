@@ -177,7 +177,7 @@
 .route-title > div { flex: 1 1 12rem; }
 .route-title h2 { line-height: 1.35; }
 @container routes (min-width: 44rem) {
-  .route-layout { grid-template-columns: clamp(13rem, 25%, 19rem) minmax(0, 1fr); }
+  .route-layout { grid-template-columns: clamp(16.25rem, 26%, 18.75rem) minmax(0, 1fr); }
   .route-layout > select.tool-field { display: none; }
   .route-list {
     display: grid;
@@ -190,6 +190,16 @@
     padding: .25rem;
   }
 }
-@container routes (min-width: 66rem) {
-  .route-details { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); }
+
+.requirement { border-top: 1px solid var(--ui-line); overflow-wrap: anywhere; }
+.requirement summary { padding: 1rem; font-weight: 600; }
+.requirement[open] summary { background: var(--ui-accent-tint); }
+.requirement p { max-width: 70ch; }
+.route-details [tabindex] { scroll-margin-top: calc(var(--app-bar-height) + 2rem); }
+.route-details h3 { font-weight: 650; }
+#route-Flow [data-sequence="true"] .space-y-2 { border-left: 1px solid var(--ui-solid); padding-left: 1rem; }
+#route-Flow [data-sequence="true"] .space-y-2 > div { position: relative; }
+#route-Flow [data-sequence="true"] .space-y-2 > div::before {
+  content: ""; position: absolute; left: -1.3rem; top: .9rem; width: .55rem; height: .55rem;
+  border-radius: 50%; background: var(--ui-solid);
 }

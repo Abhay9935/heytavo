@@ -23,7 +23,7 @@ export function generateCustomBlueprint(
   const cleanTitle = title.trim() || 'My Next Big Project';
   const idea = appIdea.trim() || 'A modern web application built for seamless user productivity.';
 
-  const isFullstack = targetPlatform === 'fullstack_saas' || targetPlatform === 'web_app';
+
   const stackLabel =
     techStackPreference === 'react_vite_tailwind'
       ? 'React 19 + Vite + Tailwind CSS'

@@ -32,11 +32,17 @@ const typeIcon = (type: RoutePage['type']) =>
         : LockKeyhole;
 
 export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) => {
+  return <RouteInspector key={project.id} project={project} />;
+};
+
+function RouteInspector({ project }: { project: Project }) {
   const blueprint = useMemo(() => planningBlueprint(project), [project]);
   const pages = blueprint.pages;
   const [selectedId, setSelectedId] = useState(pages[0]?.id || '');
   const [filter, setFilter] = useState<RoutePage['type'] | 'all'>('all');
-  const visible = filter === 'all' ? pages : pages.filter((page) => page.type === filter);
+  const [query, setQuery] = useState('');
+  const visible = pages.filter(page => (filter === 'all' || page.type === filter)
+    && [page.name, page.path].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const active = visible.find((p) => p.id === selectedId) || visible[0];
   const groups = useMemo(
     () => ({
@@ -47,12 +53,10 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
     }),
     [pages],
   );
-  const coverage = pages.length
-    ? Math.round(
-        (pages.filter((p) => p.purpose && p.userGoal && p.keyComponents?.length).length / pages.length) * 100,
-      )
-    : 0;
   const spec = blueprint.productPlan?.pages.find(page => page.route === active?.path);
+  // Older plans put layout guidance and accessibility checks in the wireframe array.
+  const accessibility = new Set([...(spec?.accessibility || []), ...blueprint.uiux.accessibilityChecklist]);
+  const layout = active?.wireframeHints?.filter(item => !accessibility.has(item)) ?? [];
   const acceptance = spec?.acceptanceCriteria.length ? spec.acceptanceCriteria : active
     ? [
         `Route ${active.path} renders without console/runtime errors.`,
@@ -103,15 +107,11 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
             Route map
           </span>
           <h1>Required Pages</h1>
-          <p>Explore each route, its audience, components and acceptance criteria.</p>
-        </div>
-        <div className="flex flex-wrap gap-5">
-          <Metric value={pages.length} label="Routes" />
-          <Metric value={coverage + '%'} label="Specified" />
-          <Metric value={groups.protected.length + groups.admin.length} label="Restricted" />
+          <p>Review proposed routes in {project.title}, their audience and acceptance criteria.</p>
         </div>
       </header>
       <div className="tool-actions">
+        <input type="search" className="tool-field" aria-label="Search pages" placeholder="Search pages or paths" value={query} onChange={event => setQuery(event.target.value)} />
         <div className="tool-options" role="group" aria-label="Filter routes by access">
           {(['all', 'public', 'protected', 'admin', 'modal'] as const).map((type) => (
             <button
@@ -127,11 +127,12 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
           ))}
         </div>
       </div>
+      {!active && <p role="status">No matching routes. <button onClick={() => { setQuery(''); setFilter('all'); }}>Clear filters</button></p>}
       <div className="route-layout">
         <select
           aria-label="Selected route"
           className="tool-field min-w-0 truncate"
-          value={active?.id}
+          disabled={!active} value={active?.id ?? ''}
           onChange={(event) => setSelectedId(event.target.value)}
         >
           {visible.map((page) => (
@@ -151,13 +152,13 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
                 key={page.id}
                 onClick={() => setSelectedId(page.id)}
                 aria-pressed={page === active}
-                className={`w-full min-w-0 text-left rounded-xl border p-3.5 ${page === active ? 'border-ui-accent bg-ui-accent-tint' : 'border-ui-line bg-ui-panel hover:bg-ui-hover'}`}
+                className={`w-full min-w-0 text-left rounded-lg border p-3 ${page === active ? 'border-ui-accent bg-ui-accent-tint' : 'border-ui-line bg-ui-panel hover:bg-ui-hover'}`}
               >
                 <span className="flex items-center gap-2">
                   <Icon className="shrink-0 size-4 text-ui-accent" />
                   <span className="text-sm font-semibold truncate">{page.name}</span>
                 </span>
-                <code className="block mt-2 text-xs text-ui-muted truncate">{page.path}</code>
+                <code className="block mt-2 text-xs text-ui-muted truncate">{page.path}</code><span className="text-xs text-ui-muted">{page.type}</span>
               </button>
             );
           })}
@@ -165,7 +166,7 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
         {active && (
           <section className="route-details" aria-label="Route details">
             <div className="space-y-4">
-              <div className="rounded-3xl border border-ui-line bg-ui-panel overflow-hidden">
+              <div className="rounded-xl border border-ui-line bg-ui-panel">
                 <div className="route-title p-5 border-b border-ui-line">
                   <div>
                     <div className="text-xs uppercase tracking-wider text-ui-accent-secondary">
@@ -181,6 +182,11 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
                   </span>
                 </div>
                 <div className="p-5 space-y-5">
+                  <div className="tool-options" role="group" aria-label="Route sections">
+                    {['Overview', 'Flow', 'Data', 'Checks'].map(label =>
+                      <button key={label} onClick={() => document.getElementById('route-' + label)?.focus()}>{label}</button>)}
+                  </div>
+                  <h3 id="route-Overview" tabIndex={-1}>Overview</h3>
                   <Info title="Purpose" text={active.purpose} />
                   {active.userGoal !== active.purpose && <Info title="User goal" text={active.userGoal} />}
                   <Info title="Who uses it" text={active.whoUsesIt || 'Not specified in blueprint.'} />
@@ -212,13 +218,21 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
                   )}
                 </div>
               </div>
-              <SpecList icon={CheckSquare2} title="Acceptance criteria" items={acceptance} />
-            </div>
-            <div className="space-y-4">
-              <SpecList icon={Database} title="Data required" items={active.dataNeeded} />
-              <SpecList icon={MousePointer2} title="User actions" items={active.actionsAvailable} />
-              <SpecList icon={ArrowRight} title="Wireframe flow" items={active.wireframeHints} />
-              <SpecList icon={Layers3} title="Required UI states" items={pageStates} />
+              <div id="route-Flow" tabIndex={-1} className="space-y-4">
+                <SpecList icon={MousePointer2} title="User actions" items={active.actionsAvailable} />
+                {spec?.buttons.map((action, index) => (
+                  <SpecList key={index} icon={ArrowRight} title={action.label} items={[action.action, action.result]} />
+                ))}
+                <SpecList icon={LayoutPanelTop} title="Wireframe and layout" items={layout} />
+                <SpecList icon={Layers3} title="Required UI states" items={pageStates} />
+              </div>
+              <div id="route-Data" tabIndex={-1} className="space-y-4">
+                <SpecList icon={Database} title="Data required" items={active.dataNeeded} />
+                {spec && <SpecList icon={Database} title="Writes" items={spec.dataWritten} />}
+              </div>
+              <div id="route-Checks" tabIndex={-1}>
+                <SpecList icon={CheckSquare2} title="Acceptance criteria" items={[...acceptance, ...accessibility, ...(spec?.fields.map(field => "Validate " + field + " and show errors beside the field.") || [])]} />
+              </div>
             </div>
           </section>
         )}
@@ -227,12 +241,6 @@ export const PagesPlannerScreen: React.FC<{ project: Project }> = ({ project }) 
   );
 };
 
-const Metric = ({ value, label }: { value: string | number; label: string }) => (
-  <div className="text-left">
-    <div className="text-2xl font-bold text-ui-ink">{value}</div>
-    <div className="text-xs uppercase text-ui-muted">{label}</div>
-  </div>
-);
 const Label = ({ icon: Icon, text }: { icon: any; text: string }) => (
   <div className="flex items-center gap-2 text-[13px] uppercase tracking-wider text-ui-muted">
     <Icon className="w-3.5 h-3.5 text-ui-accent-secondary" />
@@ -247,7 +255,7 @@ const Info = ({ title, text }: { title: string; text?: string }) => (
 );
 const Missing = () => <span className="text-[13px] text-ui-muted">Not specified in blueprint.</span>;
 const SpecList = ({ icon: Icon, title, items }: { icon: any; title: string; items?: string[] }) => (
-  <div className="tool-card">
+  <div className="tool-card" data-sequence={Icon === ArrowRight}>
     <Label icon={Icon} text={title} />
     <div className="space-y-2 mt-3">
       {items?.length ? (

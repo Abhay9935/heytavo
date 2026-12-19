@@ -78,16 +78,13 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
         </div>
         {nextAction && activeProject.blueprintStatus !== 'missing' && <ProjectHandoff key={activeProject.id} project={activeProject} next={nextAction}/>}
       </header>
-      <WorkspaceHealth />
-      {hasProject && activeProject.blueprintStatus !== 'missing' && <ProjectPulse project={activeProject} view="dashboard"/>}
-      {!hasProject && <WorkflowChart/>}
       <div className="dashboard-summary">
         <section className="dashboard-panel dashboard-current" aria-labelledby="current-workspace">
           <div className="dashboard-panel-title"><FolderKanban size={17} /> Active workspace</div>
           <h2 id="current-workspace" className="mt-4 break-words font-bold">{hasProject ? activeProject.title : 'Start your first workspace'}</h2>
           <p className="mt-2 text-sm text-ui-muted">{hasProject ? activeProject.appIdea || activeProject.blueprint.overview.tagline : 'Turn your idea into requirements, a blueprint and a build roadmap.'}</p>
           <div className="dashboard-actions">
-            <button onClick={() => hasProject ? openWorkspace(activeProject) : onNavigate('create_project')} className="app-control app-control-primary">{hasProject ? 'Open workspace' : 'Plan a project'} <ArrowRight size={16} /></button>
+            <button onClick={() => hasProject ? openWorkspace(activeProject) : onNavigate('create_project')} className="app-control app-control-primary">{hasProject ? 'Resume project' : 'Plan a project'} <ArrowRight size={16} /></button>
           </div>
         </section>
         <section className="dashboard-panel flex flex-col" aria-labelledby="roadmap-progress">
@@ -107,6 +104,9 @@ export function DashboardScreen({ projects, activeProject, onSelectProject, onNa
           </button>}
         </section>
       </div>
+      <WorkspaceHealth />
+      {hasProject && activeProject.blueprintStatus !== 'missing' && <ProjectPulse project={activeProject} view="dashboard"/>}
+      {!hasProject && <WorkflowChart/>}
       {hasProject && <div className="dashboard-tools">
         {actions.map(({ screen, title, caption, icon: Icon, color }) =>
           <SpotlightCard key={screen} spotlightColor={color} className="dashboard-tool" style={{ '--tool': color } as CSSProperties}>
