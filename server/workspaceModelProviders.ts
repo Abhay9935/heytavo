@@ -39,11 +39,21 @@ export interface WorkspaceModelResponse {
   usage?: WorkspaceModelUsage;
 }
 
+// Featured OpenRouter free coding models, pinned first with clear labels when
+// the rotating free catalog includes them. DeepSeek Flash is labelled with its
+// source to avoid confusion with the separate DeepSeek BYOK connection.
+const featuredFreeModels: Record<string, string> = {
+  'nvidia/nemotron-3-ultra-550b-a55b:free': 'NVIDIA Nemotron 3 Ultra (Free)',
+  'z-ai/glm-5.3:free': 'GLM 5.3 (Free)',
+  'deepseek/deepseek-v4-flash:free': 'DeepSeek Flash (Free · OpenRouter)',
+};
+
 export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
   async function request(provider: PersonalProvider, key: string, path: string, body?: object) {
     const base = {
       openai:'https://api.openai.com/v1', anthropic:'https://api.anthropic.com/v1',
       deepseek:'https://api.deepseek.com', mistral:'https://api.mistral.ai/v1', groq:'https://api.groq.com/openai/v1',
+      openrouter:'https://openrouter.ai/api/v1',
     }[provider];
     const headers: Record<string, string> = provider !== 'anthropic'
       ? { Authorization: `Bearer ${key}` }
@@ -100,15 +110,27 @@ export function createWorkspaceModelProviders(fetcher: typeof fetch = fetch) {
         )) continue;
         if (provider === 'anthropic' && !model.id.startsWith('claude-')) continue;
         if (provider === 'mistral' && model.capabilities?.completion_chat === false) continue;
+        // OpenRouter is offered for its free tier only: list just the :free
+        // variants so a connected key can never be billed through HeyTavo.
+        // The free catalog rotates, so models appear/disappear with it.
+        if (provider === 'openrouter' && !model.id.endsWith(':free')) continue;
         if (model.active === false || /whisper|embed|moderation|guard|transcri|speech|tts|ocr|rerank|safeguard|audio|compound/i.test(model.id)) continue;
+        const featured = provider === 'openrouter' ? featuredFreeModels[model.id] : undefined;
         models.set(model.id, {
           id: model.id,
-          name: typeof model.display_name === 'string' ? model.display_name.slice(0, 160) : model.id,
+          name: featured ?? (typeof model.display_name === 'string' ? model.display_name.slice(0, 160)
+            : typeof model.name === 'string' ? model.name.slice(0, 160) : model.id),
           verified: false,
         });
       }
       if (provider !== 'anthropic' || !result.has_more) {
-        return [...models.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
+        const rank = (id: string) => {
+          const index = Object.keys(featuredFreeModels).indexOf(id);
+          return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+        };
+        return [...models.values()]
+          .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+          .slice(0, 300);
       }
       if (typeof result.last_id !== 'string' || result.last_id === after) break;
       after = result.last_id;

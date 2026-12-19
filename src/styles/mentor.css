@@ -34,11 +34,11 @@
 .mentor-context strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mentor-context summary svg:first-child { color: var(--ui-accent); }
 .mentor-page details[open] summary svg:last-child { transform: rotate(180deg); }
-.mentor-context > div, .mentor-linked, .mentor-device {
+.mentor-context > div, .mentor-device {
   padding: 1rem;
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
+  border-radius: 14px;
   font-size: .85rem;
   line-height: 1.6;
 }
@@ -50,11 +50,11 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: var(--ui-radius);
+  border-radius: 14px;
   border: 1px solid var(--ui-line);
   background: var(--ui-inset);
 }
-.mentor-modes button { border-radius: 10px; color: var(--ui-muted); min-height: 44px; padding: .3rem .78rem; }
+.mentor-modes button { border-radius: 10px; color: var(--ui-muted); min-height: 34px; padding: .3rem .78rem; }
 .mentor-modes button:hover { color: var(--ui-ink); }
 .mentor-modes button[aria-pressed="true"] { color: var(--ui-accent); background: var(--ui-accent-tint); }
 .mentor-desk {
@@ -76,15 +76,15 @@
 .mentor-welcome p { font-size: .97rem; color: var(--ui-muted); margin-top: .8rem; line-height: 1.6; }
 .mentor-compose {
   border: 1px solid var(--ui-line-strong);
-  border-radius: var(--ui-radius);
+  border-radius: 24px;
   background: var(--ui-panel);
-  padding: 1.25rem 1rem .9rem;
-  scroll-margin-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding: 1rem .9rem .7rem;
+  box-shadow: 0 8px 32px #1c12350a, 0 2px 6px #12102305;
   transition: border-color .15s, box-shadow .15s;
 }
 .mentor-compose:focus-within {
   border-color: var(--ui-accent);
-  box-shadow: 0 0 0 3px var(--ui-accent-tint);
+  box-shadow: 0 0 0 3px var(--ui-accent-tint), 0 10px 34px #1712280a;
 }
 .mentor-page .mentor-compose textarea {
   display: block;
@@ -93,7 +93,7 @@
   border: 0;
   resize: none;
   field-sizing: content;
-  min-height: 4.5rem;
+  min-height: 3.1rem;
   max-height: min(32dvh, 18rem);
   font: inherit;
   line-height: 1.6;
@@ -104,7 +104,17 @@
   overflow-y: auto;
 }
 .mentor-compose textarea::placeholder { color: var(--ui-muted); opacity: 1; }
-.mentor-toolbar { display: flex; align-items: center; gap: .65rem; margin-top: .65rem; }
+.mentor-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.mentor-model-select { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .6rem; min-width: 0; }
+.mentor-model-pill {
+  min-height: 40px; max-width: 15rem; padding: .4rem 1.7rem .4rem .8rem;
+  font-size: .82rem; color: var(--ui-body); background: var(--ui-inset);
+  border: 1px solid var(--ui-line); border-radius: 12px;
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer;
+}
+.mentor-model-pill:enabled:hover { border-color: var(--mt-edge); background: var(--mt-tint); }
+.mentor-model-pill:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.mentor-model-pill:disabled { opacity: .52; cursor: not-allowed; }
 .mentor-attach, .mentor-picker {
   min-height: 40px;
   font-size: .82rem;
@@ -148,7 +158,7 @@
   padding: 0;
   background: var(--ui-panel);
   border: 1px solid var(--ui-line-strong);
-  border-radius: var(--ui-radius);
+  border-radius: 22px;
   box-shadow: 0 18px 76px #06041240;
 }
 .mentor-dialog::backdrop { background: #08061a70; backdrop-filter: blur(4px); }
@@ -179,7 +189,7 @@
 .mentor-starters button {
   padding: 1rem; text-align: left;
   color: var(--ui-ink); background: var(--ui-panel);
-  border: 1px solid var(--ui-line); border-radius: var(--ui-radius);
+  border: 1px solid var(--ui-line); border-radius: 16px;
   font-size: .87rem; font-weight: 630;
   justify-content: flex-start; gap: .75rem;
 }
@@ -249,11 +259,12 @@
   .mentor-welcome { padding: .9rem 0 .55rem; }
   .mentor-welcome p { font-size: .87rem; }
   .mentor-mark { width: 100px; margin-bottom: .6rem; }
-  .mentor-compose { border-radius: var(--ui-radius); padding: 1rem .75rem .75rem; }
+  .mentor-compose { border-radius: 19px; padding: 1rem .75rem .75rem; }
   .mentor-toolbar { gap: .4rem; }
   .mentor-shortcut { display: none; }
   .mentor-send { margin-left: auto; }
   .mentor-picker { font-size: .77rem; padding-inline: .6rem; gap: .35rem; }
+  .mentor-model-pill { font-size: .77rem; max-width: 10.5rem; padding-left: .6rem; }
   .mentor-starters { grid-template-columns: 1fr; gap: .5rem; }
   .mentor-starters button { padding: .7rem .9rem; }
   .mentor-starters svg:last-child { display: block; }

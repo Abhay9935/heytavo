@@ -14,6 +14,7 @@ export const personalProviderLabels = {
   deepseek: 'DeepSeek',
   mistral: 'Mistral',
   groq: 'Groq',
+  openrouter: 'OpenRouter · Free models',
 };
 export type PersonalProvider = keyof typeof personalProviderLabels;
 
