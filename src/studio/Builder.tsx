@@ -3,9 +3,9 @@ import { Sparkles, History, Terminal, CloudUpload, GitBranch, Check } from 'luci
 import type { Project } from '../types/blueprint';
 import { useAuth } from '../firebase/authContext';
 import { generateStudioSite } from '../firebase/aiLogicService';
-import { mentorModels, mentorBrief, type MentorModel } from '../project/mentorModels';
-import { listWorkspaceConnections, type WorkspaceModelConnection } from '../services/workspaceModels';
-import { askProjectMentor, linkedModelFailure } from '../services/workspaceMentor';
+import { mentorBrief } from '../project/mentorModels';
+import { askProjectMentor } from '../services/workspaceMentor';
+import { studioModels, studioFailure, withFreeFallback } from './freeModels';
 import { storage } from '../utils/browserStorage';
 import { validFiles, type DraftFile } from './files';
 import { bundle, check, entries, mergeFiles, proposal, read, sensitive } from './build';
@@ -14,6 +14,8 @@ import { hosted, stageRequest } from './Checks';
 import './builder.css';
 
 type Props = {
+  model: string;
+  pick: (model: string) => void;
   project: Project;
   files: DraftFile[];
   storageKey: string;
@@ -38,18 +40,7 @@ const tools = [
   ['History', History],
   ['Deploy', CloudUpload],
 ] as const;
-const budgetKey = (uid: string) =>
-  'devmentor_vibe_workspace:' + uid + ':usage:' + new Date().toISOString().slice(0, 10);
-function usage(key: string) {
-  try {
-    const n = Number(storage.getItem(key));
-    return Number.isSafeInteger(n) && n >= 0 ? n : 0;
-  } catch {
-    return 0;
-  }
-}
-
-export function Builder({ project, files, storageKey, commit, run, logs, save }: Props) {
+export function Builder({ model, pick, project, files, storageKey, commit, run, logs, save }: Props) {
   const { user } = useAuth();
   const [panel, show] = useState('Build');
   const [taskId, choose] = useState('');
@@ -57,9 +48,7 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
   const task = tasks.find((t) => t.id === taskId);
   const [turns, setTurns] = useState<{ request: string; changed: string[] }[]>([]);
   const [prompt, write] = useState('');
-  const [connections, connect] = useState<WorkspaceModelConnection[]>([]);
-  const [model, pick] = useState('gemini-3.5-flash-lite');
-  const [remaining, balance] = useState(() => 20 - usage(budgetKey(user?.uid || 'anonymous')));
+  const allowWorker = hosted && !!user;
   const [repair, retry] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,23 +77,7 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
   }>();
   const current = useRef(files);
   current.current = files;
-  const linked = connections
-    .flatMap((c) =>
-      c.models.map((m) => ({
-        key: JSON.stringify([c.id, m.id]),
-        label: c.label + ' · ' + m.name,
-        provider: c.provider,
-        selection: { connectionId: c.id, modelId: m.id },
-      })),
-    )
-    .find((m) => m.key === model);
-  useEffect(() => {
-    if (hosted && user)
-      listWorkspaceConnections()
-        .then((list) => connect(list.filter((c) => c.status === 'connected')))
-        .catch(() => connect([]));
-    return () => abort.current?.abort();
-  }, [user?.uid]);
+  useEffect(() => () => abort.current?.abort(), [user?.uid]);
 
   function checkpoint() {
     if (!validFiles(files)) {
@@ -135,7 +108,8 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
   async function generate() {
     const request = prompt.trim() || task?.title;
     if (!request) return tell('Describe the app or choose a roadmap task.');
-    const meter = budgetKey(user?.uid || 'anonymous');
+    let preferred = model;
+    let switchedTo = '';
     const controller = new AbortController();
     abort.current = controller;
     setGenerating(true);
@@ -169,21 +143,28 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
           return tell(
             'Remove possible credentials or reduce the project and source context to 37,500 characters.',
           );
-        if (!linked && !Object.hasOwn(mentorModels, model)) return tell('Choose an available model.');
-        const used = usage(meter);
-        if (used >= 20) return tell('Daily Studio request budget reached. Resets at midnight UTC.');
-        storage.setItem(meter, String(used + 1));
-        balance(19 - used);
         tell(attempt ? 'Repairing build issues…' : 'Building a proposal…');
-        const answer = linked
-          ? (
-              await askProjectMentor(
-                user,
-                { selection: linked.selection, prompt: question, mode: 'expert' },
-                controller.signal,
-              )
-            ).answer
-          : (await generateStudioSite(model as MentorModel, question, controller.signal)).text;
+        const result = await withFreeFallback(
+          preferred,
+          controller.signal,
+          {
+            spark: async (id) => (await generateStudioSite(id, question, controller.signal)).text,
+            worker: allowWorker
+              ? async (selection) =>
+                  (
+                    await askProjectMentor(
+                      user,
+                      { selection, prompt: question, mode: 'expert' },
+                      controller.signal,
+                    )
+                  ).answer
+              : undefined,
+          },
+          (label) => tell('Switching to ' + label + '…'),
+        );
+        preferred = result.id;
+        switchedTo = preferred === model ? '' : result.label;
+        const answer = result.text;
         controller.signal.throwIfAborted();
         try {
           draft = proposal(answer, draft);
@@ -201,15 +182,12 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
       if (entries.every((n) => read(draft, n) === read(files, n)))
         return tell('No changes returned. Try describing a specific interaction.');
       stage({ base: files, next: draft, request });
-      tell('Review the proposed source before running it.');
-    } catch (e) {
       tell(
-        controller.signal.aborted
-          ? 'Build stopped.'
-          : linked
-            ? linkedModelFailure(e, linked.selection) || 'Model unavailable.'
-            : 'Generation failed. Check model access and quota or choose a different model.',
+        (switchedTo ? 'Switched to ' + switchedTo + '. ' : '') +
+          'Review the proposed source before running it.',
       );
+    } catch (e) {
+      tell(controller.signal.aborted ? 'Build stopped.' : studioFailure(e));
     } finally {
       setGenerating(false);
       setBusy(false);
@@ -376,19 +354,10 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
               value={model}
               onChange={(e) => pick(e.target.value)}
             >
-              {Object.entries(mentorModels).map(([id, label]) => (
+              {studioModels(allowWorker).map(({ id, label }) => (
                 <option key={id} value={id}>
-                  {label}
+                  {label} · Free
                 </option>
-              ))}
-              {connections.map((c) => (
-                <optgroup key={c.id} label={c.label}>
-                  {c.models.map((m) => (
-                    <option key={m.id} value={JSON.stringify([c.id, m.id])}>
-                      {m.name}
-                    </option>
-                  ))}
-                </optgroup>
               ))}
             </select>
             <label>
@@ -451,12 +420,9 @@ export function Builder({ project, files, storageKey, commit, run, logs, save }:
             )}
           </form>
           <p>
-            Shares your plan, recent requests and three site files with the selected model. {remaining}/20
-            local request credits left today, including retries.{' '}
-            {linked && linked.provider !== 'cloudflare'
-              ? 'Your linked API account is billed by the provider.'
-              : 'Free quota applies.'}{' '}
-            <a href="?screen=models">Models &amp; API billing</a>
+            Studio is free. If a model reaches its limit, Studio automatically tries another free model. Your
+            plan, recent requests and three site files are shared with the models used
+            {allowWorker ? ' through Google or Cloudflare.' : ' through Google.'}
           </p>
         </>
       )}

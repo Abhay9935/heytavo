@@ -53,11 +53,19 @@ const server = await createServer(mergeConfig(config.config, {
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
+      function checkStudioQuota(model){
+        if(!window.__AUDIT_STUDIO_CALLS__)return;
+        window.__AUDIT_STUDIO_CALLS__.push(model);
+        if(window.__AUDIT_STUDIO_LIMIT__==='all'||model==='gemini-3.5-flash-lite')
+          throw Object.assign(new Error('private quota fixture'),{status:429});
+      }
       export async function generateStudioSite(model,prompt){
+        checkStudioQuota(model);
         if(!prompt.includes('Audit Alpha'))throw Error('missing context');
         return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};
       }
       export async function askCloudMentor(request){
+        checkStudioQuota(request.model);
         window.__AUDIT_MENTOR_COUNT__ = (window.__AUDIT_MENTOR_COUNT__ || 0) + 1;
         window.__AUDIT_HISTORY_SIZE__ = request.conversation?.length;
         if(window.__AUDIT_PENDING_MENTOR__) return new Promise((resolve, reject) => {
