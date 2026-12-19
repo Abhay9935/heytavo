@@ -563,8 +563,9 @@ function ModelConnections() {
               {activeProvider === 'openrouter' && (
                 <p className="text-xs leading-relaxed text-ui-muted">
                   OpenRouter is connected for its free models only, such as NVIDIA Nemotron 3 Ultra (Free)
-                  and GLM 5.3 (Free) when available. Free models allow 50 requests a day (1,000 after buying
-                  $10 of credits) and can be slow at peak times. Paste the key here, never in chat.
+                  and GLM 5.3 (Free) when available. Only free models are listed, so this connection cannot
+                  spend credits. Free models allow 50 requests a day and can be slow at peak times. Paste
+                  the key here, never in chat.
                 </p>
               )}
               {activeProvider === 'openai' && (
