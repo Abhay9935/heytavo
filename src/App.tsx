@@ -62,6 +62,8 @@ const FeatureBuilderScreen = screenRegistry.feature_builder.component;
 const VibeWorkspaceScreen = screenRegistry.vibe_workspace.component;
 const NotificationsScreen = screenRegistry.notifications.component;
 const WhatsNewScreen = screenRegistry.whats_new.component;
+const PrivacyPolicyScreen = screenRegistry.privacy.component;
+const TermsOfServiceScreen = screenRegistry.terms.component;
 
 function ScreenLoader() {
   return (
@@ -432,7 +434,7 @@ function AppContent() {
 
   // Keep protected workspaces behind authentication loading, but never block the public landing page.
   // The landing navigation updates automatically if/when Firebase resolves an existing session.
-  if ((authLoading && !['landing', 'create_project'].includes(currentScreen)) || (!user && !screenRegistry[currentScreen].public)) {
+  if ((authLoading && !['landing', 'create_project', 'privacy', 'terms'].includes(currentScreen)) || (!user && !screenRegistry[currentScreen].public)) {
     return (
       <div className="min-h-screen bg-ui-panel flex flex-col items-center justify-center text-ui-ink p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
@@ -441,7 +443,7 @@ function AppContent() {
     );
   }
 
-  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && (!['landing', 'login', 'create_project'].includes(currentScreen) || requiresScopedProject)) {
+  if (user && (!projectsLoadedForUser || projectsOwner !== user.uid) && (!['landing', 'login', 'create_project', 'privacy', 'terms'].includes(currentScreen) || requiresScopedProject)) {
     return (
       <div className="min-h-screen bg-ui-panel flex flex-col items-center justify-center text-ui-ink p-4" role="status" aria-live="polite">
         <DevMentorLogo variant="icon" size="lg" animated className="dm-logo-loading mb-4" />
@@ -556,6 +558,10 @@ function AppContent() {
         return <NotificationsScreen onNavigate={navigateTo} />;
       case 'whats_new':
         return <WhatsNewScreen onNavigate={navigateTo} />;
+      case 'privacy':
+        return <PrivacyPolicyScreen onNavigate={navigateTo} />;
+      case 'terms':
+        return <TermsOfServiceScreen onNavigate={navigateTo} />;
       default:
         { const unknown: never = currentScreen; throw new Error(`Unknown screen: ${unknown}`); }
     }
