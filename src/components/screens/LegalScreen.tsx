@@ -74,7 +74,7 @@ function LegalDocument({ markdown }: { markdown: string }) {
   return <div className="space-y-4 text-[15px] leading-relaxed text-ui-body">{blocks}</div>;
 }
 
-function LegalScreen({ markdown, onNavigate }: { markdown: string; onNavigate: (screen: ScreenId) => void }) {
+export function LegalScreen({ markdown, onNavigate }: { markdown: string; onNavigate: (screen: ScreenId) => void }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <button
