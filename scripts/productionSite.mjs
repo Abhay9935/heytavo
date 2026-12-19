@@ -1,6 +1,6 @@
-// Firebase still serves the existing Hosting site until a second hostname
-// has passed the authentication and deep-link checks.
-export const currentProductionSite = 'https://devblueprint-ai-abk-1022.web.app/';
+// Tavoworkbench is the public canonical hostname. The original
+// devblueprint Hosting site stays available for existing links and drafts.
+export const currentProductionSite = 'https://tavoworkbench.web.app/';
 
 export function publishedSite(value) {
   if (!value || value === 'preview') return undefined;
