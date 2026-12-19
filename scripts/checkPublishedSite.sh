@@ -4,7 +4,7 @@ set -euo pipefail
 legacy_site='https://devblueprint-ai-abk-1022.web.app'
 workbench_site='https://tavoworkbench.web.app'
 deep_path='/?screen=project_overview&project=legacy-link-check'
-site="${HEY_TAVO_PUBLIC_SITE_URL:-$legacy_site/}"
+site="${HEY_TAVO_PUBLIC_SITE_URL:-$workbench_site/}"
 site="${site%/}"
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
