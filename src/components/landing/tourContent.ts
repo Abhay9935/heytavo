@@ -57,6 +57,8 @@ export const screenDemos = {
   settings: demo('Project Defaults', 'Review the default setup', 'Starter preferences', 'Use a web project as the starting point for new builds.', 'Project-level choices can still be customized.'),
   notifications: demo('Studio North blueprint is ready', 'Preview opening a notification', 'Project update links to its workspace', 'Opening the notification marks the sample update as read.'),
   whats_new: demo('Published release notes', 'Expand a sample release note', 'Guided Build improvements', 'See the project task order and required checks from the same guide.'),
+  privacy: demo('Privacy Policy', 'Read how HeyTavo handles your data', 'Google sign-in, AI processing, and your DPDP rights explained', 'Your content is sent to Google Gemini only to generate your plan.'),
+  terms: demo('Terms of Service', 'Read the rules for using HeyTavo', 'AI output disclaimer, acceptable use, and ownership', 'You own your content and may use generated plans in your projects.'),
 } satisfies Record<Exclude<CanonicalScreenId, 'landing'>, Demo>;
 
 export const utilityDemos = {
