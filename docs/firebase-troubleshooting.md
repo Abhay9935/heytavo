@@ -44,7 +44,7 @@ The tutor now displays a safe **Support code** and an appropriate Firebase Conso
 | Support code | Project owner action |
 | --- | --- |
 | `AI_SETUP` | Open [Firebase AI Logic](https://console.firebase.google.com/project/devblueprint-ai-abk-1022/ailogic). Complete **Get started** for the **Gemini Developer API**, which matches the app's `GoogleAIBackend`. Confirm the Firebase AI Logic API is enabled; allow time for propagation. |
-| `AI_APP_CHECK` | Open [App Check](https://console.firebase.google.com/project/devblueprint-ai-abk-1022/appcheck). Check that the deployed Firebase web app is registered with reCAPTCHA Enterprise and that its site key allows `devblueprint-ai-abk-1022.web.app`. Preserve enforcement; do not work around it with a production debug token. |
+| `AI_APP_CHECK` | Open [App Check](https://console.firebase.google.com/project/devblueprint-ai-abk-1022/appcheck). Check that the deployed Firebase web app is registered with reCAPTCHA Enterprise and that its site key allows both `tavoworkbench.web.app` and `devblueprint-ai-abk-1022.web.app`. Preserve enforcement; do not work around it with a production debug token. |
 | `AI_API_KEY` | Review the existing Firebase browser key's API and website restrictions. It must permit Firebase AI Logic (`firebasevertexai.googleapis.com`) from the permanent site. Keep restrictions scoped to the application. |
 | `AI_PERMISSION` / `AI_AUTHENTICATION` | Review the denied Firebase request and project access. For an authentication failure, restore the signed-in session and retry. |
 | `AI_QUOTA` / `AI_BILLING` | Review provider usage, quota or billing status in AI Logic. A model change cannot repair a project-wide quota/billing rejection. |

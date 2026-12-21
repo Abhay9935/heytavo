@@ -51,4 +51,5 @@ done
 # ordinary deploys independent of model quotas and provider availability.
 if git log -1 --format=%B | grep -qx 'Verify-Studio-AI: yes'; then
   node scripts/checkLiveStudio.mjs
+  node scripts/checkLiveStudio.mjs --legacy
 fi
