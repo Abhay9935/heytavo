@@ -67,6 +67,20 @@ await assert.rejects(
     return true;
   },
 );
+for (const code of ["appCheck/initial-throttle", "appCheck/throttled"]) {
+  state.error = Object.assign(new Error("private provider details"), {
+    code,
+    customData: { httpStatus: 403 },
+  });
+  await assert.rejects(() => realModule.verifyAppForAI(false), (error) => {
+    const failure = describeAIFailure(error);
+    assert.match(failure.message, /wait before retrying/);
+    assert.equal(failure.tryAnotherModel, false);
+    assert.equal(failure.stage, "app-check-token");
+    assert.doesNotMatch(JSON.stringify(failure), /private provider details/);
+    return true;
+  });
+}
 state.error = Object.assign(new Error("private SDK payload"), {
   code: "appCheck/fetch-status-error",
   customData: { httpStatus: 401 },

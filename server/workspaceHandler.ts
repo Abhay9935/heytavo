@@ -1,4 +1,3 @@
-import { handleWorkspaceStudio, studioConfigured } from './workspaceStudio';
 import { workspaceRunnerBlocker } from './workspaceSandbox';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleWorkspaceModelsRequest } from './workspaceModels';
@@ -50,10 +49,9 @@ export async function handleWorkspaceRequest(req: IncomingMessage, res: ServerRe
   const path = (req.url || '').split('?')[0];
   if (path === '/api/workspace/health' && req.method === 'GET') {
     res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify({ service: 'heytavo-workspace', runnerConfigured: await runnerReady(), studioConfigured: studioConfigured() }));
+    return res.end(JSON.stringify({ service: 'heytavo-workspace', runnerConfigured: await runnerReady() }));
   }
   try {
-    if (path.startsWith('/api/workspace/studio/')) return await handleWorkspaceStudio(req,res);
     if (/^\/api\/workspace\/models(?:\/|$)/.test(path)) {
       return await handleWorkspaceModelsRequest(req, res);
     }

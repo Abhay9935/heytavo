@@ -17,11 +17,10 @@ try{
      !/^[A-Za-z0-9+/]{43}=$/.test(env.WORKSPACE_MODEL_ENCRYPTION_KEY||'')||
      !(env.WORKSPACE_ALLOWED_ORIGINS||'').split(',').every(value=>value.startsWith('https://')&&new URL(value).origin===value))
      throw Error();
-  step='private data directory and schema';
+  step='private data directory';
   const dir=env.WORKSPACE_DATA_DIR;
   if(!dir||!isAbsolute(dir)||!statSync(dir).isDirectory()||(statSync(dir).mode&0o077))throw Error();
   accessSync(dir,constants.R_OK|constants.W_OK|constants.X_OK);
-  accessSync(new URL('./schema.sql',import.meta.url),constants.R_OK);
   step='Firebase Admin credentials and Auth read permission';
   const app=initializeApp({projectId:env.FIREBASE_PROJECT_ID,credential:applicationDefault()});
   const id='heytavo-check-'+randomUUID();

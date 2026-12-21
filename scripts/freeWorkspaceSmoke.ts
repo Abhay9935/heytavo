@@ -86,10 +86,6 @@ globalThis.fetch = async (input, init) => {
   const url = String(input);
   if (url.startsWith('https://www.googleapis.com/service_accounts/'))
     return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test' }] });
-  if (url.startsWith('https://firestore.googleapis.com/')) {
-    assert(url.includes('/projects/' + id + '?mask.fieldPaths=ownerId'));
-    return Response.json({ fields: { ownerId: { stringValue: 'owner' } } });
-  }
   assert.equal(url, 'https://test.supabase.co/rest/v1/rpc/heytavo_workspace');
   assert.equal(new Headers(init?.headers).get('apikey'), providerKey);
   const { operation, actor, project_id, payload } = JSON.parse(String(init?.body));
@@ -110,7 +106,7 @@ globalThis.fetch = async (input, init) => {
 };
 try {
   const health = await call('health');
-  assert(health.freeOnly && health.studioConfigured && !health.runnerConfigured);
+  assert(health.freeOnly && !('studioConfigured' in health) && !health.runnerConfigured);
   await call('health', undefined, 403, owner, 'https://unrelated.example');
   await call('models', undefined, 204, '', origin, 'OPTIONS');
   await call('models', undefined, 401, '');
@@ -140,61 +136,11 @@ try {
     await call('mentor', { selection:{ ...selection, modelId:'unlisted' },prompt:'Review' }, 400);
     assert.equal(calls, 8);
   }
-  const route = 'studio/' + id + '/';
   const before = dbCalls;
-  await call(route + 'list', {}, 404, signed('other'));
-  await call(route + 'simulate', {}, 404, signed('other'));
-  await call(route + 'test', {}, 501);
-  await call(route + 'save', { files: [] }, 400);
+  for (const action of ['save', 'list', 'restore', 'test', 'data', 'records', 'simulate'])
+    await call('studio/' + id + '/' + action, {}, 404);
   assert.equal(dbCalls, before);
-  const files = [{ name: 'index.html', language: 'html', content: '<main>Test</main>' }];
-  const saved = await call(route + 'save', { files });
-  const simulation = await call(route + 'simulate', {});
-  console.log('Free Worker passed origin, identity, owner, redaction, model and no-runner checks.');
-  if (db) {
-    assert.equal(simulation.passed,true);
-    assert.deepEqual(simulation.steps.map((step:{actual:number})=>step.actual),[401,200,409,200,200,409]);
-    assert.doesNotMatch(JSON.stringify(simulation),/password|cookie|Fictional request/i);
-    const version = saved.versions[0];
-    assert.deepEqual((await call(route + 'restore', { version })).files, files);
-    for (let i = 0; i < 10; i++) await call(route + 'save', { files });
-    assert.equal((await call(route + 'list', {})).versions.length, 10);
-    await call(route + 'restore', { version }, 404);
-    const config = { title: 'Example', label: 'Review', heading: 'Share' };
-    const login = { login: 'manager', password: randomUUID() };
-    await call(route + 'data', { operation: 'create', version: 0, config, ...login });
-    await call(route + 'data', { operation: 'update', version: 0, config }, 409);
-    await call(route + 'data', {
-      operation: 'update',
-      version: 1,
-      config: { ...config, label: 'Updated' },
-    });
-    assert.deepEqual((await call(route + 'data', { operation: 'rollback', version: 2 })).config, config);
-    const clientId = randomUUID();
-    const inbox = async (action: string, body = {}, expected = 200, client = clientId) => {
-      const result = await call(route + 'records', { action, clientId: client, body });
-      assert.equal(result.status, expected, action);
-      return result.data;
-    };
-    await inbox('requests', {}, 401);
-    await inbox('health');
-    const request = { message: 'Sample', reference: randomUUID() };
-    await inbox('submit', request);
-    await inbox('submit', request, 409);
-    await inbox('login', login);
-    await inbox('requests', {}, 401, randomUUID());
-    const reviewer = { login: 'reviewer', password: randomUUID() };
-    await inbox('reviewer', reviewer);
-    await inbox('logout');
-    await inbox('requests', {}, 401);
-    await inbox('login', reviewer);
-    await inbox('reviewer', login, 403);
-    const { items } = await inbox('requests');
-    await inbox('decide', { id: items[0].id, state: 'accepted' });
-    await inbox('decide', { id: items[0].id, state: 'declined' }, 409);
-    assert.equal((await inbox('requests')).items[0].state, 'accepted');
-    console.log('PostgreSQL checkpoints, retention, rollback, roles, sessions and decisions passed.');
-  }
+  console.log('Free Worker passed origin, identity, removed routes, redaction, model and no-runner checks.');
 } finally {
   globalThis.fetch = real;
 }

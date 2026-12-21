@@ -47,7 +47,6 @@ const RepositoryHealthScreen = lazyRoute(() => import('../components/screens/Rep
 const ProjectDoctorScreen = lazyRoute(() => import('../components/screens/ProjectDoctorScreen').then((m) => ({ default: m.ProjectDoctorScreen })));
 const ErrorCenterScreen = lazyRoute(() => import('../components/screens/ErrorCenterScreen').then((m) => ({ default: m.ErrorCenterScreen })));
 const FeatureBuilderScreen = lazyRoute(() => import('../components/screens/FeatureBuilderScreen').then((m) => ({ default: m.FeatureBuilderScreen })));
-const VibeWorkspaceScreen = lazyRoute(() => import('../components/screens/VibeWorkspaceScreen').then((m) => ({ default: m.VibeWorkspaceScreen })));
 const NotificationsScreen = lazyRoute(() => import('../components/screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen })));
 const WhatsNewScreen = lazyRoute(() => import('../components/screens/WhatsNewScreen').then((m) => ({ default: m.WhatsNewScreen })));
 const PrivacyPolicyScreen = lazyRoute(() => import('../components/screens/LegalScreen').then((m) => ({ default: m.PrivacyPolicyScreen })));
@@ -97,7 +96,6 @@ export const screenRegistry = {
   project_doctor: { component: ProjectDoctorScreen, title: 'Project Doctor', parent: 'projects', requiresProject: true, public: false },
   error_center: { component: ErrorCenterScreen, title: 'Error Center', parent: 'projects', requiresProject: false, public: false },
   feature_builder: { component: FeatureBuilderScreen, title: 'Feature Builder', parent: 'projects', requiresProject: true, public: false },
-  vibe_workspace: { component: VibeWorkspaceScreen, title: 'HeyTavo Studio', parent: 'projects', requiresProject: true, public: false },
   notifications: { component: NotificationsScreen, title: 'Notifications', parent: 'dashboard', requiresProject: false, public: false },
   whats_new: { component: WhatsNewScreen, title: "What's New", parent: 'notifications', requiresProject: false, public: false },
   privacy: { component: PrivacyPolicyScreen, title: 'Privacy Policy', parent: 'landing', requiresProject: false, public: true },

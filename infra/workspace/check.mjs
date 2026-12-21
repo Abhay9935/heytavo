@@ -26,11 +26,12 @@ try {
   const health = await fetch(base+'/api/workspace/health',{headers:{origin}});
   const data = await health.json();
   assert.equal(data.service,'heytavo-workspace');
-  assert.equal(data.studioConfigured,false);
   assert.equal(typeof data.runnerConfigured,'boolean');
+  assert.ok(!('studioConfigured' in data));
+  assert.equal((await fetch(base+'/api/workspace/studio/proj_check/list',{method:'POST'})).status,404);
   if(mentorOnly)assert.equal(data.runnerConfigured,false);
   const routes = [['models','GET'],['mentor','POST']];
-  if(!mentorOnly)routes.push(['runs/configuration','GET'],['github/connect','POST'],['studio/proj_check/list','POST']);
+  if(!mentorOnly)routes.push(['runs/configuration','GET'],['github/connect','POST']);
   else assert.equal((await fetch(base+'/api/workspace/runs/configuration')).status,404);
   for (const [path, method] of routes) {
     const res = await fetch(base + '/api/workspace/' + path, { method, headers: { origin } });

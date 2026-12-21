@@ -2,7 +2,6 @@ import { redactRunText } from '../../server/redactRunText';
 import { WorkspaceModelError } from '../../server/workspaceModelProviders';
 import { accountModels, enabled, freeModels, type VaultEnv } from './modelVault';
 export { ModelVault } from './modelVault';
-import { validFiles } from '../../src/studio/files';
 
 const project = 'devblueprint-ai-abk-1022';
 type Env = VaultEnv & {
@@ -90,24 +89,7 @@ async function authenticate(token: string) {
   }
 }
 
-async function owner(token: string, uid: string, id: string, appCheck: string | null) {
-  const url =
-    'https://firestore.googleapis.com/v1/projects/' +
-    project +
-    '/databases/(default)/documents/projects/' +
-    id +
-    '?mask.fieldPaths=ownerId';
-  const res = await fetch(url, {
-    headers: { Authorization: 'Bearer ' + token, ...(appCheck && { 'X-Firebase-AppCheck': appCheck }) },
-    redirect: 'manual',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok && ![403, 404].includes(res.status))
-    throw new Failure(503, 'Cannot verify the saved project. Try again.');
-  if (!res.ok || ((await res.json()) as any).fields?.ownerId?.stringValue !== uid)
-    throw new Failure(404, 'Save this project to your account before continuing.');
-}
-async function rpc(env: Env, operation: string, uid = '', id = '', payload: Payload = {}) {
+async function rpc(env: Env, operation: 'health' | 'mentor', uid = '') {
   if (
     !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SUPABASE_URL) ||
     !env.SUPABASE_SECRET_KEY?.startsWith('sb_secret_')
@@ -118,7 +100,7 @@ async function rpc(env: Env, operation: string, uid = '', id = '', payload: Payl
     redirect: 'manual',
     signal: AbortSignal.timeout(10000),
     headers: { apikey: env.SUPABASE_SECRET_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ operation, actor: uid, project_id: id, payload }),
+    body: JSON.stringify({ operation, actor: uid, project_id: '', payload: {} }),
   });
   if (!response.ok) throw unavailable();
   const result = (await response.json()) as Payload;
@@ -196,71 +178,6 @@ async function mentor(env: Env, uid: string, body: Payload) {
   await models.verified(connectionId, modelId);
   return { answer, selection: { connectionId, modelId } };
 }
-function studioInput(action: string, body: Payload) {
-  if (action === 'list' || action === 'simulate') return {};
-  if (action === 'restore' && typeof body.version === 'string' && /^\d{13}$/.test(body.version))
-    return { version: body.version };
-  if (action === 'save' && validFiles(body.files))
-    return { files: body.files.map(({ name, language, content }) => ({ name, language, content })) };
-  if (action === 'data') {
-    if (body.operation === 'status') return { operation: 'status' };
-    if (!Number.isSafeInteger(body.version) || body.version < 0) throw invalid();
-    if (body.operation === 'rollback') return { operation: 'rollback', version: body.version };
-    if (
-      !['create', 'update'].includes(body.operation) ||
-      !['title', 'heading', 'label'].every((k) => validText(body.config?.[k], 120))
-    )
-      throw invalid();
-    const { title, heading, label } = body.config;
-    if (body.operation === 'create') staff(body);
-    return {
-      operation: body.operation,
-      version: body.version,
-      config: { title, heading, label },
-      login: body.login,
-      password: body.password,
-    };
-  }
-  if (action === 'records' && typeof body.clientId === 'string' && /^[a-f0-9-]{36}$/.test(body.clientId)) {
-    const args = body.body || {};
-    switch (body.action) {
-      case 'login':
-      case 'reviewer':
-        staff(args);
-        break;
-      case 'submit':
-        if (
-          !validText(args.message, 1000) ||
-          typeof args.reference !== 'string' ||
-          !/^[a-f0-9-]{36}$/i.test(args.reference)
-        )
-          throw invalid();
-        break;
-      case 'decide':
-        if (!Number.isSafeInteger(args.id) || !['accepted', 'declined'].includes(args.state)) throw invalid();
-        break;
-      case 'requests':
-      case 'logout':
-      case 'health':
-        break;
-      default:
-        throw invalid();
-    }
-    return { action: body.action, clientId: body.clientId, body: args };
-  }
-  throw invalid();
-}
-function staff(input: Payload) {
-  if (
-    typeof input.login !== 'string' ||
-    !/^[a-z][a-z0-9_-]{2,29}$/i.test(input.login) ||
-    typeof input.password !== 'string' ||
-    input.password.length < 12 ||
-    input.password.length > 128
-  )
-    throw new Failure(400, 'Check your staff username and password length.');
-}
-
 export default {
   async fetch(req: Request, env: Env) {
     const origin = req.headers.get('origin');
@@ -286,7 +203,6 @@ export default {
         return send({
           service: 'heytavo-workspace',
           runnerConfigured: false,
-          studioConfigured: true,
           storage: 'Supabase',
           freeOnly: true,
           mentorConfigured: !!env.AI,
@@ -321,19 +237,7 @@ export default {
         throw new Failure(501, 'Free workspaces use guided builds. Run tests in your editor.', 'guided_only');
       if (/^\/api\/workspace\/models(\/|$)/.test(path))
         throw new Failure(404, 'Unknown model connection.');
-      const match = path.match(
-        /^\/api\/workspace\/studio\/([a-zA-Z0-9_-]{1,128})\/(save|list|restore|test|data|records|simulate)$/,
-      );
-      if (!match || req.method !== 'POST') throw new Failure(404, 'Unknown endpoint.');
-      const [, id, action] = match;
-      if (action === 'test')
-        throw new Failure(
-          501,
-          'Cloudflare Workers cannot run project code. Export the files and run tests locally.',
-        );
-      const body = studioInput(action, await read(req, action === 'save' ? 500000 : 12000));
-      await owner(token, uid, id, req.headers.get('X-Firebase-AppCheck'));
-      return send(await rpc(env, action, uid, id, body));
+      throw new Failure(404, 'Unknown endpoint.');
     } catch (e) {
       if (e instanceof WorkspaceModelError) return send({ code: e.code, error: e.message, limit: e.limit }, e.statusCode);
       if (e instanceof Failure) return send({ code: e.code, error: e.message }, e.status);

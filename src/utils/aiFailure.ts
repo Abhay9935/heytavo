@@ -175,7 +175,10 @@ export function describeAIFailure(error: unknown): AIFailure {
           : undefined;
   return {
     kind,
-    message: messages[kind],
+    message:
+      kind === "app-check" && status === 403 && e.verificationStage === "app-check-token"
+        ? "Firebase App Check rejected this browser. Allow reCAPTCHA in your browser and wait before retrying. If this persists, the project owner should check the App Check registration and allowed domains."
+        : messages[kind],
     diagnostic: `AI_${kind.toUpperCase().replaceAll("-", "_")} · ${safeCode}${status ? ` · HTTP ${status}` : ""}`,
     ...(status ? { status } : {}),
     ...(setupPage ? { setupPage } : {}),

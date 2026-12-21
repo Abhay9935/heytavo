@@ -20,8 +20,7 @@ async function request(path,method,status){
 const health=await request('health','GET',200);
 assert.equal(health.service,'heytavo-workspace');
 await request('mentor','OPTIONS',204);
-for(const [path,method] of [['models','GET'],['mentor','POST'],['runs/configuration','GET'],['studio/proj_check/list','POST']])await request(path,method,401);
+for(const [path,method] of [['models','GET'],['mentor','POST'],['runs/configuration','GET']])await request(path,method,401);
 console.log('HTTPS, CORS and signed-out route checks passed. Test a saved project separately.');
-assert.equal(health.studioConfigured,true,'Workspace storage missing.');
 assert.equal(health.runnerConfigured,true,'Isolated runner unavailable.');
-console.log('Storage configured and runner detected. Run a real test in the editor before release.');
+console.log('Runner detected. Run a real test in the editor before release.');

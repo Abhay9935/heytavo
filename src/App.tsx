@@ -59,7 +59,6 @@ const RepositoryHealthScreen = screenRegistry.repository_health.component;
 const ProjectDoctorScreen = screenRegistry.project_doctor.component;
 const ErrorCenterScreen = screenRegistry.error_center.component;
 const FeatureBuilderScreen = screenRegistry.feature_builder.component;
-const VibeWorkspaceScreen = screenRegistry.vibe_workspace.component;
 const NotificationsScreen = screenRegistry.notifications.component;
 const WhatsNewScreen = screenRegistry.whats_new.component;
 const PrivacyPolicyScreen = screenRegistry.privacy.component;
@@ -552,8 +551,6 @@ function AppContent() {
         return <ErrorCenterScreen project={activeProject} onNavigate={navigateTo} />;
       case 'feature_builder':
         return <FeatureBuilderScreen project={activeProject} onUpdateProject={handleUpdateActiveProject} onNavigate={navigateTo} />;
-      case 'vibe_workspace':
-        return <VibeWorkspaceScreen project={activeProject} save={handleUpdateActiveProject} />;
       case 'notifications':
         return <NotificationsScreen onNavigate={navigateTo} />;
       case 'whats_new':

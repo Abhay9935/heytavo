@@ -3,21 +3,7 @@ import { newDiscovery } from '../src/components/discovery/discoveryEngine';
 import { projectFromDiscovery } from '../src/components/discovery/discoveryProject';
 import { startIntake, localTurn } from '../src/components/discovery/projectIntake';
 import { isProductPlan } from '../src/project/validateProductPlan';
-import { validPath, missingIds, validFiles } from '../src/studio/files';
 
-assert(!validPath('../app.js'));
-assert(!validPath('config/.env'));
-assert(validPath('tests/integration.test.mjs'));
-assert(
-  !validFiles([
-    { name: 'a', content: '', language: 'js' },
-    { name: 'a', content: '', language: 'js' },
-  ]),
-);
-assert.deepEqual(
-  missingIds('<div id="view">', "document.querySelector('#view'); document.getElementById('app')"),
-  ['app'],
-);
 const owner = localTurn(startIntake(newDiscovery()), 'I want to build a website for my studio.');
 assert.equal(owner.audience, '');
 assert.equal(owner.question?.id, 'audience');

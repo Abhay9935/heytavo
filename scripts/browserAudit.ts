@@ -1,4 +1,3 @@
-import {runLivingStudioChecks} from './livingStudioBrowser';
 import { reviewScreens } from './designReview';
 import { checkPagesPlanner } from './pagesPlannerBrowser';
 import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
@@ -54,29 +53,7 @@ const server = await createServer(mergeConfig(config.config, {
       export async function updateDesignWorkspace(uid,action){if(window.__AUDIT_DESIGN_ERROR__)throw new Error('Audit: design save denied');const next=reduceDesignWorkspace(await getDesignWorkspace(uid),action);localStorage.setItem(key(uid),JSON.stringify(next));return next;}`;
     if (id === `${root}/src/firebase/config.ts`) return `import {GoogleAuthProvider} from 'firebase/auth';${account}export const isFirebaseConfigured=Boolean(window.__AUDIT_INTAKE_PROVIDER__);export const isAppCheckConfigured=false;export const appCheck=null;export const app=null;export const auth={get currentUser(){return window.__AUDIT_AUTH__===false?null:account}};export const db=null;export const firebaseConfig={};export const googleProvider=new GoogleAuthProvider();`;
     if (id === `${root}/src/firebase/aiLogicService.ts`) return `
-      function checkStudioQuota(model){
-        if(!window.__AUDIT_STUDIO_CALLS__)return;
-        window.__AUDIT_STUDIO_CALLS__.push(model);
-        if(window.__AUDIT_STUDIO_LIMIT__==='all'||model==='gemini-3.5-flash-lite')
-          throw Object.assign(new Error('private quota fixture'),{status:429});
-      }
-      export async function generateStudioSite(model,prompt){
-        if(prompt.startsWith('Return only a JSON object with one key')){
-          window.__AUDIT_STUDIO_CALLS__.push(model);
-          return {text:JSON.stringify({'index.html':'<h1>'+prompt.match(/Brew [0-9]+/)[0]+'</h1><p>Coffee</p>'})};
-        }
-        checkStudioQuota(model);
-        if(!prompt.includes('Audit Alpha'))throw Error('missing context');
-        return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};
-      }
-      export async function generateStudioArray(model,prompt){
-        if(window.__STUDIO_VERIFY_DENIED__)throw Object.assign(new Error('private error detail'),{code:'appCheck/fetch-status-error',verificationStage:'app-check-token',customData:{httpStatus:403}});
-        if(prompt.includes('Choose a plausible sequence'))return {text:window.__INVALID_PLAN__?'[42]':'[0]'};
-        return {text:JSON.stringify(['One','Two','Three'].map(n=>['<button>'+n+'</button>','button { color: blue }','document.querySelector("button").onclick=e=>e.target.textContent="Done"']))};
-      }
       export async function askCloudMentor(request){
-        if(window.__STUDIO_AUDIT__)return {text:String.fromCharCode(96).repeat(3)+'html'+String.fromCharCode(10)+'<h1>Test</h1><button>One</button>'+String.fromCharCode(10)+String.fromCharCode(96).repeat(3)+'The heading identifies this page.'};
-        checkStudioQuota(request.model);
         window.__AUDIT_MENTOR_COUNT__ = (window.__AUDIT_MENTOR_COUNT__ || 0) + 1;
         window.__AUDIT_HISTORY_SIZE__ = request.conversation?.length;
         if(window.__AUDIT_PENDING_MENTOR__) return new Promise((resolve, reject) => {
@@ -251,12 +228,16 @@ async function qualityFlows(page: Page) {
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));
   await page.getByRole('button',{name:'Mark Passed',exact:true}).click();
   await page.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('__audit_workspace:audit-user:audit-alpha')||'{}').qaStatus||{}).includes('passed'));
-  await page.goto(`${base}/?screen=deployment`);await ready(page,'deployment');await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();
+  await page.goto(`${base}/?screen=deployment`);await ready(page,'deployment');
+  await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();
+  await page.getByRole('heading',{name:'Release Pipeline',exact:true}).waitFor();
+  assert.equal(await page.getByText(/HeyTavo Studio|Build a prototype/).count(),0);
   const gate=page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true});
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:true}));await gate.click();
   await page.getByRole('alert').filter({hasText:'sign in again'}).waitFor();assert.equal(await gate.locator('.line-through').count(),0);
   await page.evaluate(()=>Object.assign(window,{__AUDIT_WORKSPACE_SAVE_ERROR__:false}));await gate.click();await gate.locator('.line-through').waitFor();
-  await page.reload();await ready(page,'deployment');await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();await page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true}).locator('.line-through').waitFor();
+  await page.reload();await ready(page,'deployment');
+  await page.getByRole('tab',{name:'Release checklist workspace',exact:true}).click();await page.getByRole('button',{name:fixtures[0].blueprint.deployment.preLaunchChecklist[0],exact:true}).locator('.line-through').waitFor();
 
   await page.goto(`${base}/?screen=projects`);await ready(page,'projects');
   let alpha=page.locator('article').filter({has:page.getByRole('heading',{name:'Audit Alpha',exact:true})});
@@ -297,41 +278,7 @@ async function auditPagesPlanner() {
 }
 
 try {
-  if (process.env.AUDIT_LIVING_ONLY === '1') {
-    const context = await browser.newContext({ viewport: {width:1440,height:1000} });
-    await context.addInitScript((fixtures) => {
-      if(window.top === window.self) Object.assign(window,{__AUDIT_PROJECTS__:fixtures,__STUDIO_AUDIT__:true});
-    }, fixtures);
-    await context.route('**/api/**', route=>route.fulfill({json:{connections:[],configuration:null,run:null}}));
-    await context.route(/^https:\/\//,route=>route.fulfill({body:''}));
-    const page=await context.newPage();
-    watch(page);
-    try {
-      await runLivingStudioChecks(page,base);
-      assert.deepEqual(errors,[]);
-      console.log('All six Studio browser workflows passed with controlled AI replies.');
-    } catch (error) {
-      await page.screenshot({path:'.debug/living/failure.png',fullPage:true});
-      await writeFile('.debug/living/failure.txt',await page.locator('body').innerText());
-      console.error(errors);
-      throw error;
-    } finally {await context.close()}
-  } else if (process.env.AUDIT_STUDIO_ONLY === '1') {
-    const context = await browser.newContext({viewport:{width:1440,height:960}});
-    await context.addInitScript(projects=>{if(window.top===window.self)Object.assign(window,{__AUDIT_PROJECTS__:projects})},fixtures);
-    const page=await context.newPage();
-    page.setDefaultTimeout(8000);
-    page.on('pageerror',e=>errors.push(e.message));
-    try {
-      const {studioBrowser}=await import('./studioBrowser');
-      await studioBrowser(page,base);
-      assert.deepEqual(errors,[]);
-    } catch(e) {
-      await page.screenshot({path:'/tmp/studio-fail.png'});
-      console.log((await page.locator('main').innerText()).slice(0,1200));
-      throw e;
-    } finally {await context.close()}
-  } else if (process.env.AUDIT_PAGES_ONLY === '1') {
+  if (process.env.AUDIT_PAGES_ONLY === '1') {
     await auditPagesPlanner();
   } else if (process.env.AUDIT_WORKSPACE_LOOP_ONLY === '1') {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -361,7 +308,7 @@ try {
         Reflect.set(window, '__AUDIT_PROJECT_STATE_READ__', (event as CustomEvent<{ projectId: string }>).detail.projectId);
       });
       Object.assign(window, { __AUDIT_PROJECTS__: mode === 'empty' ? [] : mode === 'malformed' ? [{ id: 'audit-alpha', ownerId: 'audit-user', title: 'Legacy project', blueprint: { overview: { recommendedStack: null }, pages: [null, {}], frontend: { componentTree: [null, {}] }, backend: { endpoints: null }, database: { tables: [{}] }, roadmap: [{}, null], uiux: null, deployment: { primaryPlatform: null } } }] : fixtures, __AUDIT_FEATURE_ANSWER__: '{}', __AUDIT_LAB_MODE__: 'success', __AUDIT_BLUEPRINT_MODE__: 'success' });
-      if (mode === 'malformed') for (const [key, value] of Object.entries({ 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_vibe_workspace:audit-user:audit-alpha': '[{"name":2}]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
+      if (mode === 'malformed') for (const [key, value] of Object.entries({ 'devmentor_ai_experiments_audit-user_audit-alpha': '[null]', 'devmentor_repository_report:audit-user:audit-alpha': '{"findings":null}' })) localStorage.setItem(key, value);
     }, { fixtures, mode, origin: base });
     await context.route('**/api/**', (route) => {
       const url=route.request().url();
@@ -458,12 +405,6 @@ try {
       assert.equal(new URL(page.url()).searchParams.has('problem'), false);
       await page.goto(`${base}/?screen=learn&course=legacy`); await ready(page, 'build_guide');
       assert.equal(new URL(page.url()).searchParams.has('course'), false);
-      await page.goto(`${base}/?screen=vibe_workspace`); await ready(page, 'vibe_workspace');
-      await page.locator('main textarea').first().fill('<main>Alpha draft only</main>');
-      await page.locator('header select').selectOption('audit-beta'); await ready(page, 'vibe_workspace');
-      assert.ok(!(await page.locator('main textarea').first().inputValue()).includes('Alpha draft only'));
-      await page.locator('header select').selectOption('audit-alpha'); await ready(page, 'vibe_workspace');
-      assert.equal(await page.locator('main textarea').first().inputValue(), '<main>Alpha draft only</main>');
       await page.goto(`${base}/?screen=roadmap`); await ready(page, 'roadmap');
       await page.getByText('Engineering tasks', { exact: true }).click();
       await page.evaluate(() => Object.assign(window, { __AUDIT_SAVE_ERROR__: true }));

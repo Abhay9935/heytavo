@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, CalendarDays, PanelsTopLeft, ShoppingBag, Sparkles, ClipboardList, ExternalLink, X } from 'lucide-react';
 import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
 import { useAuth } from '../../firebase/authContext';
@@ -34,7 +34,6 @@ interface Props {
 }
 
 const refineQuestion = { id: 'refine', text: 'What would you like to add or make clearer?', replies: [] };
-const Studio = lazy(() => import('../../studio/Studio'));
 const turnTimeout = 20_000;
 
 export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBlueprint, savedProject, onUpdateProject }: Props) {
@@ -55,8 +54,6 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
   });
   const plan = startIntake(draft, Boolean(savedProject));
   const drafts = useMemo(() => !savedId ? parkedDrafts(owner).filter(row => row.draft.id !== draft.id) : [], [owner,savedId,draft.id]);
-  const prototype = useMemo(() => plan.stage === 'brief' && plan.tool && plan.reviewed
-    ? projectFromDiscovery(draft,owner || 'guest') : null, [draft,owner,plan.stage,plan.tool,plan.reviewed]);
   const progress = discoveryCount(plan);
   const readyToReview = canReview(plan, Boolean(savedProject));
   const pastAnswers = plan.history.map((entry) => entry.answer).join(' ');
@@ -451,7 +448,6 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         </> : <button className="intake-primary" type="button" disabled={!readyToReview || pending}
           onClick={() => update({ ...plan, stage: 'tool' })}>Approve blueprint</button>}
       </div>}
-      {prototype && <Suspense fallback={<p>Loading workspace…</p>}><Studio key={prototype.id} project={prototype}/></Suspense>}
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </div> : <div className="intake-layout">
       <section className="intake-chat" aria-label="Project conversation" aria-busy={pending}>

@@ -39,17 +39,10 @@ curl --silent --show-error --fail --location --max-time 15 "$site/manifest.webma
 curl --silent --show-error --fail --location --max-time 15 "$site/favicon.svg" | grep -q 'aria-label="HeyTavo"'
 printf 'Verified the HeyTavo manifest and favicon over HTTPS.\n'
 
-# A SPA fallback also returns 200. Compare the actual Studio export byte-for-byte.
-fetch_brand_page "$workbench_site/?screen=vibe_workspace" "$tmp_dir/studio.html" "$expected_entry"
+# A removed HTML file should return the app shell via the Hosting SPA rewrite.
 for origin in "$workbench_site" "$legacy_site"; do
-  curl --silent --show-error --fail --max-time 20 "$origin/studio-demo.html" -o "$tmp_dir/demo.html"
-  cmp dist/studio-demo.html "$tmp_dir/demo.html"
-  printf '::notice title=Verified Studio export::%s/studio-demo.html matches the tested bundle\n' "$origin"
+  for path in studio-demo.html studio-frame.html; do
+    fetch_brand_page "$origin/$path" "$tmp_dir/$path" "$expected_entry"
+  done
 done
-
-# Production AI calls only on a release that explicitly requests them. Keep
-# ordinary deploys independent of model quotas and provider availability.
-if git log -1 --format=%B | grep -qx 'Verify-Studio-AI: yes'; then
-  node scripts/checkLiveStudio.mjs
-  node scripts/checkLiveStudio.mjs --legacy
-fi
+node scripts/checkPublishedRoutes.mjs

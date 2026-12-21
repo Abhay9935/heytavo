@@ -91,7 +91,11 @@ try {
   await loop.getByRole('heading', { name: 'Mentor reviews the failed check' }).waitFor();
   await loop.getByRole('button', { name: 'Approve retry' }).click();
   await loop.getByRole('heading', { name: 'Review the fix and passing checks' }).waitFor();
-  const existing = Object.keys(screenRegistry).filter((key) => key !== 'landing');
+  // Legal pages have direct links instead of interactive product demos.
+  const legal = ['privacy', 'terms'];
+  for (const key of legal) await page.locator(`a[href="/${key}"]`).first().waitFor();
+  const existing = Object.keys(screenRegistry).filter((key) => key !== 'landing' && !legal.includes(key));
+  assert.ok(!existing.includes('vibe_workspace'));
   const features = await page.locator('[data-tour-feature]').evaluateAll((items) => items.map((item) => item.getAttribute('data-tour-feature')).sort());
   assert.deepEqual(features, [...existing, ...Object.keys(utilityDemos)].sort());
   for (const feature of features as (keyof typeof screenDemos | keyof typeof utilityDemos)[]) {

@@ -367,7 +367,6 @@ export type ScreenId =
   | 'project_doctor'
   | 'error_center'
   | 'feature_builder'
-  | 'vibe_workspace'
   | 'notifications'
   | 'whats_new'
   | 'privacy'

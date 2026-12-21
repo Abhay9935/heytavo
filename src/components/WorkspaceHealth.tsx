@@ -19,7 +19,7 @@ export function WorkspaceHealth() {
           set([
             'Connected',
             data.freeOnly
-              ? 'Checkpoints and test inboxes use Supabase. Guided builds are available. Run code locally.'
+              ? 'Guided builds are available. Run code locally.'
               : data.runnerConfigured
                 ? 'Runner configured. Run a check to test execution. Verify providers separately.'
                 : 'Automated checks unavailable. The host needs an isolated runner. Model access requires a separate test.',

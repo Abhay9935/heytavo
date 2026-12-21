@@ -37,7 +37,6 @@ export const screenDemos = {
   build_guide: demo('Guided Build · selected work', 'Open the next task', 'Build the project card', 'Render the project title and summary with a semantic link.', 'Verify it opens the case study by keyboard and touch.'),
   roadmap: demo('MVP · 1 of 3 tasks complete', 'Inspect the next milestone', 'Next up: case studies', 'Build the detail route before the contact form.', 'Verify loading, empty, and error states before marking it complete.'),
   feature_builder: demo('Let the owner publish a case study.', 'Review proposed changes', 'Publish case study implementation', 'Add publish status and a review step to the editor.', 'Verify a public visitor still cannot open a draft.'),
-  vibe_workspace: demo('index.html', 'Preview the local draft', 'Local portfolio preview', '<h1>Design for real life.</h1>', 'Field Notes appears in the selected-work section.'),
   ai_copilot: demo('How should I handle an unpublished case study?', 'View Mentor’s sample response', 'Tavo AI suggests a route guard', 'Fetch public work using both the slug and published status.', 'Test the same draft URL as a visitor and as the owner.'),
   ai_lab: demo('Compare a static portfolio with a database-backed one.', 'View the sample comparison', 'Architecture experiment results', 'Static files simplify hosting and remove public database reads.', 'Firestore enables editing and publishing without rebuilding.'),
   prompt_generator: demo('Coding contract · build the Field Notes route', 'Preview the generated prompt', 'Implementation prompt', 'Reuse ProjectCard and preserve the existing route structure.', 'Add tests for valid, missing, and unpublished slugs.'),
@@ -77,7 +76,7 @@ export const tourGroups = [
   {
     id: 'build', label: 'Build', heading: 'Build one working piece at a time.',
     description: 'A connected model proposes a change. Checks show what needs work, and Mentor can help diagnose a failure before you approve a retry.',
-    features: ['build_guide', 'roadmap', 'feature_builder', 'vibe_workspace', 'ai_copilot', 'ai_lab', 'prompt_generator'],
+    features: ['build_guide', 'roadmap', 'feature_builder', 'ai_copilot', 'ai_lab', 'prompt_generator'],
   },
   {
     id: 'ship', label: 'Ship', heading: 'Know what’s ready to release.',
