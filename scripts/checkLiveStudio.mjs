@@ -15,8 +15,27 @@ const notice = (text) => console.log('::notice title=Studio verification::' + te
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(15000);
+  const diagnostics = new Set();
+  page.on('requestfailed', (request) => {
+    const host = new URL(request.url()).hostname;
+    if (
+      [
+        'www.google.com',
+        'www.gstatic.com',
+        'firebaseappcheck.googleapis.com',
+        'firebasevertexai.googleapis.com',
+      ].includes(host)
+    )
+      diagnostics.add('failed request to ' + host);
+  });
+  page.on('console', (entry) => {
+    if (entry.type() === 'error' && /Content Security Policy/i.test(entry.text()))
+      diagnostics.add('CSP violation');
+  });
   page.on('response', (res) => {
     const url = new URL(res.url());
+    if (url.hostname === 'www.google.com' && url.pathname.includes('recaptcha/enterprise.js'))
+      diagnostics.add('recaptcha script HTTP ' + res.status());
     if (
       url.hostname === 'firebaseappcheck.googleapis.com' ||
       url.hostname === 'firebasevertexai.googleapis.com'
@@ -75,11 +94,15 @@ try {
       .some(([host, status]) => host === 'firebasevertexai' && status === 200);
     if (!served || !(await panel.getByText(success).first().isVisible())) {
       providerErrors.push(label);
+      const reason = (await panel.innerText()).match(/AI_[A-Z_]+ · [a-z-]+(?: · HTTP [0-9]{3})?/);
+      if (reason) diagnostics.add(reason[0]);
       console.log(
         '::warning title=Studio AI verification::' +
           label +
           ' unavailable or invalid. Provider status codes ' +
-          JSON.stringify(statuses.slice(from)),
+          JSON.stringify(statuses) +
+          ' · ' +
+          Array.from(diagnostics).join(', '),
       );
     } else notice(label + ' returned a valid live Firebase AI response.');
   }

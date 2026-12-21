@@ -22,9 +22,14 @@ export async function runLivingStudioChecks(page: Page, base: string) {
     "document.getElementById('wrong')?.addEventListener('click',()=>{document.getElementById('status').textContent='Saved it';});";
   await input('Edit script.js').fill(broken);
   await tab('Simulation');
+  await page.evaluate(() => Reflect.set(window, '__STUDIO_VERIFY_DENIED__', true));
+  await button('Plan with AI').click();
+  await panel.getByText(/AI_APP_CHECK · fetch-status-error · HTTP 403/).waitFor();
+  assert.doesNotMatch(await panel.innerText(), /private error detail/);
+  await page.evaluate(() => Reflect.set(window, '__STUDIO_VERIFY_DENIED__', false));
   await page.evaluate(() => Reflect.set(window, '__INVALID_PLAN__', true));
   await button('Plan with AI').click();
-  await panel.getByText(/AI plan unavailable/).waitFor();
+  await panel.getByText(/AI_RESPONSE · invalid-format/).waitFor();
   await page.evaluate(() => Reflect.set(window, '__INVALID_PLAN__', false));
   await button('Plan with AI').click();
   await panel.getByText(/AI plan ready/).waitFor();
@@ -65,12 +70,12 @@ export async function runLivingStudioChecks(page: Page, base: string) {
   await button('Generate three versions').click();
   for (const name of ['Minimal', 'Premium', 'Experimental']) {
     const frame = preview(name + ' version');
-    await frame.getByRole('button', { name: 'Save' }).click();
+    await frame.getByRole('button', { name: 'Save' }).press('Enter');
     await frame.getByText('Saved', { exact: true }).waitFor();
   }
   await panel.getByRole('combobox', { name: 'Design', exact: true }).selectOption('1');
   await panel.getByRole('combobox', { name: 'Interaction', exact: true }).selectOption('2');
-  await preview('Combined draft').getByRole('button', { name: 'Save', exact: true }).click();
+  await preview('Combined draft').getByRole('button', { name: 'Save', exact: true }).press('Enter');
   await preview('Combined draft')
     .getByRole('button', { name: /Start over/ })
     .waitFor();

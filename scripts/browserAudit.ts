@@ -70,6 +70,7 @@ const server = await createServer(mergeConfig(config.config, {
         return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};
       }
       export async function generateStudioArray(model,prompt){
+        if(window.__STUDIO_VERIFY_DENIED__)throw Object.assign(new Error('private error detail'),{code:'appCheck/fetch-status-error',verificationStage:'app-check-token',customData:{httpStatus:403}});
         if(prompt.includes('Choose a plausible sequence'))return {text:window.__INVALID_PLAN__?'[42]':'[0]'};
         return {text:JSON.stringify(['One','Two','Three'].map(n=>['<button>'+n+'</button>','button { color: blue }','document.querySelector("button").onclick=e=>e.target.textContent="Done"']))};
       }

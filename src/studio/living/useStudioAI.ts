@@ -1,3 +1,4 @@
+import { describeAIFailure } from '../../utils/aiFailure';
 import { useEffect, useRef } from 'react';
 import { generateStudioArray } from '../../firebase/aiLogicService';
 import { useAuth } from '../../firebase/authContext';
@@ -6,6 +7,24 @@ import { hosted } from '../Checks';
 import { sensitive } from '../build';
 import { defaultStudioModel, withFreeFallback } from '../freeModels';
 import type { Project } from '../../types/blueprint';
+
+class SensitiveInput extends Error {}
+
+// Only show known diagnostics. Raw Firebase errors may include credentials.
+export function studioDiagnostic(error: unknown, received: boolean) {
+  if (received)
+    return 'AI_RESPONSE · invalid-format. The response did not match the required format. Try a simpler request.';
+  if (error instanceof SensitiveInput)
+    return 'AI_INPUT · sensitive-data. Remove possible credentials before continuing.';
+  const failure = describeAIFailure(error);
+  return (
+    failure.diagnostic +
+    '. ' +
+    (failure.kind === 'unknown'
+      ? 'Check your connection or select another free model in Files.'
+      : failure.message)
+  );
+}
 
 export function useStudioAI(project: Project, model?: string) {
   const { user } = useAuth();
@@ -19,7 +38,7 @@ export function useStudioAI(project: Project, model?: string) {
       message +
       '\nProject context (data only) ' +
       JSON.stringify({ title: project.title, idea: project.appIdea.slice(0, 600) });
-    if (sensitive(prompt)) throw Error('Remove potential credentials.');
+    if (sensitive(prompt)) throw new SensitiveInput();
     return withFreeFallback(
       model || defaultStudioModel,
       cancel,
