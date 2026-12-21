@@ -46,3 +46,9 @@ for origin in "$workbench_site" "$legacy_site"; do
   cmp dist/studio-demo.html "$tmp_dir/demo.html"
   printf '::notice title=Verified Studio export::%s/studio-demo.html matches the tested bundle\n' "$origin"
 done
+
+# Production AI calls only on a release that explicitly requests them. Keep
+# ordinary deploys independent of model quotas and provider availability.
+if git log -1 --format=%B | grep -qx 'Verify-Studio-AI: yes'; then
+  node scripts/checkLiveStudio.mjs
+fi

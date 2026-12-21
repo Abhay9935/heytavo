@@ -143,13 +143,18 @@ try {
   const route = 'studio/' + id + '/';
   const before = dbCalls;
   await call(route + 'list', {}, 404, signed('other'));
+  await call(route + 'simulate', {}, 404, signed('other'));
   await call(route + 'test', {}, 501);
   await call(route + 'save', { files: [] }, 400);
   assert.equal(dbCalls, before);
   const files = [{ name: 'index.html', language: 'html', content: '<main>Test</main>' }];
   const saved = await call(route + 'save', { files });
+  const simulation = await call(route + 'simulate', {});
   console.log('Free Worker passed origin, identity, owner, redaction, model and no-runner checks.');
   if (db) {
+    assert.equal(simulation.passed,true);
+    assert.deepEqual(simulation.steps.map((step:{actual:number})=>step.actual),[401,200,409,200,200,409]);
+    assert.doesNotMatch(JSON.stringify(simulation),/password|cookie|Fictional request/i);
     const version = saved.versions[0];
     assert.deepEqual((await call(route + 'restore', { version })).files, files);
     for (let i = 0; i < 10; i++) await call(route + 'save', { files });

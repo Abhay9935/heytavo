@@ -41,6 +41,7 @@ try {
   await post('list', {}, 401);
   uid = 'different';
   await post('save', {}, 404);
+  await post('simulate', {}, 404);
   uid = owner;
   await post('save', { files: [] }, 400);
   const files = [
@@ -80,6 +81,14 @@ try {
   await inbox('requests', {}, 401, randomUUID());
   const item = (await inbox('requests')).items[0];
   await inbox('decide', { id: item.id, state: 'accepted' });
+  const simulation = await post('simulate');
+  assert.equal(simulation.passed, true);
+  assert.equal(simulation.preserved, true);
+  assert.deepEqual(simulation.steps.map((step: {actual:number}) => step.actual), [401,200,409,200,200,409]);
+  assert.doesNotMatch(JSON.stringify(simulation), /password|cookie|Fictional request/i);
+  const unchanged = (await inbox('requests')).items;
+  assert.equal(unchanged.length, 1);
+  assert.equal(unchanged[0].state, 'accepted');
   await post('data', { operation: 'update', version: 1, config: { ...config, label: 'New' } });
   assert.equal((await post('data', { operation: 'rollback', version: 2 })).config.label, 'Comment');
   assert.equal((await inbox('requests')).items[0].state, 'accepted');

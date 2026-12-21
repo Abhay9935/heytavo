@@ -20,7 +20,7 @@ type Props = {
   project: Project;
   files: DraftFile[];
   storageKey: string;
-  commit: (files: DraftFile[]) => void;
+  commit: (files: DraftFile[], request?:string) => boolean;
   run: (tests?: string) => void;
   logs: string[];
   save?: (project: Project) => Promise<void>;
@@ -96,7 +96,7 @@ export function Builder({ model, pick, project, files, storageKey, commit, run, 
   }
   function apply() {
     if (!review || review.base !== files || !checkpoint()) return;
-    commit(review.next);
+    if (!commit(review.next, review.request)) return;
     if (review.request) {
       const changed = entries.filter((n) => read(files, n) !== read(review.next, n));
       setTurns([...turns.slice(-3), { request: review.request.slice(0, 600), changed }]);

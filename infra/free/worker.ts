@@ -197,7 +197,7 @@ async function mentor(env: Env, uid: string, body: Payload) {
   return { answer, selection: { connectionId, modelId } };
 }
 function studioInput(action: string, body: Payload) {
-  if (action === 'list') return {};
+  if (action === 'list' || action === 'simulate') return {};
   if (action === 'restore' && typeof body.version === 'string' && /^\d{13}$/.test(body.version))
     return { version: body.version };
   if (action === 'save' && validFiles(body.files))
@@ -322,7 +322,7 @@ export default {
       if (/^\/api\/workspace\/models(\/|$)/.test(path))
         throw new Failure(404, 'Unknown model connection.');
       const match = path.match(
-        /^\/api\/workspace\/studio\/([a-zA-Z0-9_-]{1,128})\/(save|list|restore|test|data|records)$/,
+        /^\/api\/workspace\/studio\/([a-zA-Z0-9_-]{1,128})\/(save|list|restore|test|data|records|simulate)$/,
       );
       if (!match || req.method !== 'POST') throw new Failure(404, 'Unknown endpoint.');
       const [, id, action] = match;

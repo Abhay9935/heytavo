@@ -1,3 +1,5 @@
+import { StudioFrame } from './StudioFrame';
+import { InboxLab } from './living/InboxLab';
 import { PlanReview } from './PlanReview';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Project } from '../types/blueprint';
@@ -163,6 +165,7 @@ function DataStudio({ project }: { project: Project }) {
           A starter for one workflow. Visitors send a request. Staff sign in to review it. Managers can
           add reviewers. The rest of the blueprint stays planned. Use fictional data only.
         </p>
+        <InboxLab project={project} files={files} />
         <form className="space-y-4" onSubmit={submit}>
           {(['title', 'heading', 'label'] as const).map((key, i) => (
             <label className="block text-sm" key={key}>
@@ -265,7 +268,7 @@ function DataStudio({ project }: { project: Project }) {
               ))}
             </div>
             <div className="overflow-auto">
-              <iframe
+              <StudioFrame
                 ref={preview}
                 key={version}
                 title="Running request inbox"
@@ -306,6 +309,7 @@ export default function Studio({ project }: { project: Project }) {
     <section className="tool-card mt-4 space-y-3 text-ui-ink">
       <h2 className="text-xl font-bold">Build a prototype</h2>
       <PlanReview project={project} />
+      <p className="text-sm text-ui-body">Open the editor to simulate users, inspect Visual Code DNA, mix three variants, compare versions, forecast costs or practice a change.</p>
       <p className="text-sm text-ui-muted">
         Edit a browser draft or generate a separate backend starter. Staging needs a private HeyTavo
         server. Downloads work without a server.

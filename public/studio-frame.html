@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
+<title>Studio sandbox</title>
+<body>
+<script>
+  // Only the embedding Studio page may supply a document. Use an opaque sandbox
+  // and a single-use port so later navigations cannot receive the source.
+  if (parent !== self && window.origin === 'null' && location.hash) {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = event => {
+      channel.port1.close();
+      if (typeof event.data !== 'string') return;
+      document.open();
+      document.write(event.data);
+      document.close();
+    };
+    parent.postMessage({ studioFrame: location.hash.slice(1) }, location.origin, [channel.port2]);
+  }
+</script>

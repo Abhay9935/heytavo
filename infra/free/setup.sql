@@ -70,6 +70,52 @@ begin
   end if;
   if operation='mentor' then return '{"ok":true}'::jsonb; end if;
   if coalesce(project_id,'')='' then return '{"status":400,"error":"Select a saved project."}'::jsonb; end if;
+  if operation='simulate' then
+    -- Exercise the same RPC on a fresh scope unreachable from a real project.
+    -- Roll back the whole subtransaction, including test logins and rate buckets.
+    declare
+      visitor text := gen_random_uuid()::text;
+      sandbox text := 'simulation/' || gen_random_uuid()::text;
+      account jsonb := jsonb_build_object('login','manager','password',gen_random_uuid());
+      sample jsonb := jsonb_build_object('message','Fictional request','reference',gen_random_uuid());
+      envelope jsonb := jsonb_build_object('clientId',gen_random_uuid());
+      actions text[] := array['requests','submit','submit','login','decide','decide'];
+      labels text[] := array['Visitor tries to read private requests','Visitor submits a request',
+        'Visitor retries the same submission','Manager signs in','Manager declines the request',
+        'Stale tab tries to accept it'];
+      expected integer[] := array[401,200,409,200,200,409];
+      steps jsonb := '[]';
+      started timestamptz;
+      item_id bigint;
+      correct boolean := true;
+      preserved boolean;
+    begin
+      perform public.heytavo_workspace('data',visitor,sandbox,account ||
+        '{"operation":"create","version":0,"config":{}}'::jsonb);
+      for i in 1..6 loop
+        if i=5 then
+          result:=public.heytavo_workspace('records',visitor,sandbox,envelope || '{"action":"requests"}'::jsonb);
+          item_id:=(result#>>'{data,items,0,id}')::bigint;
+        end if;
+        args:=case when i in (2,3) then sample when i=4 then account
+          when i in (5,6) then jsonb_build_object('id',item_id,'state',case when i=5 then 'declined' else 'accepted' end)
+          else '{}'::jsonb end;
+        started:=clock_timestamp();
+        result:=public.heytavo_workspace('records',visitor,sandbox,
+          envelope || jsonb_build_object('action',actions[i],'body',args));
+        steps:=steps || jsonb_build_array(jsonb_build_object('label',labels[i],
+          'actual',result->'status','expected',expected[i],
+          'ms',round(extract(epoch from clock_timestamp()-started)*1000,2)));
+        correct:=correct and (result->>'status')::integer is not distinct from expected[i];
+      end loop;
+      result:=public.heytavo_workspace('records',visitor,sandbox,envelope || '{"action":"requests"}'::jsonb);
+      preserved:=coalesce(jsonb_array_length(result#>'{data,items}')=1 and
+        result#>>'{data,items,0,state}'='declined',false);
+      raise exception using errcode='HT001',message='Discard simulated inbox';
+    exception when sqlstate 'HT001' then
+      return jsonb_build_object('steps',steps,'preserved',preserved,'passed',correct and preserved);
+    end;
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(tenant,0));
   if operation in ('save','list') then
     if operation='save' then

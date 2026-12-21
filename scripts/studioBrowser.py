@@ -69,7 +69,7 @@ def reply(page, value):
 
 def start(page):
     page.goto(base + "/?screen=landing", wait_until="domcontentloaded")
-    click(page, "Plan my project")
+    click(page, "Start a project")
     field(page, "Your reply").wait_for()
 
 
@@ -112,8 +112,8 @@ def test(browser, page):
     click(page, "Approve blueprint")
     page.get_by_role("radio", name="Codex", exact=True).check()
     click(page, "Confirm build tool")
-    button(page, "Open file editor").wait_for()
-    button(page, "Open file editor").scroll_into_view_if_needed()
+    button(page, "Open HeyTavo Studio").wait_for()
+    button(page, "Open HeyTavo Studio").scroll_into_view_if_needed()
     shot(page, "approved")
     page.get_by_text(re.compile("Planned scope ·")).first.click()
     with page.expect_download() as plan:
@@ -123,7 +123,15 @@ def test(browser, page):
     assert "feedback" in [t["name"] for t in contract["tables"]]
     assert contract["tasks"] and contract["operations"]
     print("PASS blueprint approval, tool selection and machine-readable plan")
-    click(page, "Open file editor")
+    click(page, "Open HeyTavo Studio")
+    click(page, "Simulation")
+    field(page, "Expected new text (optional)").fill("Interaction works")
+    click(page, "Run simulation")
+    page.get_by_text(re.compile("Expected text appeared")).wait_for()
+    click(page, "Inspect last action")
+    page.get_by_text("Observed listener registration").wait_for()
+    click(page, "Files")
+    print("PASS production sandbox simulation and listener trace")
     click(page, "script.js")
     field(page, "Edit script.js").fill("document.getElementById('missing')")
     page.get_by_text(re.compile("IDs missing")).wait_for()
@@ -158,6 +166,12 @@ def test(browser, page):
     print("PASS checkpoint, restore, undo and redo")
     click(page, "Generate request inbox")
     page.get_by_text("Create database and run").wait_for()
+    inspect = page.get_by_text("Simulate visitors and inspect inbox code")
+    inspect.click()
+    click(page, "Run inbox scenario")
+    page.get_by_text("All six checks passed").wait_for()
+    inspect.click()
+    print("PASS isolated staging scenario before creating the project database")
     with page.expect_download() as ev:
         click(page, "Export Node starter")
     ev.value.save_as(str(out / "export.tar"))

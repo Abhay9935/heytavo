@@ -40,7 +40,7 @@ export async function handleWorkspaceStudio(
   };
   const fail = (status: number, error: string) => send(status, { error });
   const match = req.url?.match(
-    /^\/api\/workspace\/studio\/([a-zA-Z0-9_-]{1,128})\/(save|list|restore|test|data|records)$/i,
+    /^\/api\/workspace\/studio\/([a-zA-Z0-9_-]{1,128})\/(save|list|restore|test|data|records|simulate)$/i,
   );
   if (!match || req.method !== 'POST') return fail(404, 'Unknown project operation.');
   const [, id, action] = match;

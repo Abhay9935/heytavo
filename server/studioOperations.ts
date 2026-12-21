@@ -1,3 +1,4 @@
+import { simulateInbox } from './inboxSimulation';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import { openStore } from '../src/studio/records/records.mjs';
 const ok = <T extends object>(data: T) => ({ status: 200, data });
 const fail = (status: number, error: string) => ({ status, data: { error } });
 let running = false;
+let nextSimulation = 0;
 export async function checkpoint(
   directory: string,
   action: string,
@@ -17,6 +19,12 @@ export async function checkpoint(
 ) {
   const { files, version } = body || {};
   const dir = join(directory, 'checkpoints');
+  if (action === 'simulate') {
+    // Bound the cost of credential hashing even on private staging.
+    if (Date.now() < nextSimulation) return fail(429, 'Wait a second before replaying the inbox scenario.');
+    nextSimulation = Date.now() + 1000;
+    return ok(simulateInbox());
+  }
   if (action === 'test') {
     if (!validFiles(files)) {
       return fail(400, 'Use up to 60 relative paths and 500 KB of source.');

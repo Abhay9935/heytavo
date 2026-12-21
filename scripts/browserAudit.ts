@@ -1,3 +1,4 @@
+import {runLivingStudioChecks} from './livingStudioBrowser';
 import { reviewScreens } from './designReview';
 import { checkPagesPlanner } from './pagesPlannerBrowser';
 import { runFeatureWorkspaceChecks } from "./featureWorkspaceBrowser";
@@ -68,7 +69,12 @@ const server = await createServer(mergeConfig(config.config, {
         if(!prompt.includes('Audit Alpha'))throw Error('missing context');
         return {text: JSON.stringify({'index.html':'<button id="counter">Count</button>','script.js':'document.querySelector("#counter").onclick=e=>e.target.textContent="Clicked"','styles.css':'button{color:blue}'})};
       }
+      export async function generateStudioArray(model,prompt){
+        if(prompt.includes('Choose a plausible sequence'))return {text:window.__INVALID_PLAN__?'[42]':'[0]'};
+        return {text:JSON.stringify(['One','Two','Three'].map(n=>['<button>'+n+'</button>','button { color: blue }','document.querySelector("button").onclick=e=>e.target.textContent="Done"']))};
+      }
       export async function askCloudMentor(request){
+        if(window.__STUDIO_AUDIT__)return {text:String.fromCharCode(96).repeat(3)+'html'+String.fromCharCode(10)+'<h1>Test</h1><button>One</button>'+String.fromCharCode(10)+String.fromCharCode(96).repeat(3)+'The heading identifies this page.'};
         checkStudioQuota(request.model);
         window.__AUDIT_MENTOR_COUNT__ = (window.__AUDIT_MENTOR_COUNT__ || 0) + 1;
         window.__AUDIT_HISTORY_SIZE__ = request.conversation?.length;
@@ -290,7 +296,26 @@ async function auditPagesPlanner() {
 }
 
 try {
-  if (process.env.AUDIT_STUDIO_ONLY === '1') {
+  if (process.env.AUDIT_LIVING_ONLY === '1') {
+    const context = await browser.newContext({ viewport: {width:1440,height:1000} });
+    await context.addInitScript((fixtures) => {
+      if(window.top === window.self) Object.assign(window,{__AUDIT_PROJECTS__:fixtures,__STUDIO_AUDIT__:true});
+    }, fixtures);
+    await context.route('**/api/**', route=>route.fulfill({json:{connections:[],configuration:null,run:null}}));
+    await context.route(/^https:\/\//,route=>route.fulfill({body:''}));
+    const page=await context.newPage();
+    watch(page);
+    try {
+      await runLivingStudioChecks(page,base);
+      assert.deepEqual(errors,[]);
+      console.log('All six Studio browser workflows passed with controlled AI replies.');
+    } catch (error) {
+      await page.screenshot({path:'.debug/living/failure.png',fullPage:true});
+      await writeFile('.debug/living/failure.txt',await page.locator('body').innerText());
+      console.error(errors);
+      throw error;
+    } finally {await context.close()}
+  } else if (process.env.AUDIT_STUDIO_ONLY === '1') {
     const context = await browser.newContext({viewport:{width:1440,height:960}});
     await context.addInitScript(projects=>{if(window.top===window.self)Object.assign(window,{__AUDIT_PROJECTS__:projects})},fixtures);
     const page=await context.newPage();
