@@ -1,3 +1,4 @@
+import { decodeBlueprint } from '../src/firebase/blueprintDocument';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -53,13 +54,14 @@ async function taskFor(uid: string, projectId: string, taskId: string) {
     ? expected.data()
     : (await collection.where('projectId', '==', projectId).where('ownerId', '==', uid).limit(1).get()).docs[0]?.data();
   if (!raw) throw new IntegrationFault('Save a blueprint before running its task.', 404);
+  const blueprint = await decodeBlueprint(raw);
   const data = doc.data();
   if (!data) throw new IntegrationFault('Project was not found.', 404);
   const project = normalizeProject({
     ...data, id: projectId, appIdea: data.idea ?? data.appIdea,
     experienceLevel: data.skillLevel || data.experienceLevel,
     targetPlatform: data.appType || data.targetPlatform,
-    blueprint: { ...raw, aiTools: raw.tools ?? raw.aiTools },
+    blueprint: { ...blueprint, aiTools: blueprint.tools ?? blueprint.aiTools },
   }, uid);
   const task = project && getProductPlan(project).tasks.find(item => item.id === taskId);
   if (!task) throw new IntegrationFault('This task is missing from the saved blueprint.', 404);

@@ -1,3 +1,4 @@
+import { BlueprintSizeError } from '../../firebase/blueprintDocument';
 import { useMemo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, CalendarDays, PanelsTopLeft, ShoppingBag, Sparkles, ClipboardList, ExternalLink, X } from 'lucide-react';
 import type { Project, ScreenId, TechStackPreference } from '../../types/blueprint';
@@ -117,7 +118,7 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
     const resize = new ResizeObserver(() => { log.scrollTop = log.scrollHeight; });
     resize.observe(log);
     return () => resize.disconnect();
-  }, [draft.intake?.history.length, draft.intake?.question?.id, draft.intake?.stage, asked]);
+  }, [draft.intake?.history.length, draft.intake?.question?.id, draft.intake?.stage, asked, created]);
   useEffect(() => {
     if (!changed) return;
     const timer = window.setTimeout(() => setChanged(''), 850);
@@ -318,7 +319,6 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
         prepared.current = { draft, reference: reference?.dataUrl, project };
       }
       setStatus('Saving the blueprint to your account…');
-      if (new TextEncoder().encode(JSON.stringify(project.blueprint)).byteLength > 900_000) throw new Error('This blueprint is too large to save. Shorten the longest items and try again.');
       if (savedProject) await onUpdateProject(project);
       else { await createProjectWithBlueprint(owner, project); onProjectCreated(project); }
       clearDiscovery(owner, savedId);
@@ -326,7 +326,9 @@ export function CreateProjectScreen({ onNavigate, onProjectCreated, onViewBluepr
       session.removeItem(replyKey);
       setCreated(project);
     } catch (cause) {
-      setError(userFacingError(cause, 'The saved project could not be created. Your draft is available to retry.'));
+      setError(cause instanceof BlueprintSizeError ? cause.message : userFacingError(cause,
+        project ? 'Could not save your project. Your draft is available to retry.'
+          : 'Could not prepare the blueprint. Your draft is available to retry.'));
     } finally {
       busy.current = false;
       setPending(false);

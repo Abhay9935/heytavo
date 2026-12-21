@@ -1,3 +1,4 @@
+import { decodeBlueprint } from './blueprintDocument';
 import { collection, getDocsFromServer, query, where, Timestamp, type Firestore } from 'firebase/firestore';
 import type { Project } from '../types/blueprint';
 import { createEmptyBlueprint } from '../data/emptyProject';
@@ -48,7 +49,9 @@ export async function loadOwnedProjects(
   const projects: Project[] = [];
   for (const snapshot of projectDocs.docs) {
     const data = snapshot.data();
-    const savedBlueprint = byDocumentId.get(`bp_${snapshot.id}`) || byProjectId.get(snapshot.id);
+    const stored = byDocumentId.get(`bp_${snapshot.id}`) || byProjectId.get(snapshot.id);
+    // Keep a damaged record isolated so other owned projects still open.
+    const savedBlueprint = stored ? await decodeBlueprint(stored).catch(() => undefined) : undefined;
     const blueprint = savedBlueprint || createEmptyBlueprint(typeof data.idea === 'string' ? data.idea : '');
     const progress = savedBlueprint ? await loadProgress(userId, snapshot.id) : {};
     const rawRoadmap: unknown = blueprint.roadmap;

@@ -1,3 +1,4 @@
+import { encodeBlueprint } from './blueprintDocument';
 /**
  * Cloud Firestore Service
  * Strict ownership model: every document belongs to request.auth.uid (ownerId)
@@ -168,31 +169,16 @@ export async function createProjectWithBlueprint(
   // 2. Prepare blueprints/{blueprintId}; both documents commit atomically below.
 
   const blueprintRef = doc(db, 'blueprints', blueprintId);
-  const blueprintData: any = {
+  const blueprintData = {
     projectId,
     ownerId: userId,
-    overview: project.blueprint.overview,
-    pages: project.blueprint.pages || [],
-    frontend: project.blueprint.frontend || {},
-    backend: project.blueprint.backend || {},
-    database: project.blueprint.database || {},
-    authentication: project.blueprint.authentication ?? null,
-    uiux: project.blueprint.uiux || {},
-    tools: project.blueprint.aiTools || [],
-    promptGenerator: project.blueprint.promptGenerator || [],
-    buildGuidance: project.blueprint.buildGuidance || null,
-    productPlan: project.blueprint.productPlan || null,
-    roadmap: project.blueprint.roadmap || [],
-    security: project.blueprint.security || [],
-    testing: project.blueprint.testing || [],
-    deployment: project.blueprint.deployment || {},
-    geminiData: project.blueprint.geminiData || null,
+    ...(await encodeBlueprint(project.blueprint)),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
   const batch = writeBatch(db);
   batch.set(projectRef, sanitizeForFirestore(projectData));
-  batch.set(blueprintRef, sanitizeForFirestore(blueprintData));
+  batch.set(blueprintRef, blueprintData);
   await batch.commit();
 
   const syncedProject: Project = {
@@ -283,6 +269,7 @@ export async function updateProjectWithBlueprint(userId: string, project: Projec
   if (!isFirebaseConfigured || !db) throw new Error('Firebase is not configured.');
   if (project.ownerId && project.ownerId !== userId) throw new Error('Cannot update a project owned by another user.');
 
+  if (project.blueprintStatus === 'missing') throw new Error('Cannot overwrite an unavailable blueprint.');
   const projectRef = doc(db, 'projects', project.id);
   const blueprintRef = doc(db, 'blueprints', `bp_${project.id}`);
   const existing = await getDoc(projectRef);
@@ -296,15 +283,13 @@ export async function updateProjectWithBlueprint(userId: string, project: Projec
     status: project.status || 'active', archived: Boolean(project.archived), archivedAt: project.archived ? (project.archivedAt || serverTimestamp()) : null,
     updatedAt: serverTimestamp(),
   }), { merge: true });
-  batch.set(blueprintRef, sanitizeForFirestore({
+  const blueprintData = {
     projectId: project.id, ownerId: userId,
-    overview: project.blueprint.overview, pages: project.blueprint.pages, frontend: project.blueprint.frontend, backend: project.blueprint.backend,
-    database: project.blueprint.database, authentication: project.blueprint.authentication || null, uiux: project.blueprint.uiux, tools: project.blueprint.aiTools,
-    promptGenerator: project.blueprint.promptGenerator, buildGuidance: project.blueprint.buildGuidance || null,
-    productPlan: project.blueprint.productPlan || null, roadmap: project.blueprint.roadmap,
-    security: project.blueprint.security, testing: project.blueprint.testing, deployment: project.blueprint.deployment, geminiData: project.blueprint.geminiData || null,
+    ...(await encodeBlueprint(project.blueprint)),
     updatedAt: serverTimestamp(),
-  }), { merge: true });
+  };
+  // Replace each complete section, even when switching between a map and compressed text.
+  batch.set(blueprintRef, blueprintData, { mergeFields: Object.keys(blueprintData) });
   await batch.commit();
 }
 
